@@ -662,34 +662,96 @@ def assignment_submissions(request, assignment_id):
 @login_required
 @user_passes_test(is_teacher_or_admin)
 def grade_submission(request, submission_id):
-    """View for teachers and admins to grade a specific submission"""
+    """View for teachers and admins to grade student submissions"""
     submission = get_object_or_404(AssignmentSubmission, id=submission_id)
     assignment = submission.assignment
     
-    # Check permissions (admins can grade any submission)
+    # Check permissions for teachers
     if not (request.user.is_staff or request.user.is_superuser):
-        # Verify this teacher is assigned to the student
-        if not StudentProfile.objects.filter(user=submission.student, assigned_teacher=request.user).exists():
-            messages.error(request, "You are not authorized to grade this submission.")
-            return redirect('assignment_list')
+        teacher_courses = get_teacher_courses(request.user)
+        if assignment.course not in teacher_courses:
+            messages.error(request, "You don't have permission to grade this submission.")
+            return redirect('teacher_dashboard')
+    
+    # Get all question answers for structured assignments
+    question_answers = None
+    if assignment.submission_type == 'structured_questions':
+        # Try to get answers directly
+        question_answers = submission.question_answers.all()
+        
+        # If no answers found, check if we need to create default answers
+        if not question_answers.exists():
+            print(f"No answers found for submission {submission.id}, attempting to create default answers")
+            questions = assignment.questions.all()
+            
+            for question in questions:
+                # Create a default answer for each question
+                answer = AssignmentQuestionAnswer.objects.create(
+                    submission=submission,
+                    question=question,
+                    points_earned=0
+                )
+                print(f"Created default answer {answer.id} for question {question.id}")
+            
+            # Refresh the answers
+            question_answers = submission.question_answers.all()
     
     if request.method == 'POST':
-        form = GradeSubmissionForm(request.POST, instance=submission)
-        if form.is_valid():
-            grade_submission = form.save(commit=False)
-            grade_submission.status = 'graded'
-            grade_submission.graded_at = timezone.now()
-            grade_submission.save()
+        # For structured questions, handle grading of each question
+        if assignment.submission_type == 'structured_questions':
+            total_points = 0
             
-            messages.success(request, f"Submission graded successfully!")
+            for answer in question_answers:
+                points_key = f'points_{answer.id}'
+                if points_key in request.POST:
+                    try:
+                        points = int(request.POST[points_key])
+                        # Ensure points are within valid range
+                        max_points = answer.question.points
+                        if 0 <= points <= max_points:
+                            answer.points_earned = points
+                            total_points += points
+                            answer.save()
+                            print(f"Updated answer {answer.id} with {points} points")
+                    except ValueError:
+                        print(f"Invalid points value for answer {answer.id}")
+                        pass
+            
+            # Set the grade
+            submission.grade = total_points
+            submission.feedback = request.POST.get('feedback', '')
+            submission.status = 'graded'
+            submission.graded_at = timezone.now()
+            submission.save()
+            print(f"Updated submission {submission.id} with total grade {total_points}")
+            
+            messages.success(request, f"Assignment graded successfully! Student earned {total_points} out of {assignment.points} points.")
             return redirect('assignment_submissions', assignment_id=assignment.id)
+        
+        # For file uploads, use the original grading form
+        else:
+            form = GradeSubmissionForm(request.POST, instance=submission)
+            if form.is_valid():
+                graded_submission = form.save(commit=False)
+                graded_submission.status = 'graded'
+                graded_submission.graded_at = timezone.now()
+                graded_submission.save()
+                
+                messages.success(request, "Assignment graded successfully!")
+                return redirect('assignment_submissions', assignment_id=assignment.id)
     else:
-        form = GradeSubmissionForm(instance=submission)
+        if assignment.submission_type == 'file_upload':
+            form = GradeSubmissionForm(instance=submission)
+        else:
+            form = None
     
     return render(request, 'courses/grade_submission.html', {
-        'form': form,
         'submission': submission,
-        'assignment': assignment
+        'assignment': assignment,
+        'form': form,
+        'question_answers': question_answers,
+        # Pass all questions to the template, even if no answers exist yet
+        'questions': assignment.questions.all() if assignment.submission_type == 'structured_questions' else None
     })
 
 # Student views for assignments
@@ -727,7 +789,6 @@ def student_assignments(request, course_slug):
         'assignments': assignments
     })
 
-@login_required
 def assignment_detail(request, assignment_id):
     """View for students to see assignment details and submit work"""
     assignment = get_object_or_404(Assignment, id=assignment_id)
@@ -761,6 +822,22 @@ def assignment_detail(request, assignment_id):
         if submission and submission.status != 'resubmit':
             # Get all question answers for this submission
             question_answers = submission.question_answers.all()
+            
+            # If no answers exist yet, create them for viewing purposes
+            if not question_answers.exists():
+                questions = assignment.questions.all().order_by('order')
+                
+                # Create a default answer for each question
+                for question in questions:
+                    AssignmentQuestionAnswer.objects.create(
+                        submission=submission,
+                        question=question,
+                        points_earned=0
+                    )
+                
+                # Refresh the answers
+                question_answers = submission.question_answers.all()
+            
             questions = assignment.questions.all().order_by('order')
             
             return render(request, 'courses/assignment_detail.html', {
@@ -800,12 +877,15 @@ def assignment_detail(request, assignment_id):
                 if question.question_type == 'multiple_choice':
                     choice_id = request.POST.get(f'question_{question.id}')
                     if choice_id:
-                        answer.selected_choice = AssignmentQuestionChoice.objects.get(id=choice_id)
-                        # Auto-grade if it's a multiple choice question
-                        if answer.selected_choice.is_correct:
-                            answer.points_earned = question.points
-                        else:
-                            answer.points_earned = 0
+                        try:
+                            answer.selected_choice = AssignmentQuestionChoice.objects.get(id=choice_id)
+                            # Auto-grade if it's a multiple choice question
+                            if answer.selected_choice.is_correct:
+                                answer.points_earned = question.points
+                            else:
+                                answer.points_earned = 0
+                        except AssignmentQuestionChoice.DoesNotExist:
+                            pass
                 
                 elif question.question_type == 'multi_select':
                     # For multi-select, we need to check multiple choices
@@ -819,50 +899,44 @@ def assignment_detail(request, assignment_id):
                     # Track which choices were selected
                     for choice in all_choices:
                         choice_selected = request.POST.get(f'question_{question.id}_choice_{choice.id}') == 'selected'
+                        
                         if choice_selected:
-                            selected_choices.append(choice)
+                            selected_choices.append(choice.id)
                             if not choice.is_correct:
                                 incorrect_selections += 1
+                        
                         if choice.is_correct:
-                            correct_choices.append(choice)
+                            correct_choices.append(choice.id)
                     
-                    # Calculate points - full points if all correct choices selected and no incorrect ones
-                    # Zero points if any incorrect selections
-                    # Partial points based on correct selections if no incorrect ones
-                    if incorrect_selections == 0 and selected_choices:
-                        correct_selections = sum(1 for c in selected_choices if c.is_correct)
-                        if correct_selections == len(correct_choices):
-                            # All correct answers selected
-                            answer.points_earned = question.points
-                        else:
-                            # Partial credit
-                            answer.points_earned = int((correct_selections / len(correct_choices)) * question.points)
+                    # Store the selection
+                    answer.multi_select_choices = ','.join([str(c) for c in selected_choices])
+                    
+                    # Auto-grade: All correct choices selected and no incorrect ones
+                    if set(selected_choices) == set(correct_choices) and incorrect_selections == 0:
+                        answer.points_earned = question.points
                     else:
                         answer.points_earned = 0
                 
                 elif question.question_type == 'true_false':
-                    answer_value = request.POST.get(f'question_{question.id}')
-                    if answer_value:
-                        # Find the correct choice based on the true/false value
-                        is_true = (answer_value == 'true')
-                        
-                        # Get the choice that corresponds to the answer
-                        choices = question.choices.all()
-                        selected_choice = None
-                        
-                        for choice in choices:
-                            if (is_true and choice.text.lower() == 'true') or \
-                               (not is_true and choice.text.lower() == 'false'):
-                                selected_choice = choice
-                                break
-                        
-                        if selected_choice:
-                            answer.selected_choice = selected_choice
-                            # Auto-grade
-                            if selected_choice.is_correct:
-                                answer.points_earned = question.points
-                            else:
-                                answer.points_earned = 0
+                    is_true = request.POST.get(f'question_{question.id}') == 'true'
+                    
+                    # Get the choice that corresponds to the answer
+                    choices = question.choices.all()
+                    selected_choice = None
+                    
+                    for choice in choices:
+                        if (is_true and choice.text.lower() == 'true') or \
+                           (not is_true and choice.text.lower() == 'false'):
+                            selected_choice = choice
+                            break
+                    
+                    if selected_choice:
+                        answer.selected_choice = selected_choice
+                        # Auto-grade
+                        if selected_choice.is_correct:
+                            answer.points_earned = question.points
+                        else:
+                            answer.points_earned = 0
                 
                 elif question.question_type in ['short_answer', 'long_answer']:
                     answer.text_answer = request.POST.get(f'question_{question.id}')
@@ -873,6 +947,7 @@ def assignment_detail(request, assignment_id):
                         answer.file_answer = request.FILES[f'question_{question.id}']
                     # These require manual grading, so leave points_earned as 0
                 
+                # Save the answer
                 answer.save()
             
             messages.success(request, "Assignment submitted successfully!")
@@ -917,6 +992,7 @@ def assignment_detail(request, assignment_id):
         'is_past_due': is_past_due,
         'submission': submission
     })
+
 
 @login_required
 def submission_detail(request, submission_id):

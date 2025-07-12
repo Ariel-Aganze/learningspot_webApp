@@ -68,7 +68,6 @@
                 
                 {% if submission.status == 'graded' %}
                     <p><strong>Grade:</strong> {{ submission.grade }} / {{ assignment.points }}</p>
-                    <p><strong>Percentage:</strong> {{ submission.grade|default:0|floatformat:1 }}%</p>
                     
                     {% if submission.feedback %}
                         <div class="mt-3">
