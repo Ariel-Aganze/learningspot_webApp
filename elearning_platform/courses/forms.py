@@ -1,5 +1,11 @@
 from django import forms
 from .models import Course, CourseLevel, Assignment, AssignmentSubmission, CourseMaterial
+from django import forms
+from django.forms import inlineformset_factory
+from .models import (
+    Assignment, AssignmentSubmission, AssignmentQuestion, 
+    AssignmentQuestionChoice, AssignmentQuestionAnswer
+)
 
 class CourseForm(forms.ModelForm):
     class Meta:
@@ -39,29 +45,29 @@ class AssignmentForm(forms.ModelForm):
             'status': forms.Select(attrs={'class': 'form-control'}),
         }
 
-class AssignmentSubmissionForm(forms.ModelForm):
-    """Form for students to submit assignments"""
+# class AssignmentSubmissionForm(forms.ModelForm):
+#     """Form for students to submit assignments"""
     
-    class Meta:
-        model = AssignmentSubmission
-        fields = ['submission_text', 'submission_file']
-        widgets = {
-            'submission_text': forms.Textarea(attrs={'class': 'form-control', 'rows': 5, 'placeholder': 'Enter your response here (if applicable)'}),
-            'submission_file': forms.FileInput(attrs={'class': 'form-control'}),
-        }
+#     class Meta:
+#         model = AssignmentSubmission
+#         fields = ['submission_text', 'submission_file']
+#         widgets = {
+#             'submission_text': forms.Textarea(attrs={'class': 'form-control', 'rows': 5, 'placeholder': 'Enter your response here (if applicable)'}),
+#             'submission_file': forms.FileInput(attrs={'class': 'form-control'}),
+#         }
     
-    def clean(self):
-        cleaned_data = super().clean()
-        submission_text = cleaned_data.get('submission_text')
-        submission_file = cleaned_data.get('submission_file')
+#     def clean(self):
+#         cleaned_data = super().clean()
+#         submission_text = cleaned_data.get('submission_text')
+#         submission_file = cleaned_data.get('submission_file')
         
-        # Require at least one of text or file
-        if not submission_text and not submission_file:
-            raise forms.ValidationError(
-                "Please provide either a text response or upload a file."
-            )
+#         # Require at least one of text or file
+#         if not submission_text and not submission_file:
+#             raise forms.ValidationError(
+#                 "Please provide either a text response or upload a file."
+#             )
         
-        return cleaned_data
+#         return cleaned_data
 
 class GradeSubmissionForm(forms.ModelForm):
     """Form for teachers to grade student submissions"""
@@ -118,3 +124,105 @@ class CourseMaterialForm(forms.ModelForm):
                 self.add_error('external_url', "A URL is required for link materials.")
         
         return cleaned_data
+    
+
+
+class AssignmentForm(forms.ModelForm):
+    """Form for teachers to create and edit assignments"""
+    
+    class Meta:
+        model = Assignment
+        fields = ['course', 'title', 'description', 'instructions', 'due_date', 'points', 'status', 'submission_type']
+        widgets = {
+            'course': forms.Select(attrs={'class': 'form-control'}),
+            'title': forms.TextInput(attrs={'class': 'form-control'}),
+            'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
+            'instructions': forms.Textarea(attrs={'class': 'form-control', 'rows': 5}),
+            'due_date': forms.DateTimeInput(attrs={'class': 'form-control', 'type': 'datetime-local'}),
+            'points': forms.NumberInput(attrs={'class': 'form-control'}),
+            'status': forms.Select(attrs={'class': 'form-control'}),
+            'submission_type': forms.Select(attrs={'class': 'form-control'}),
+        }
+
+
+class AssignmentSubmissionForm(forms.ModelForm):
+    """Form for students to submit file upload assignments"""
+    
+    class Meta:
+        model = AssignmentSubmission
+        fields = ['submission_text', 'submission_file']
+        widgets = {
+            'submission_text': forms.Textarea(attrs={'class': 'form-control', 'rows': 5, 'placeholder': 'Enter your response here (if applicable)'}),
+            'submission_file': forms.FileInput(attrs={'class': 'form-control'}),
+        }
+    
+    def clean(self):
+        cleaned_data = super().clean()
+        submission_text = cleaned_data.get('submission_text')
+        submission_file = cleaned_data.get('submission_file')
+        
+        # Require at least one of text or file
+        if not submission_text and not submission_file:
+            raise forms.ValidationError(
+                "Please provide either a text response or upload a file."
+            )
+        return cleaned_data
+
+
+class AssignmentQuestionForm(forms.ModelForm):
+    """Form for creating and editing assignment questions"""
+    
+    class Meta:
+        model = AssignmentQuestion
+        fields = ['text', 'question_type', 'points', 'order']
+        widgets = {
+            'text': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
+            'question_type': forms.Select(attrs={'class': 'form-control'}),
+            'points': forms.NumberInput(attrs={'class': 'form-control', 'min': 1}),
+            'order': forms.NumberInput(attrs={'class': 'form-control', 'min': 0}),
+        }
+
+
+class AssignmentQuestionChoiceForm(forms.ModelForm):
+    """Form for creating and editing choices for assignment questions"""
+    
+    class Meta:
+        model = AssignmentQuestionChoice
+        fields = ['text', 'is_correct']
+        widgets = {
+            'text': forms.TextInput(attrs={'class': 'form-control'}),
+            'is_correct': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+        }
+
+
+class AssignmentQuestionAnswerForm(forms.ModelForm):
+    """Form for students to answer assignment questions"""
+    
+    class Meta:
+        model = AssignmentQuestionAnswer
+        fields = ['selected_choice', 'text_answer', 'file_answer']
+        widgets = {
+            'selected_choice': forms.RadioSelect(),
+            'text_answer': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
+            'file_answer': forms.FileInput(attrs={'class': 'form-control'}),
+        }
+
+
+# Create formsets for managing questions and choices
+AssignmentQuestionFormSet = inlineformset_factory(
+    Assignment, 
+    AssignmentQuestion,
+    form=AssignmentQuestionForm,
+    extra=1,
+    can_delete=True
+)
+
+AssignmentQuestionChoiceFormSet = inlineformset_factory(
+    AssignmentQuestion,
+    AssignmentQuestionChoice,
+    form=AssignmentQuestionChoiceForm,
+    extra=3,
+    can_delete=True,
+    validate_min=True,
+    min_num=2
+)

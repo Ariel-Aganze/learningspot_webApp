@@ -92,6 +92,11 @@ class Assignment(models.Model):
         ('archived', 'Archived'),
     )
     
+    SUBMISSION_TYPE_CHOICES = (
+        ('file_upload', 'File Upload'),
+        ('structured_questions', 'Structured Questions'),
+    )
+    
     course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name='assignments')
     title = models.CharField(max_length=200)
     description = models.TextField(help_text="Brief overview of the assignment")
@@ -99,6 +104,7 @@ class Assignment(models.Model):
     due_date = models.DateTimeField()
     points = models.PositiveIntegerField(default=100)
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='draft')
+    submission_type = models.CharField(max_length=20, choices=SUBMISSION_TYPE_CHOICES, default='file_upload')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     
@@ -116,6 +122,64 @@ class Assignment(models.Model):
         if submission:
             return submission.status
         return None
+    
+    def get_total_question_points(self):
+        """Calculate the total points from all questions in this assignment"""
+        from django.db.models import Sum
+        total = self.questions.aggregate(total=Sum('points'))['total'] or 0
+        return total
+    
+    def has_questions(self):
+        """Check if this assignment has structured questions"""
+        return self.questions.exists()
+
+
+class AssignmentQuestion(models.Model):
+    """Model for questions in a structured assignment"""
+    QUESTION_TYPES = [
+        ('multiple_choice', 'Multiple Choice (Single Select)'),
+        ('multi_select', 'Multiple Choice (Multi Select)'),
+        ('true_false', 'True/False'),
+        ('short_answer', 'Short Answer'),
+        ('long_answer', 'Long Answer'),
+        ('file_upload', 'File Upload'),
+    ]
+    
+    assignment = models.ForeignKey(Assignment, on_delete=models.CASCADE, related_name='questions')
+    text = models.TextField()
+    question_type = models.CharField(max_length=20, choices=QUESTION_TYPES, default='multiple_choice')
+    points = models.PositiveIntegerField(default=10)
+    order = models.PositiveIntegerField(default=0)
+    
+    class Meta:
+        ordering = ['order']
+    
+    def __str__(self):
+        return f"{self.text[:50]}..."
+
+
+class AssignmentQuestionChoice(models.Model):
+    """Model for choices in multiple-choice assignment questions"""
+    question = models.ForeignKey(AssignmentQuestion, on_delete=models.CASCADE, related_name='choices')
+    text = models.CharField(max_length=255)
+    is_correct = models.BooleanField(default=False)
+    
+    def __str__(self):
+        return self.text
+
+
+class AssignmentQuestionAnswer(models.Model):
+    """Model for student answers to assignment questions"""
+    submission = models.ForeignKey('AssignmentSubmission', on_delete=models.CASCADE, related_name='question_answers')
+    question = models.ForeignKey(AssignmentQuestion, on_delete=models.CASCADE, related_name='answers')
+    selected_choice = models.ForeignKey(AssignmentQuestionChoice, on_delete=models.CASCADE, null=True, blank=True)
+    text_answer = models.TextField(blank=True, null=True)
+    file_answer = models.FileField(upload_to='assignment_question_files/', blank=True, null=True)
+    points_earned = models.PositiveIntegerField(default=0)
+    
+    def __str__(self):
+        return f"Answer to {self.question}"
+
 
 class AssignmentSubmission(models.Model):
     STATUS_CHOICES = (
@@ -137,20 +201,17 @@ class AssignmentSubmission(models.Model):
     graded_at = models.DateTimeField(blank=True, null=True)
     
     class Meta:
-        unique_together = ['assignment', 'student']
-        
+        unique_together = ('assignment', 'student')
+    
     def __str__(self):
         return f"{self.student.username}'s submission for {self.assignment.title}"
-        
-    def is_late(self):
-        """Check if the submission was late"""
-        return self.submitted_at > self.assignment.due_date
     
-    def get_grade_percentage(self):
-        """Calculate the grade as a percentage"""
-        if self.grade is not None and self.assignment.points > 0:
-            return (self.grade / self.assignment.points) * 100
-        return 0
+    def calculate_grade(self):
+        """Calculate grade based on question answers for structured assignments"""
+        if self.assignment.submission_type == 'structured_questions':
+            total_earned = sum(answer.points_earned for answer in self.question_answers.all())
+            return total_earned
+        return self.grade or 0
 
 
 class ContentView(models.Model):

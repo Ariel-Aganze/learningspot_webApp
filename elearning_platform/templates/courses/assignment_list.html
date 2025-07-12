@@ -9,7 +9,9 @@
         <p class="lead">Manage course assignments</p>
     </div>
     <div class="col-md-4 text-end">
-        <a href="{% url 'assignment_create' %}" class="btn btn-primary">Create New Assignment</a>
+        <a href="{% url 'assignment_create' %}" class="btn btn-primary">
+            <i class="bi bi-plus-circle"></i> Create Assignment
+        </a>
     </div>
 </div>
 
@@ -22,13 +24,14 @@
             <div class="card-body">
                 {% if assignments %}
                     <div class="table-responsive">
-                        <table class="table">
+                        <table class="table table-hover">
                             <thead>
                                 <tr>
                                     <th>Title</th>
                                     <th>Course</th>
                                     <th>Due Date</th>
                                     <th>Status</th>
+                                    <th>Type</th>
                                     <th>Submissions</th>
                                     <th>Actions</th>
                                 </tr>
@@ -44,8 +47,15 @@
                                                 <span class="badge bg-success">Published</span>
                                             {% elif assignment.status == 'draft' %}
                                                 <span class="badge bg-secondary">Draft</span>
-                                            {% else %}
-                                                <span class="badge bg-danger">Archived</span>
+                                            {% elif assignment.status == 'archived' %}
+                                                <span class="badge bg-dark">Archived</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if assignment.submission_type == 'file_upload' %}
+                                                <span class="badge bg-info">File Upload</span>
+                                            {% elif assignment.submission_type == 'structured_questions' %}
+                                                <span class="badge bg-primary">Structured Questions</span>
                                             {% endif %}
                                         </td>
                                         <td>
@@ -57,7 +67,27 @@
                                         <td>
                                             <div class="btn-group">
                                                 <a href="{% url 'assignment_update' assignment.id %}" class="btn btn-sm btn-outline-primary">Edit</a>
-                                                <a href="{% url 'assignment_submissions' assignment.id %}" class="btn btn-sm btn-outline-secondary">View Submissions</a>
+                                                <a href="{% url 'assignment_submissions' assignment.id %}" class="btn btn-sm btn-outline-secondary">Submissions</a>
+                                                
+                                                {% if assignment.submission_type == 'structured_questions' %}
+                                                    <div class="dropdown">
+                                                        <button class="btn btn-sm btn-outline-info dropdown-toggle" type="button" id="questionDropdown{{ assignment.id }}" data-bs-toggle="dropdown" aria-expanded="false">
+                                                            Questions
+                                                        </button>
+                                                        <ul class="dropdown-menu" aria-labelledby="questionDropdown{{ assignment.id }}">
+                                                            <li><a class="dropdown-item" href="{% url 'assignment_questions' assignment.id %}">Manage Questions</a></li>
+                                                            {% for question in assignment.questions.all %}
+                                                                <li><a class="dropdown-item" href="{% url 'assignment_question_choices' question.id %}">
+                                                                    Edit Choices: {{ question.text|truncatechars:30 }}
+                                                                </a></li>
+                                                            {% empty %}
+                                                                <li><span class="dropdown-item text-muted">No questions yet</span></li>
+                                                            {% endfor %}
+                                                            <li><hr class="dropdown-divider"></li>
+                                                            <li><a class="dropdown-item" href="{% url 'assignment_questions' assignment.id %}">+ Add New Question</a></li>
+                                                        </ul>
+                                                    </div>
+                                                {% endif %}
                                             </div>
                                         </td>
                                     </tr>

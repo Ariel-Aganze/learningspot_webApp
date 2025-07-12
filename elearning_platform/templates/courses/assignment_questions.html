@@ -1,0 +1,201 @@
+{% extends 'base.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}Questions - {{ assignment.title }} - E-Learning Platform{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-8">
+        <h1>Questions</h1>
+        <p class="lead">{{ assignment.title }}</p>
+    </div>
+    <div class="col-md-4 text-end">
+        <a href="{% url 'assignment_list' %}" class="btn btn-outline-secondary">Back to Assignments</a>
+    </div>
+</div>
+
+<div class="card shadow mb-4">
+    <div class="card-header bg-white">
+        <div class="d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Assignment Questions</h5>
+            <div>
+                <span class="badge bg-info">Total Points: {{ assignment.get_total_question_points }} / {{ assignment.points }}</span>
+            </div>
+        </div>
+    </div>
+    <div class="card-body">
+        {% if formset.forms %}
+            <form method="post">
+                {% csrf_token %}
+                {{ formset.management_form }}
+                
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle"></i> Each question can have its own point value. The total should equal the assignment's total points ({{ assignment.points }}).
+                </div>
+                
+                {% if formset.non_form_errors %}
+                <div class="alert alert-danger">
+                    {% for error in formset.non_form_errors %}
+                        {{ error }}
+                    {% endfor %}
+                </div>
+                {% endif %}
+                
+                <div id="question-formset">
+                    {% for form in formset %}
+                        <div class="card mb-3 question-form">
+                            <div class="card-header bg-light">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <h6 class="mb-0">Question {{ forloop.counter }}</h6>
+                                    {% if formset.can_delete %}
+                                    <div class="form-check">
+                                        {{ form.DELETE.label_tag }}
+                                        {{ form.DELETE }}
+                                    </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="card-body">
+                                {{ form.id }}
+                                
+                                <div class="mb-3">
+                                    {{ form.text.label_tag }}
+                                    {{ form.text }}
+                                    {% if form.text.errors %}
+                                    <div class="invalid-feedback d-block">
+                                        {{ form.text.errors }}
+                                    </div>
+                                    {% endif %}
+                                </div>
+                                
+                                <div class="row">
+                                    <div class="col-md-4 mb-3">
+                                        {{ form.question_type.label_tag }}
+                                        {{ form.question_type }}
+                                        {% if form.question_type.errors %}
+                                        <div class="invalid-feedback d-block">
+                                            {{ form.question_type.errors }}
+                                        </div>
+                                        {% endif %}
+                                    </div>
+                                    <div class="col-md-4 mb-3">
+                                        {{ form.points.label_tag }}
+                                        {{ form.points }}
+                                        {% if form.points.errors %}
+                                        <div class="invalid-feedback d-block">
+                                            {{ form.points.errors }}
+                                        </div>
+                                        {% endif %}
+                                    </div>
+                                    <div class="col-md-4 mb-3">
+                                        {{ form.order.label_tag }}
+                                        {{ form.order }}
+                                        {% if form.order.errors %}
+                                        <div class="invalid-feedback d-block">
+                                            {{ form.order.errors }}
+                                        </div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                
+                                {% if not form.instance.id %}
+                                    <p class="text-muted small">Save this question first, then add answer choices.</p>
+                                {% else %}
+                                    {% if form.instance.question_type == 'multiple_choice' or form.instance.question_type == 'multi_select' or form.instance.question_type == 'true_false' %}
+                                    <div class="mt-3">
+                                        <a href="{% url 'assignment_question_choices' form.instance.id %}" class="btn btn-primary">
+                                            <i class="bi bi-list-check"></i> Manage Answer Choices
+                                        </a>
+                                        
+                                        {% with choice_count=form.instance.choices.count %}
+                                            {% if choice_count > 0 %}
+                                                <span class="badge bg-info ms-2">{{ choice_count }} answer choices</span>
+                                            {% else %}
+                                                <span class="badge bg-warning ms-2">No answer choices yet!</span>
+                                            {% endif %}
+                                        {% endwith %}
+                                    </div>
+                                    {% endif %}
+                                {% endif %}
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+                
+                <div class="d-flex justify-content-between mt-4">
+                    <button type="button" id="add-question" class="btn btn-success">
+                        <i class="bi bi-plus-circle"></i> Add Question
+                    </button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-save"></i> Save All Questions
+                    </button>
+                </div>
+            </form>
+        {% else %}
+            <div class="alert alert-info">
+                <p>No questions have been added yet. Click the button below to add your first question.</p>
+            </div>
+            <form method="post">
+                {% csrf_token %}
+                {{ formset.management_form }}
+                <button type="submit" class="btn btn-success">
+                    <i class="bi bi-plus-circle"></i> Add First Question
+                </button>
+            </form>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    $(document).ready(function() {
+        // Add question button functionality
+        $('#add-question').click(function() {
+            const forms = $('.question-form');
+            const totalForms = $('#id_questions-TOTAL_FORMS');
+            
+            // Clone the last form
+            const newForm = $(forms[forms.length-1]).clone(true);
+            
+            // Update form index
+            const formCount = parseInt(totalForms.val());
+            newForm.html(newForm.html().replace(/-\d+-/g, `-${formCount}-`));
+            
+            // Clear inputs in the cloned form
+            newForm.find('input:not([type=hidden]):not([type=checkbox])').val('');
+            newForm.find('textarea').val('');
+            newForm.find('input[type=checkbox]').prop('checked', false);
+            
+            // Add new form to the page
+            $('#question-formset').append(newForm);
+            totalForms.val(formCount + 1);
+        });
+        
+        // Question type change handler
+        $(document).on('change', 'select[id$="-question_type"]', function() {
+            const questionType = $(this).val();
+            const questionForm = $(this).closest('.question-form');
+            const manageChoicesBtn = questionForm.find('.btn-primary');
+            
+            if (['multiple_choice', 'multi_select', 'true_false'].includes(questionType)) {
+                if (manageChoicesBtn.length === 0 && questionForm.find('input[name$="-id"]').val()) {
+                    const questionId = questionForm.find('input[name$="-id"]').val();
+                    const choicesUrl = `/courses/assignments/questions/${questionId}/choices/`;
+                    
+                    questionForm.find('.card-body').append(
+                        `<div class="mt-3">
+                            <a href="${choicesUrl}" class="btn btn-primary">
+                                <i class="bi bi-list-check"></i> Manage Answer Choices
+                            </a>
+                            <span class="badge bg-warning ms-2">No answer choices yet!</span>
+                        </div>`
+                    );
+                }
+            } else {
+                manageChoicesBtn.parent().remove();
+            }
+        });
+    });
+</script>
+{% endblock %}

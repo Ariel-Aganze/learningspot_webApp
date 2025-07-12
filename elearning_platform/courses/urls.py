@@ -33,6 +33,11 @@ urlpatterns = [
     path('assignments/submissions/<int:assignment_id>/', views.assignment_submissions, name='assignment_submissions'),
     path('submissions/grade/<int:submission_id>/', views.grade_submission, name='grade_submission'),
 
+    # Add these URL patterns to your existing urls.py
+    path('assignments/create/', views.assignment_create, name='assignment_create'),
+    path('assignments/<int:assignment_id>/questions/', views.assignment_questions, name='assignment_questions'),
+    path('assignments/questions/<int:question_id>/choices/', views.assignment_question_choices, name='assignment_question_choices'),
+
     # Assignment URLs - Student
     path('assignments/<slug:course_slug>/', views.student_assignments, name='student_assignments'),
     path('assignment/<int:assignment_id>/', views.assignment_detail, name='assignment_detail'),

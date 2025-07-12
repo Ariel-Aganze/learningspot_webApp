@@ -177,10 +177,10 @@
                         {% with total=course_materials|length %}
                         <span><span id="materials-current-page">1</span> / 
                         <span id="materials-total-pages">
-                            {% if total|divisibleby:3 %}
-                                {{ total|dividedby:3 }}
+                           {% if total|divisibleby:3 %}
+                                {{ total|divide_by:3 }}
                             {% else %}
-                                {{ total|add:2|dividedby:3 }}
+                                {{ total|divide_by_ceil:3 }}
                             {% endif %}
                         </span></span>
                     {% endwith %}
@@ -285,9 +285,9 @@
                         <span><span id="assignments-current-page">1</span> / 
                         <span id="assignments-total-pages">
                             {% if total|divisibleby:3 %}
-                                {{ total|dividedby:3 }}
+                                {{ total|divide_by:3 }}
                             {% else %}
-                                {{ total|add:2|dividedby:3 }}
+                                {{ total|divide_by_ceil:3 }}
                             {% endif %}
                         </span></span>
                     {% endwith %}
@@ -398,9 +398,9 @@
                         <span><span id="students-current-page">1</span> / 
                         <span id="students-total-pages">
                             {% if total|divisibleby:3 %}
-                                {{ total|dividedby:3 }}
+                                {{ total|divide_by:3 }}
                             {% else %}
-                                {{ total|add:2|dividedby:3 }}
+                                {{ total|divide_by_ceil:3 }}
                             {% endif %}
                         </span></span>
                     {% endwith %}
@@ -470,9 +470,9 @@
                         <span><span id="timesheets-current-page">1</span> / 
                         <span id="timesheets-total-pages">
                             {% if total|divisibleby:3 %}
-                                {{ total|dividedby:3 }}
+                                {{ total|divide_by:3 }}
                             {% else %}
-                                {{ total|add:2|dividedby:3 }}
+                                {{ total|divide_by_ceil:3 }}
                             {% endif %}
                         </span></span>
                     {% endwith %}
@@ -594,10 +594,10 @@
                     {% with total=recent_attempts|length %}
                     <span><span id="quiz-attempts-current-page">1</span> / 
                     <span id="quiz-attempts-total-pages">
-                        {% if total|divisibleby:5 %}
-                            {{ total|dividedby:5 }}
+                        {% if total|divisibleby:3 %}
+                            {{ total|divide_by:3 }}
                         {% else %}
-                            {{ total|add:4|dividedby:5 }}
+                            {{ total|divide_by_ceil:3 }}
                         {% endif %}
                     </span></span>
                 {% endwith %}
@@ -664,9 +664,9 @@
                         <span><span id="submissions-current-page">1</span> / 
                         <span id="submissions-total-pages">
                             {% if total|divisibleby:3 %}
-                                {{ total|dividedby:3 }}
+                                {{ total|divide_by:3 }}
                             {% else %}
-                                {{ total|add:2|dividedby:3 }}
+                                {{ total|divide_by_ceil:3 }}
                             {% endif %}
                         </span></span>
                     {% endwith %}
@@ -720,10 +720,10 @@
                         {% with total=events|length %}
                         <span><span id="events-current-page">1</span> / 
                         <span id="events-total-pages">
-                            {% if total|divisibleby:2 %}
-                                {{ total|dividedby:2 }}
+                            {% if total|divisibleby:3 %}
+                                {{ total|divide_by:3 }}
                             {% else %}
-                                {{ total|add:1|dividedby:2 }}
+                                {{ total|divide_by_ceil:3 }}
                             {% endif %}
                         </span></span>
                     {% endwith %}

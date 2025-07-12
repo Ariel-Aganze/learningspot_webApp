@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% load course_tags %}
-
+{% load custom_filters %}
 {% block title %}{{ course.title }} Dashboard - E-Learning Platform{% endblock %}
 
 {% block extra_css %}
@@ -247,120 +247,140 @@
                     </div>
                     
                     <!-- Assignments Tab -->
-                    <div class="tab-pane fade" id="assignments" role="tabpanel">
-                        {% if assignments %}
-                            <div class="d-flex justify-content-between align-items-center mb-3">
-                                <h5>Course Assignments</h5>
-                                <a href="{% url 'student_assignments' course.slug %}" class="btn btn-sm btn-outline-primary">View All Assignments</a>
-                            </div>
-                            <div class="list-group">
-                                {% for assignment in assignments %}
-                                    <div class="list-group-item list-group-item-action {% if assignment.is_new %}new-content{% endif %}"
-                                         {% if assignment.is_new %}data-content-type="assignment" data-content-id="{{ assignment.id }}"{% endif %}>
-                                        <div class="d-flex w-100 justify-content-between">
-                                            <h6 class="mb-1">
-                                                {{ assignment.title }}
-                                                {% if assignment.is_new %}
-                                                    <span class="badge bg-success">New</span>
-                                                {% endif %}
-                                            </h6>
-                                            <small class="text-muted">
-                                                {% if assignment.is_past_due %}
-                                                    <span class="text-danger">Due date passed</span>
-                                                {% else %}
-                                                    Due: {{ assignment.due_date|date:"M d, Y" }}
-                                                {% endif %}
-                                            </small>
-                                        </div>
-                                        <p class="mb-1 small text-muted">{{ assignment.description|truncatechars:100 }}</p>
-                                        <div class="d-flex justify-content-between align-items-center mt-2">
-                                            <small>Points: {{ assignment.points }}</small>
-                                            <div>
-                                                {% with submission=submissions_dict|get:assignment.id %}
-                                                    {% if submission %}
-                                                        {% if submission.status == 'submitted' %}
-                                                            <span class="badge bg-primary">Submitted</span>
-                                                        {% elif submission.status == 'graded' %}
-                                                            <span class="badge bg-success">Graded: {{ submission.grade }}/{{ assignment.points }}</span>
-                                                        {% elif submission.status == 'late' %}
-                                                            <span class="badge bg-warning">Late</span>
-                                                        {% elif submission.status == 'resubmit' %}
-                                                            <span class="badge bg-danger">Needs Resubmission</span>
-                                                        {% endif %}
-                                                        <a href="{% url 'submission_detail' submission.id %}" class="btn btn-sm btn-outline-primary ms-2 view-content"
-                                                           data-content-type="assignment" data-content-id="{{ assignment.id }}">View</a>
-                                                    {% else %}
-                                                        <a href="{% url 'assignment_detail' assignment.id %}" class="btn btn-sm btn-primary view-content"
-                                                           data-content-type="assignment" data-content-id="{{ assignment.id }}">Submit</a>
-                                                    {% endif %}
-                                                {% endwith %}
-                                            </div>
-                                        </div>
-                                    </div>
-                                {% endfor %}
-                            </div>
-                            
-                            <!-- Assignments Pagination -->
-                            {% if assignments.has_other_pages %}
-                            <div class="pagination-container">
-                                <ul class="pagination">
-                                    {% if assignments.has_previous %}
-                                        <li class="page-item">
-                                            <a class="page-link" href="?assignments_page=1" aria-label="First">
-                                                <span aria-hidden="true">&laquo;&laquo;</span>
-                                            </a>
-                                        </li>
-                                        <li class="page-item">
-                                            <a class="page-link" href="?assignments_page={{ assignments.previous_page_number }}" aria-label="Previous">
-                                                <span aria-hidden="true">&laquo;</span>
-                                            </a>
-                                        </li>
-                                    {% else %}
-                                        <li class="page-item disabled">
-                                            <span class="page-link">&laquo;</span>
-                                        </li>
-                                    {% endif %}
-                                    
-                                    {% for i in assignments_paginator.page_range %}
-                                        {% if assignments.number == i %}
-                                            <li class="page-item active">
-                                                <span class="page-link">{{ i }}</span>
-                                            </li>
-                                        {% elif i > assignments.number|add:'-3' and i < assignments.number|add:'3' %}
-                                            <li class="page-item">
-                                                <a class="page-link" href="?assignments_page={{ i }}">{{ i }}</a>
-                                            </li>
-                                        {% endif %}
-                                    {% endfor %}
-                                    
-                                    {% if assignments.has_next %}
-                                        <li class="page-item">
-                                            <a class="page-link" href="?assignments_page={{ assignments.next_page_number }}" aria-label="Next">
-                                                <span aria-hidden="true">&raquo;</span>
-                                            </a>
-                                        </li>
-                                        <li class="page-item">
-                                            <a class="page-link" href="?assignments_page={{ assignments_paginator.num_pages }}" aria-label="Last">
-                                                <span aria-hidden="true">&raquo;&raquo;</span>
-                                            </a>
-                                        </li>
-                                    {% else %}
-                                        <li class="page-item disabled">
-                                            <span class="page-link">&raquo;</span>
-                                        </li>
-                                    {% endif %}
-                                </ul>
-                                <div class="pagination-summary">
-                                    Page {{ assignments.number }} of {{ assignments_paginator.num_pages }} ({{ assignments_paginator.count }} total assignments)
-                                </div>
-                            </div>
+                    <!-- Assignments Tab -->
+<div class="tab-pane fade" id="assignments" role="tabpanel">
+    {% if assignments %}
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5>Course Assignments</h5>
+            <a href="{% url 'student_assignments' course.slug %}" class="btn btn-sm btn-outline-primary">View All Assignments</a>
+        </div>
+        <div class="list-group">
+            {% for assignment in assignments %}
+                <div class="list-group-item list-group-item-action {% if assignment.is_new %}new-content{% endif %}"
+                     {% if assignment.is_new %}data-content-type="assignment" data-content-id="{{ assignment.id }}"{% endif %}>
+                    <div class="d-flex w-100 justify-content-between">
+                        <h6 class="mb-1">
+                            {{ assignment.title }}
+                            {% if assignment.is_new %}
+                                <span class="badge bg-success">New</span>
                             {% endif %}
-                        {% else %}
-                            <div class="alert alert-info">
-                                <p class="mb-0">No assignments available for this course yet.</p>
-                            </div>
-                        {% endif %}
+                            
+                            <!-- Add badge for assignment type -->
+                            {% if assignment.submission_type == 'structured_questions' %}
+                                <span class="badge bg-info">Quiz-style</span>
+                            {% else %}
+                                <span class="badge bg-secondary">File Upload</span>
+                            {% endif %}
+                        </h6>
+                        <small class="text-muted">
+                            {% if assignment.is_past_due %}
+                                <span class="text-danger">Due date passed</span>
+                            {% else %}
+                                Due: {{ assignment.due_date|date:"M d, Y" }}
+                            {% endif %}
+                        </small>
                     </div>
+                    <p class="mb-1 small text-muted">{{ assignment.description|truncatechars:100 }}</p>
+                    <div class="d-flex justify-content-between align-items-center mt-2">
+                        <small>Points: {{ assignment.points }}</small>
+                        <div>
+                            {% with submission=submissions_dict|get:assignment.id %}
+                                {% if submission %}
+                                    {% if submission.status == 'submitted' %}
+                                        <span class="badge bg-primary">Submitted</span>
+                                    {% elif submission.status == 'graded' %}
+                                        <span class="badge bg-success">Graded: {{ submission.grade }}/{{ assignment.points }}</span>
+                                    {% elif submission.status == 'late' %}
+                                        <span class="badge bg-warning">Late</span>
+                                    {% elif submission.status == 'resubmit' %}
+                                        <span class="badge bg-danger">Needs Resubmission</span>
+                                    {% endif %}
+                                    <a href="{% url 'submission_detail' submission.id %}" class="btn btn-sm btn-outline-primary ms-2 view-content"
+                                       data-content-type="assignment" data-content-id="{{ assignment.id }}">View</a>
+                                {% else %}
+                                    {% if assignment.is_past_due %}
+                                        <span class="badge bg-danger">Deadline Passed</span>
+                                        <a href="{% url 'assignment_detail' assignment.id %}" class="btn btn-sm btn-outline-secondary ms-2 view-content"
+                                           data-content-type="assignment" data-content-id="{{ assignment.id }}">View Details</a>
+                                    {% else %}
+                                        <a href="{% url 'assignment_detail' assignment.id %}" class="btn btn-sm btn-primary view-content"
+                                           data-content-type="assignment" data-content-id="{{ assignment.id }}">
+                                            {% if assignment.submission_type == 'structured_questions' %}
+                                                Take Quiz
+                                            {% else %}
+                                                Submit
+                                            {% endif %}
+                                        </a>
+                                    {% endif %}
+                                {% endif %}
+                            {% endwith %}
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+        
+        <!-- Assignments Pagination -->
+        {% if assignments.has_other_pages %}
+        <div class="pagination-container">
+            <ul class="pagination">
+                {% if assignments.has_previous %}
+                    <li class="page-item">
+                        <a class="page-link" href="?assignments_page=1" aria-label="First">
+                            <span aria-hidden="true">&laquo;&laquo;</span>
+                        </a>
+                    </li>
+                    <li class="page-item">
+                        <a class="page-link" href="?assignments_page={{ assignments.previous_page_number }}" aria-label="Previous">
+                            <span aria-hidden="true">&laquo;</span>
+                        </a>
+                    </li>
+                {% else %}
+                    <li class="page-item disabled">
+                        <span class="page-link">&laquo;</span>
+                    </li>
+                {% endif %}
+                
+                {% for i in assignments_paginator.page_range %}
+                    {% if assignments.number == i %}
+                        <li class="page-item active">
+                            <span class="page-link">{{ i }}</span>
+                        </li>
+                    {% elif i > assignments.number|add:'-3' and i < assignments.number|add:'3' %}
+                        <li class="page-item">
+                            <a class="page-link" href="?assignments_page={{ i }}">{{ i }}</a>
+                        </li>
+                    {% endif %}
+                {% endfor %}
+                
+                {% if assignments.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" href="?assignments_page={{ assignments.next_page_number }}" aria-label="Next">
+                            <span aria-hidden="true">&raquo;</span>
+                        </a>
+                    </li>
+                    <li class="page-item">
+                        <a class="page-link" href="?assignments_page={{ assignments_paginator.num_pages }}" aria-label="Last">
+                            <span aria-hidden="true">&raquo;&raquo;</span>
+                        </a>
+                    </li>
+                {% else %}
+                    <li class="page-item disabled">
+                        <span class="page-link">&raquo;</span>
+                    </li>
+                {% endif %}
+            </ul>
+            <div class="pagination-summary">
+                Page {{ assignments.number }} of {{ assignments_paginator.num_pages }} ({{ assignments_paginator.count }} total assignments)
+            </div>
+        </div>
+        {% endif %}
+    {% else %}
+        <div class="alert alert-info">
+            <p class="mb-0">No assignments available for this course yet.</p>
+        </div>
+    {% endif %}
+</div>
                     
                     <!-- Quizzes Tab -->
                     <div class="tab-pane fade" id="quizzes" role="tabpanel">

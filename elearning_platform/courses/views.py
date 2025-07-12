@@ -8,8 +8,8 @@ from django.db.models import Q
 from django.contrib.auth.decorators import login_required, user_passes_test
 from quizzes.models import Quiz, QuizAttempt
 
-from .models import Assignment, AssignmentSubmission, Course, CourseLevel, CourseProgress, CourseMaterial
-from .forms import CourseForm, CourseLevelForm, AssignmentForm, AssignmentSubmissionForm, GradeSubmissionForm, CourseMaterialForm
+from .models import Assignment, AssignmentQuestion, AssignmentQuestionAnswer, AssignmentQuestionChoice, AssignmentSubmission, Course, CourseLevel, CourseProgress, CourseMaterial
+from .forms import AssignmentQuestionChoiceFormSet, AssignmentQuestionFormSet, CourseForm, CourseLevelForm, AssignmentForm, AssignmentSubmissionForm, GradeSubmissionForm, CourseMaterialForm
 from accounts.models import PaymentProof, StudentProfile, User
 from accounts.forms import PaymentProofForm
 
@@ -562,10 +562,14 @@ def assignment_list(request):
         teacher_courses = get_teacher_courses(request.user)
         assignments = Assignment.objects.filter(course__in=teacher_courses).order_by('-created_at')
     
-    # Get submission counts for each assignment
+    # Get submission counts and questions for each assignment
     for assignment in assignments:
         assignment.submission_count = assignment.submissions.count()
         assignment.ungraded_count = assignment.submissions.filter(status='submitted').count()
+        
+        # Only prefetch questions if it's a structured questions assignment
+        if assignment.submission_type == 'structured_questions':
+            assignment.questions_count = assignment.questions.count()
     
     context = {
         'assignments': assignments
@@ -573,28 +577,28 @@ def assignment_list(request):
     
     return render(request, 'courses/assignment_list.html', context)
 
-@login_required
-@user_passes_test(is_teacher_or_admin)
-def assignment_create(request):
-    """View for teachers and admins to create a new assignment"""
-    if request.method == 'POST':
-        form = AssignmentForm(request.POST)
-        if form.is_valid():
-            form.save()
-            messages.success(request, "Assignment created successfully!")
-            return redirect('assignment_list')
-    else:
-        form = AssignmentForm()
+# @login_required
+# @user_passes_test(is_teacher_or_admin)
+# def assignment_create(request):
+#     """View for teachers and admins to create a new assignment"""
+#     if request.method == 'POST':
+#         form = AssignmentForm(request.POST)
+#         if form.is_valid():
+#             form.save()
+#             messages.success(request, "Assignment created successfully!")
+#             return redirect('assignment_list')
+#     else:
+#         form = AssignmentForm()
     
-    # UPDATED: For teachers, limit course choices to courses they can teach
-    if not (request.user.is_staff or request.user.is_superuser):
-        teacher_courses = get_teacher_courses(request.user)
-        form.fields['course'].queryset = teacher_courses
+#     # UPDATED: For teachers, limit course choices to courses they can teach
+#     if not (request.user.is_staff or request.user.is_superuser):
+#         teacher_courses = get_teacher_courses(request.user)
+#         form.fields['course'].queryset = teacher_courses
     
-    return render(request, 'courses/assignment_form.html', {
-        'form': form,
-        'title': 'Create Assignment'
-    })
+#     return render(request, 'courses/assignment_form.html', {
+#         'form': form,
+#         'title': 'Create Assignment'
+#     })
 
 @login_required
 @user_passes_test(is_teacher_or_admin)
@@ -691,10 +695,10 @@ def grade_submission(request, submission_id):
 # Student views for assignments
 @login_required
 def student_assignments(request, course_slug):
-    """View for students to see all assignments for a specific course"""
-    course = get_object_or_404(Course, slug=course_slug)
+    """View for students to see all assignments for a course"""
+    course = get_object_or_404(Course, slug=course_slug, is_active=True)
     
-    # Verify the student is enrolled
+    # Verify the student is enrolled in the course
     if not PaymentProof.objects.filter(user=request.user, course=course, status='approved').exists():
         messages.error(request, "You are not enrolled in this course.")
         return redirect('student_dashboard')
@@ -714,6 +718,9 @@ def student_assignments(request, course_slug):
             assignment.submission_id = submission.id
         else:
             assignment.submission_status = None
+        
+        # Check if past due
+        assignment.is_past_due = assignment.is_past_due()
     
     return render(request, 'courses/student_assignments.html', {
         'course': course,
@@ -730,12 +737,157 @@ def assignment_detail(request, assignment_id):
         messages.error(request, "You are not enrolled in this course.")
         return redirect('student_dashboard')
     
+    # Check if assignment is past due
+    is_past_due = assignment.is_past_due()
+    
     # Check if student has already submitted
     submission = AssignmentSubmission.objects.filter(
         assignment=assignment,
         student=request.user
     ).first()
     
+    # For structured questions assignments
+    if assignment.submission_type == 'structured_questions':
+        # If assignment is past due and no submission exists, don't allow submission
+        if is_past_due and not submission:
+            messages.warning(request, "The due date for this assignment has passed. You can no longer submit.")
+            return render(request, 'courses/assignment_detail.html', {
+                'assignment': assignment,
+                'is_past_due': is_past_due,
+                'submission_closed': True
+            })
+        
+        # If student has already submitted and status is not 'resubmit', show their answers
+        if submission and submission.status != 'resubmit':
+            # Get all question answers for this submission
+            question_answers = submission.question_answers.all()
+            questions = assignment.questions.all().order_by('order')
+            
+            return render(request, 'courses/assignment_detail.html', {
+                'assignment': assignment,
+                'is_past_due': is_past_due,
+                'submission': submission,
+                'questions': questions,
+                'question_answers': question_answers,
+                'view_only': True
+            })
+        
+        # Handle submission of structured questions
+        if request.method == 'POST' and (not submission or submission.status == 'resubmit'):
+            # Create or update submission
+            if not submission:
+                submission = AssignmentSubmission(
+                    assignment=assignment,
+                    student=request.user
+                )
+                # Set status based on due date
+                if is_past_due:
+                    submission.status = 'late'
+                else:
+                    submission.status = 'submitted'
+                submission.save()
+            
+            # Process each question answer
+            questions = assignment.questions.all()
+            for question in questions:
+                # Get or create the answer for this question
+                answer, created = AssignmentQuestionAnswer.objects.get_or_create(
+                    submission=submission,
+                    question=question
+                )
+                
+                # Handle different question types
+                if question.question_type == 'multiple_choice':
+                    choice_id = request.POST.get(f'question_{question.id}')
+                    if choice_id:
+                        answer.selected_choice = AssignmentQuestionChoice.objects.get(id=choice_id)
+                        # Auto-grade if it's a multiple choice question
+                        if answer.selected_choice.is_correct:
+                            answer.points_earned = question.points
+                        else:
+                            answer.points_earned = 0
+                
+                elif question.question_type == 'multi_select':
+                    # For multi-select, we need to check multiple choices
+                    selected_choices = []
+                    correct_choices = []
+                    incorrect_selections = 0
+                    
+                    # Get all possible choices
+                    all_choices = question.choices.all()
+                    
+                    # Track which choices were selected
+                    for choice in all_choices:
+                        choice_selected = request.POST.get(f'question_{question.id}_choice_{choice.id}') == 'selected'
+                        if choice_selected:
+                            selected_choices.append(choice)
+                            if not choice.is_correct:
+                                incorrect_selections += 1
+                        if choice.is_correct:
+                            correct_choices.append(choice)
+                    
+                    # Calculate points - full points if all correct choices selected and no incorrect ones
+                    # Zero points if any incorrect selections
+                    # Partial points based on correct selections if no incorrect ones
+                    if incorrect_selections == 0 and selected_choices:
+                        correct_selections = sum(1 for c in selected_choices if c.is_correct)
+                        if correct_selections == len(correct_choices):
+                            # All correct answers selected
+                            answer.points_earned = question.points
+                        else:
+                            # Partial credit
+                            answer.points_earned = int((correct_selections / len(correct_choices)) * question.points)
+                    else:
+                        answer.points_earned = 0
+                
+                elif question.question_type == 'true_false':
+                    answer_value = request.POST.get(f'question_{question.id}')
+                    if answer_value:
+                        # Find the correct choice based on the true/false value
+                        is_true = (answer_value == 'true')
+                        
+                        # Get the choice that corresponds to the answer
+                        choices = question.choices.all()
+                        selected_choice = None
+                        
+                        for choice in choices:
+                            if (is_true and choice.text.lower() == 'true') or \
+                               (not is_true and choice.text.lower() == 'false'):
+                                selected_choice = choice
+                                break
+                        
+                        if selected_choice:
+                            answer.selected_choice = selected_choice
+                            # Auto-grade
+                            if selected_choice.is_correct:
+                                answer.points_earned = question.points
+                            else:
+                                answer.points_earned = 0
+                
+                elif question.question_type in ['short_answer', 'long_answer']:
+                    answer.text_answer = request.POST.get(f'question_{question.id}')
+                    # These require manual grading, so leave points_earned as 0
+                
+                elif question.question_type == 'file_upload':
+                    if f'question_{question.id}' in request.FILES:
+                        answer.file_answer = request.FILES[f'question_{question.id}']
+                    # These require manual grading, so leave points_earned as 0
+                
+                answer.save()
+            
+            messages.success(request, "Assignment submitted successfully!")
+            return redirect('student_assignments', slug=assignment.course.slug)
+        
+        # Display the form with all questions
+        questions = assignment.questions.all().order_by('order')
+        return render(request, 'courses/assignment_detail.html', {
+            'assignment': assignment,
+            'is_past_due': is_past_due,
+            'questions': questions,
+            'submission': submission
+        })
+    
+    # For file upload assignments (original functionality)
     if request.method == 'POST' and (not submission or submission.status == 'resubmit'):
         form = AssignmentSubmissionForm(request.POST, request.FILES, instance=submission)
         if form.is_valid():
@@ -744,7 +896,7 @@ def assignment_detail(request, assignment_id):
             submission.student = request.user
             
             # Set status based on due date
-            if assignment.is_past_due():
+            if is_past_due:
                 submission.status = 'late'
             else:
                 submission.status = 'submitted'
@@ -755,28 +907,34 @@ def assignment_detail(request, assignment_id):
                 
             submission.save()
             messages.success(request, "Assignment submitted successfully!")
-            return redirect('student_assignments', course_slug=assignment.course.slug)
+            return redirect('student_assignments', slug=assignment.course.slug)
     else:
         form = AssignmentSubmissionForm(instance=submission)
     
-    context = {
+    return render(request, 'courses/assignment_detail.html', {
         'assignment': assignment,
-        'submission': submission,
         'form': form,
-        'is_past_due': assignment.is_past_due()
-    }
-    
-    return render(request, 'courses/assignment_detail.html', context)
+        'is_past_due': is_past_due,
+        'submission': submission
+    })
 
 @login_required
 def submission_detail(request, submission_id):
-    """View for students to see their submission details and grade"""
+    """View for students to see their submission details and grades"""
     submission = get_object_or_404(AssignmentSubmission, id=submission_id, student=request.user)
     assignment = submission.assignment
     
+    # For structured questions, get all the answers
+    question_answers = None
+    if assignment.submission_type == 'structured_questions':
+        question_answers = submission.question_answers.all()
+        questions = assignment.questions.all().order_by('order')
+    
     return render(request, 'courses/submission_detail.html', {
         'submission': submission,
-        'assignment': assignment
+        'assignment': assignment,
+        'question_answers': question_answers,
+        'questions': questions if assignment.submission_type == 'structured_questions' else None
     })
 
 @login_required
@@ -811,3 +969,406 @@ def mark_content_viewed(request):
             return JsonResponse({'status': 'error', 'message': str(e)}, status=500)
     
     return JsonResponse({'status': 'error', 'message': 'Invalid request'}, status=400)
+
+
+@login_required
+@user_passes_test(is_teacher_or_admin)
+def assignment_create(request):
+    """View for teachers and admins to create a new assignment"""
+    if request.method == 'POST':
+        form = AssignmentForm(request.POST)
+        if form.is_valid():
+            assignment = form.save()
+            messages.success(request, "Assignment created successfully!")
+            
+            # If structured questions type, redirect to add questions
+            if assignment.submission_type == 'structured_questions':
+                return redirect('assignment_questions', assignment_id=assignment.id)
+            return redirect('assignment_list')
+        else:
+            # For debugging, add this line to see form errors
+            print(f"Form errors: {form.errors}")
+    else:
+        form = AssignmentForm()
+    
+    # For teachers, limit course choices to courses they can teach
+    if not (request.user.is_staff or request.user.is_superuser):
+        teacher_courses = get_teacher_courses(request.user)
+        form.fields['course'].queryset = teacher_courses
+    
+    return render(request, 'courses/assignment_form.html', {
+        'form': form,
+        'title': 'Create Assignment'
+    })
+
+
+@login_required
+@user_passes_test(is_teacher_or_admin)
+def assignment_questions(request, assignment_id):
+    """View for teachers and admins to add/edit questions for a structured assignment"""
+    assignment = get_object_or_404(Assignment, id=assignment_id)
+    
+    # Check if this is a structured questions assignment
+    if assignment.submission_type != 'structured_questions':
+        messages.error(request, "This assignment doesn't support structured questions.")
+        return redirect('assignment_list')
+    
+    # Check permissions for teachers
+    if not (request.user.is_staff or request.user.is_superuser):
+        teacher_courses = get_teacher_courses(request.user)
+        if assignment.course not in teacher_courses:
+            messages.error(request, "You don't have permission to edit this assignment.")
+            return redirect('teacher_dashboard')
+    
+    if request.method == 'POST':
+        formset = AssignmentQuestionFormSet(request.POST, instance=assignment)
+        if formset.is_valid():
+            questions = formset.save(commit=False)
+            
+            # Save each question
+            for question in questions:
+                question.assignment = assignment
+                question.save()
+            
+            # Delete questions marked for deletion
+            for obj in formset.deleted_objects:
+                obj.delete()
+            
+            messages.success(request, "Questions updated successfully!")
+            
+            # Check if total question points match assignment points
+            total_question_points = assignment.get_total_question_points()
+            if total_question_points != assignment.points:
+                messages.warning(request, 
+                    f"Total question points ({total_question_points}) don't match assignment points ({assignment.points}). "
+                    f"Consider updating either the question points or the assignment total points."
+                )
+            
+            return redirect('assignment_list')
+    else:
+        formset = AssignmentQuestionFormSet(instance=assignment)
+    
+    return render(request, 'courses/assignment_questions.html', {
+        'assignment': assignment,
+        'formset': formset,
+    })
+
+@login_required
+@user_passes_test(is_teacher_or_admin)
+def assignment_question_choices(request, question_id):
+    """View for teachers and admins to add/edit choices for a multiple-choice question"""
+    question = get_object_or_404(AssignmentQuestion, id=question_id)
+    assignment = question.assignment
+    
+    # Check if this question type supports choices
+    if question.question_type not in ['multiple_choice', 'multi_select', 'true_false']:
+        messages.error(request, "This question type doesn't support choices.")
+        return redirect('assignment_questions', assignment_id=assignment.id)
+    
+    # Check permissions for teachers
+    if not (request.user.is_staff or request.user.is_superuser):
+        teacher_courses = get_teacher_courses(request.user)
+        if assignment.course not in teacher_courses:
+            messages.error(request, "You don't have permission to edit this question.")
+            return redirect('teacher_dashboard')
+    
+    if request.method == 'POST':
+        formset = AssignmentQuestionChoiceFormSet(request.POST, instance=question)
+        if formset.is_valid():
+            formset.save()
+            messages.success(request, "Choices updated successfully!")
+            return redirect('assignment_questions', assignment_id=assignment.id)
+    else:
+        formset = AssignmentQuestionChoiceFormSet(instance=question)
+    
+    return render(request, 'courses/assignment_question_choices.html', {
+        'question': question,
+        'assignment': assignment,
+        'formset': formset,
+    })
+
+@login_required
+def assignment_detail(request, assignment_id):
+    """View for students to see assignment details and submit work"""
+    assignment = get_object_or_404(Assignment, id=assignment_id)
+    
+    # Verify the student is enrolled in the course
+    if not PaymentProof.objects.filter(user=request.user, course=assignment.course, status='approved').exists():
+        messages.error(request, "You are not enrolled in this course.")
+        return redirect('student_dashboard')
+    
+    # Check if assignment is past due
+    is_past_due = assignment.is_past_due()
+    
+    # Check if student has already submitted
+    submission = AssignmentSubmission.objects.filter(
+        assignment=assignment,
+        student=request.user
+    ).first()
+    
+    # For structured questions assignments
+    if assignment.submission_type == 'structured_questions':
+        # If assignment is past due and no submission exists, don't allow submission
+        if is_past_due and not submission:
+            messages.warning(request, "The due date for this assignment has passed. You can no longer submit.")
+            return render(request, 'courses/assignment_detail.html', {
+                'assignment': assignment,
+                'is_past_due': is_past_due,
+                'submission_closed': True
+            })
+        
+        # If student has already submitted and status is not 'resubmit', show their answers
+        if submission and submission.status != 'resubmit':
+            # Get all question answers for this submission
+            question_answers = submission.question_answers.all()
+            questions = assignment.questions.all().order_by('order')
+            
+            return render(request, 'courses/assignment_detail.html', {
+                'assignment': assignment,
+                'is_past_due': is_past_due,
+                'submission': submission,
+                'questions': questions,
+                'question_answers': question_answers,
+                'view_only': True
+            })
+        
+        # Handle submission of structured questions
+        if request.method == 'POST' and (not submission or submission.status == 'resubmit'):
+            # Create or update submission
+            if not submission:
+                submission = AssignmentSubmission(
+                    assignment=assignment,
+                    student=request.user
+                )
+                # Set status based on due date
+                if is_past_due:
+                    submission.status = 'late'
+                else:
+                    submission.status = 'submitted'
+                submission.save()
+            
+            # Process each question answer
+            questions = assignment.questions.all()
+            for question in questions:
+                # Get or create the answer for this question
+                answer, created = AssignmentQuestionAnswer.objects.get_or_create(
+                    submission=submission,
+                    question=question
+                )
+                
+                # Handle different question types
+                if question.question_type == 'multiple_choice':
+                    choice_id = request.POST.get(f'question_{question.id}')
+                    if choice_id:
+                        answer.selected_choice = AssignmentQuestionChoice.objects.get(id=choice_id)
+                        # Auto-grade if it's a multiple choice question
+                        if answer.selected_choice.is_correct:
+                            answer.points_earned = question.points
+                        else:
+                            answer.points_earned = 0
+                
+                elif question.question_type == 'multi_select':
+                    # For multi-select, we need to check multiple choices
+                    selected_choices = []
+                    correct_choices = []
+                    incorrect_selections = 0
+                    
+                    # Get all possible choices
+                    all_choices = question.choices.all()
+                    
+                    # Track which choices were selected
+                    for choice in all_choices:
+                        choice_selected = request.POST.get(f'question_{question.id}_choice_{choice.id}') == 'selected'
+                        if choice_selected:
+                            selected_choices.append(choice)
+                            if not choice.is_correct:
+                                incorrect_selections += 1
+                        if choice.is_correct:
+                            correct_choices.append(choice)
+                    
+                    # Calculate points - full points if all correct choices selected and no incorrect ones
+                    # Zero points if any incorrect selections
+                    # Partial points based on correct selections if no incorrect ones
+                    if incorrect_selections == 0 and selected_choices:
+                        correct_selections = sum(1 for c in selected_choices if c.is_correct)
+                        if correct_selections == len(correct_choices):
+                            # All correct answers selected
+                            answer.points_earned = question.points
+                        else:
+                            # Partial credit
+                            answer.points_earned = int((correct_selections / len(correct_choices)) * question.points)
+                    else:
+                        answer.points_earned = 0
+                
+                elif question.question_type == 'true_false':
+                    answer_value = request.POST.get(f'question_{question.id}')
+                    if answer_value:
+                        # Find the correct choice based on the true/false value
+                        is_true = (answer_value == 'true')
+                        
+                        # Get the choice that corresponds to the answer
+                        choices = question.choices.all()
+                        selected_choice = None
+                        
+                        for choice in choices:
+                            if (is_true and choice.text.lower() == 'true') or \
+                               (not is_true and choice.text.lower() == 'false'):
+                                selected_choice = choice
+                                break
+                        
+                        if selected_choice:
+                            answer.selected_choice = selected_choice
+                            # Auto-grade
+                            if selected_choice.is_correct:
+                                answer.points_earned = question.points
+                            else:
+                                answer.points_earned = 0
+                
+                elif question.question_type in ['short_answer', 'long_answer']:
+                    answer.text_answer = request.POST.get(f'question_{question.id}')
+                    # These require manual grading, so leave points_earned as 0
+                
+                elif question.question_type == 'file_upload':
+                    if f'question_{question.id}' in request.FILES:
+                        answer.file_answer = request.FILES[f'question_{question.id}']
+                    # These require manual grading, so leave points_earned as 0
+                
+                answer.save()
+            
+            messages.success(request, "Assignment submitted successfully!")
+            return redirect('student_assignments', course_slug=assignment.course.slug)
+        
+        # Display the form with all questions
+        questions = assignment.questions.all().order_by('order')
+        return render(request, 'courses/assignment_detail.html', {
+            'assignment': assignment,
+            'is_past_due': is_past_due,
+            'questions': questions,
+            'submission': submission
+        })
+    
+    # For file upload assignments (original functionality)
+    if request.method == 'POST' and (not submission or submission.status == 'resubmit'):
+        form = AssignmentSubmissionForm(request.POST, request.FILES, instance=submission)
+        if form.is_valid():
+            submission = form.save(commit=False)
+            submission.assignment = assignment
+            submission.student = request.user
+            
+            # Set status based on due date
+            if is_past_due:
+                submission.status = 'late'
+            else:
+                submission.status = 'submitted'
+                
+            # Store the original filename
+            if submission.submission_file:
+                submission.submission_file_name = submission.submission_file.name
+                
+            submission.save()
+            messages.success(request, "Assignment submitted successfully!")
+            return redirect('student_assignments', course_slug=assignment.course.slug)
+    else:
+        form = AssignmentSubmissionForm(instance=submission)
+    
+    return render(request, 'courses/assignment_detail.html', {
+        'assignment': assignment,
+        'form': form,
+        'is_past_due': is_past_due,
+        'submission': submission
+    })
+
+@login_required
+@user_passes_test(is_teacher_or_admin)
+def grade_assignment_submission(request, submission_id):
+    """View for teachers and admins to grade a submission"""
+    submission = get_object_or_404(AssignmentSubmission, id=submission_id)
+    assignment = submission.assignment
+    
+    # Check permissions for teachers
+    if not (request.user.is_staff or request.user.is_superuser):
+        teacher_courses = get_teacher_courses(request.user)
+        if assignment.course not in teacher_courses:
+            messages.error(request, "You don't have permission to grade this submission.")
+            return redirect('teacher_dashboard')
+    
+    # Get all question answers for structured assignments
+    question_answers = None
+    if assignment.submission_type == 'structured_questions':
+        # Try to get answers directly
+        question_answers = submission.question_answers.all()
+        
+        # If no answers found, check if we need to create default answers
+        if not question_answers.exists():
+            print(f"No answers found for submission {submission.id}, attempting to create default answers")
+            questions = assignment.questions.all()
+            
+            for question in questions:
+                # Create a default answer for each question
+                answer = AssignmentQuestionAnswer.objects.create(
+                    submission=submission,
+                    question=question,
+                    points_earned=0
+                )
+                print(f"Created default answer {answer.id} for question {question.id}")
+            
+            # Refresh the answers
+            question_answers = submission.question_answers.all()
+    
+    if request.method == 'POST':
+        # For structured questions, handle grading of each question
+        if assignment.submission_type == 'structured_questions':
+            total_points = 0
+            
+            for answer in question_answers:
+                points_key = f'points_{answer.id}'
+                if points_key in request.POST:
+                    try:
+                        points = int(request.POST[points_key])
+                        # Ensure points are within valid range
+                        max_points = answer.question.points
+                        if 0 <= points <= max_points:
+                            answer.points_earned = points
+                            total_points += points
+                            answer.save()
+                            print(f"Updated answer {answer.id} with {points} points")
+                    except ValueError:
+                        print(f"Invalid points value for answer {answer.id}")
+                        pass
+            
+            # Set the grade
+            submission.grade = total_points
+            submission.feedback = request.POST.get('feedback', '')
+            submission.status = 'graded'
+            submission.graded_at = timezone.now()
+            submission.save()
+            print(f"Updated submission {submission.id} with total grade {total_points}")
+            
+            messages.success(request, f"Assignment graded successfully! Student earned {total_points} out of {assignment.points} points.")
+            return redirect('assignment_submissions', assignment_id=assignment.id)
+        
+        # For file uploads, use the original grading form
+        else:
+            form = GradeSubmissionForm(request.POST, instance=submission)
+            if form.is_valid():
+                graded_submission = form.save(commit=False)
+                graded_submission.status = 'graded'
+                graded_submission.graded_at = timezone.now()
+                graded_submission.save()
+                
+                messages.success(request, "Assignment graded successfully!")
+                return redirect('assignment_submissions', assignment_id=assignment.id)
+    else:
+        if assignment.submission_type == 'file_upload':
+            form = GradeSubmissionForm(instance=submission)
+        else:
+            form = None
+    
+    return render(request, 'courses/grade_submission.html', {
+        'submission': submission,
+        'assignment': assignment,
+        'form': form,
+        'question_answers': question_answers,
+        # Pass all questions to the template, even if no answers exist yet
+        'questions': assignment.questions.all() if assignment.submission_type == 'structured_questions' else None
+    })

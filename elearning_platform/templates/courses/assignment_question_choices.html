@@ -1,0 +1,177 @@
+{% extends 'base.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}Answer Choices - {{ question.text|truncatechars:50 }} - E-Learning Platform{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-8">
+        <h1>Answer Choices</h1>
+        <p class="lead">{{ question.text|truncatechars:100 }}</p>
+    </div>
+    <div class="col-md-4 text-end">
+        <a href="{% url 'assignment_questions' question.assignment.id %}" class="btn btn-outline-secondary">Back to Questions</a>
+        <a href="{% url 'assignment_list' %}" class="btn btn-outline-secondary">Back to Assignments</a>
+    </div>
+</div>
+
+<div class="card shadow mb-4">
+    <div class="card-header bg-white">
+        <div class="d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Answer Choices</h5>
+            <span class="badge bg-info">Question worth {{ question.points }} points</span>
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="alert alert-info">
+            <i class="bi bi-info-circle"></i> 
+            {% if question.question_type == 'multiple_choice' %}
+                For single-select questions, make sure only one choice is marked as correct.
+            {% elif question.question_type == 'multi_select' %}
+                For multi-select questions, you can mark multiple choices as correct.
+            {% elif question.question_type == 'true_false' %}
+                For true/false questions, make sure one choice is "True" and one is "False", with only one marked as correct.
+            {% endif %}
+        </div>
+        
+        <form method="post">
+            {% csrf_token %}
+            {{ formset.management_form }}
+            
+            {% if formset.non_form_errors %}
+            <div class="alert alert-danger">
+                {% for error in formset.non_form_errors %}
+                    {{ error }}
+                {% endfor %}
+            </div>
+            {% endif %}
+            
+            <div id="choices-formset">
+                {% for form in formset %}
+                    <div class="card mb-3 choice-form">
+                        <div class="card-body">
+                            {{ form.id }}
+                            
+                            <div class="row align-items-center">
+                                <div class="col-md-8 mb-3">
+                                    {{ form.text.label_tag }}
+                                    {{ form.text }}
+                                    {% if form.text.errors %}
+                                    <div class="invalid-feedback d-block">
+                                        {{ form.text.errors }}
+                                    </div>
+                                    {% endif %}
+                                </div>
+                                <div class="col-md-3 mb-3">
+                                    <div class="form-check mt-4">
+                                        {{ form.is_correct }}
+                                        {{ form.is_correct.label_tag }}
+                                        {% if form.is_correct.errors %}
+                                        <div class="invalid-feedback d-block">
+                                            {{ form.is_correct.errors }}
+                                        </div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                <div class="col-md-1 mb-3">
+                                    {% if formset.can_delete %}
+                                    <div class="form-check mt-4">
+                                        {{ form.DELETE }}
+                                        {{ form.DELETE.label_tag }}
+                                    </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% empty %}
+                    <div class="alert alert-warning">
+                        <p>No answer choices have been added yet. Click "Add Answer Choice" below to add your first choice.</p>
+                    </div>
+                {% endfor %}
+            </div>
+            
+            <div class="d-flex justify-content-between mt-4">
+                <button type="button" id="add-choice" class="btn btn-success">
+                    <i class="bi bi-plus-circle"></i> Add Answer Choice
+                </button>
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-save"></i> Save All Choices
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    $(document).ready(function() {
+        // Add choice button functionality
+        $('#add-choice').click(function() {
+            const forms = $('.choice-form');
+            const totalForms = $('#id_choices-TOTAL_FORMS');
+            
+            // If no forms exist, create a new one from scratch
+            if (forms.length === 0) {
+                const formCount = parseInt(totalForms.val());
+                
+                // Create a new form HTML
+                const newFormHtml = `
+                <div class="card mb-3 choice-form">
+                    <div class="card-body">
+                        <input type="hidden" name="choices-${formCount}-id" id="id_choices-${formCount}-id">
+                        
+                        <div class="row align-items-center">
+                            <div class="col-md-8 mb-3">
+                                <label for="id_choices-${formCount}-text">Text:</label>
+                                <input type="text" name="choices-${formCount}-text" id="id_choices-${formCount}-text" class="form-control">
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <div class="form-check mt-4">
+                                    <input type="checkbox" name="choices-${formCount}-is_correct" id="id_choices-${formCount}-is_correct" class="form-check-input">
+                                    <label for="id_choices-${formCount}-is_correct" class="form-check-label">Is correct</label>
+                                </div>
+                            </div>
+                            <div class="col-md-1 mb-3">
+                                <div class="form-check mt-4">
+                                    <input type="checkbox" name="choices-${formCount}-DELETE" id="id_choices-${formCount}-DELETE" class="form-check-input">
+                                    <label for="id_choices-${formCount}-DELETE" class="form-check-label">Delete</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+                
+                // Add the new form to the page
+                $('#choices-formset').html(newFormHtml);
+                totalForms.val(formCount + 1);
+            } else {
+                // Clone the last form
+                const newForm = $(forms[forms.length-1]).clone(true);
+                
+                // Update form index
+                const formCount = parseInt(totalForms.val());
+                newForm.html(newForm.html().replace(/-\d+-/g, `-${formCount}-`));
+                
+                // Clear inputs in the cloned form
+                newForm.find('input:not([type=hidden]):not([type=checkbox])').val('');
+                newForm.find('input[type=checkbox]').prop('checked', false);
+                
+                // Add new form to the page
+                $('#choices-formset').append(newForm);
+                totalForms.val(formCount + 1);
+            }
+        });
+        
+        {% if question.question_type == 'multiple_choice' or question.question_type == 'true_false' %}
+        // For single select questions, ensure only one correct answer
+        $('input[name$="-is_correct"]').change(function() {
+            if ($(this).prop('checked')) {
+                $('input[name$="-is_correct"]').not(this).prop('checked', false);
+            }
+        });
+        {% endif %}
+    });
+</script>
+{% endblock %}
