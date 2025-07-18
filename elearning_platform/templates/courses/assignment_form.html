@@ -33,18 +33,21 @@
                     </div>
                     
                     {{ form.description|as_crispy_field }}
-                    
                     {{ form.instructions|as_crispy_field }}
                     
                     <div class="row mb-3">
-    <div class="col-md-6">
-        {{ form.due_date|as_crispy_field }}
-        <small class="form-text text-muted">Format: YYYY-MM-DD HH:MM</small>
-    </div>
-    <div class="col-md-6">
-        {{ form.submission_type|as_crispy_field }}
-    </div>
-</div>
+                        <div class="col-md-6">
+                            {{ form.due_date|as_crispy_field }}
+                            <small class="form-text text-muted">Format: YYYY-MM-DD HH:MM</small>
+                        </div>
+                        <div class="col-md-6">
+                            {{ form.submission_type|as_crispy_field }}
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        {{ form.assigned_students|as_crispy_field }}
+                    </div>
                     
                     <div class="text-center mt-4">
                         <button type="submit" class="btn btn-primary">Save Assignment</button>
@@ -58,6 +61,9 @@
 {% endblock %}
 
 {% block extra_js %}
+<!-- Include Select2 JS -->
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         // Format the due date field as datetime-local
@@ -67,16 +73,27 @@
             
             // If the field has a value, format it correctly
             if (dueDateField.value) {
-                // Convert Django datetime format to HTML datetime-local format
-                // From: YYYY-MM-DD HH:MM:SS to YYYY-MM-DDTHH:MM
                 const dateValue = dueDateField.value;
                 if (dateValue.includes(' ')) {
                     const [date, time] = dateValue.split(' ');
-                    const timeFormatted = time.substr(0, 5); // Take only HH:MM
+                    const timeFormatted = time.substr(0, 5);
                     dueDateField.value = `${date}T${timeFormatted}`;
                 }
             }
         }
+        
+        // Initialize Select2
+        $('.select2').select2({
+            theme: 'bootstrap-5',
+            placeholder: 'Select students',
+            allowClear: true
+        });
     });
 </script>
+{% endblock %}
+
+{% block extra_head %}
+<!-- Include Select2 CSS -->
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+<link href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" rel="stylesheet" />
 {% endblock %}

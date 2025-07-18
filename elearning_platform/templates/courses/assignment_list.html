@@ -33,6 +33,7 @@
                                     <th>Status</th>
                                     <th>Type</th>
                                     <th>Submissions</th>
+                                    <th>Assigned Students</th>
                                     <th>Actions</th>
                                 </tr>
                             </thead>
@@ -64,6 +65,44 @@
                                                 <span class="badge bg-warning">{{ assignment.ungraded_count }} ungraded</span>
                                             {% endif %}
                                         </td>
+
+                                        <td>
+    {% with count=assignment.assigned_students.count %}
+        {% if count > 0 %}
+            {{ count }} student{{ count|pluralize }}
+            <button type="button" class="btn btn-sm btn-link" data-bs-toggle="modal" data-bs-target="#studentsModal{{ assignment.id }}">
+                View
+            </button>
+            
+            <!-- Modal for students list -->
+            <div class="modal fade" id="studentsModal{{ assignment.id }}" tabindex="-1" aria-labelledby="studentsModalLabel{{ assignment.id }}" aria-hidden="true">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title" id="studentsModalLabel{{ assignment.id }}">Students Assigned to {{ assignment.title }}</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <ul class="list-group">
+                                {% for assignment_student in assignment.assigned_students.all %}
+                                    <li class="list-group-item">{{ assignment_student.student.get_full_name|default:assignment_student.student.username }}</li>
+                                {% empty %}
+                                    <li class="list-group-item">No students assigned</li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        {% else %}
+            None
+        {% endif %}
+    {% endwith %}
+</td>
+
                                         <td>
                                             <div class="btn-group">
                                                 <a href="{% url 'assignment_update' assignment.id %}" class="btn btn-sm btn-outline-primary">Edit</a>

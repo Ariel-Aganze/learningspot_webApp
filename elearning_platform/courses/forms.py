@@ -1,4 +1,6 @@
 from django import forms
+
+from accounts.models import User
 from .models import Course, CourseLevel, Assignment, AssignmentSubmission, CourseMaterial
 from django import forms
 from django.forms import inlineformset_factory
@@ -127,12 +129,29 @@ class CourseMaterialForm(forms.ModelForm):
     
 
 
+class StudentModelMultipleChoiceField(forms.ModelMultipleChoiceField):
+    def label_from_instance(self, obj):
+        # Get student ID if it exists, otherwise show "No ID"
+        student_id = getattr(obj.student_profile, 'student_id', None) if hasattr(obj, 'student_profile') else None
+        student_id = obj.student_id or ""
+        # Get full name or username
+        full_name = obj.get_full_name() or obj.username
+        return f"{student_id} - {full_name}"
+
+# Then use this field in your AssignmentForm
 class AssignmentForm(forms.ModelForm):
     """Form for teachers to create and edit assignments"""
+    assigned_students = StudentModelMultipleChoiceField(
+        queryset=User.objects.none(),  # We'll set this in the __init__ method
+        required=False,
+        widget=forms.SelectMultiple(attrs={'class': 'form-control select2'}),
+        help_text="Select students who should be assigned to this assignment. Leave empty to assign to all your students."
+    )
     
     class Meta:
         model = Assignment
-        fields = ['course', 'title', 'description', 'instructions', 'due_date', 'points', 'status', 'submission_type']
+        fields = ['course', 'title', 'description', 'instructions', 'due_date', 
+                'points', 'status', 'submission_type']
         widgets = {
             'course': forms.Select(attrs={'class': 'form-control'}),
             'title': forms.TextInput(attrs={'class': 'form-control'}),
@@ -143,6 +162,24 @@ class AssignmentForm(forms.ModelForm):
             'status': forms.Select(attrs={'class': 'form-control'}),
             'submission_type': forms.Select(attrs={'class': 'form-control'}),
         }
+    
+    def __init__(self, *args, **kwargs):
+        teacher = kwargs.pop('teacher', None)
+        super().__init__(*args, **kwargs)
+        
+        # If the teacher is provided, limit student choices to those assigned to this teacher
+        if teacher:
+            # Get students assigned to this teacher with select_related to improve performance
+            self.fields['assigned_students'].queryset = User.objects.filter(
+                student_profile__assigned_teacher=teacher, 
+                user_type='student'
+            ).select_related('student_profile').order_by('first_name', 'last_name')
+        
+        # If we're editing an existing assignment, pre-select the assigned students
+        if self.instance.pk:
+            self.initial['assigned_students'] = User.objects.filter(
+                assigned_assignments__assignment=self.instance
+            )
 
 
 class AssignmentSubmissionForm(forms.ModelForm):

@@ -8,7 +8,7 @@ from django.db.models import Q
 from django.contrib.auth.decorators import login_required, user_passes_test
 from quizzes.models import Quiz, QuizAttempt
 
-from .models import Assignment, AssignmentQuestion, AssignmentQuestionAnswer, AssignmentQuestionChoice, AssignmentSubmission, Course, CourseLevel, CourseProgress, CourseMaterial
+from .models import Assignment, AssignmentQuestion, AssignmentQuestionAnswer, AssignmentQuestionChoice, AssignmentStudent, AssignmentSubmission, Course, CourseLevel, CourseProgress, CourseMaterial
 from .forms import AssignmentQuestionChoiceFormSet, AssignmentQuestionFormSet, CourseForm, CourseLevelForm, AssignmentForm, AssignmentSubmissionForm, GradeSubmissionForm, CourseMaterialForm
 from accounts.models import PaymentProof, StudentProfile, User
 from accounts.forms import PaymentProofForm
@@ -757,7 +757,7 @@ def grade_submission(request, submission_id):
 # Student views for assignments
 @login_required
 def student_assignments(request, course_slug):
-    """View for students to see all assignments for a course"""
+    """View for students to see all assignments for a course that are assigned to them"""
     course = get_object_or_404(Course, slug=course_slug, is_active=True)
     
     # Verify the student is enrolled in the course
@@ -765,8 +765,12 @@ def student_assignments(request, course_slug):
         messages.error(request, "You are not enrolled in this course.")
         return redirect('student_dashboard')
     
-    # Get all assignments for this course
-    assignments = Assignment.objects.filter(course=course, status='published')
+    # Get all assignments for this course that are published AND assigned to this student
+    assignments = Assignment.objects.filter(
+        course=course, 
+        status='published',
+        assigned_students__student=request.user  # Only get assignments assigned to this student
+    ).distinct()
     
     # Add submission status for each assignment
     for assignment in assignments:
@@ -789,6 +793,7 @@ def student_assignments(request, course_slug):
         'assignments': assignments
     })
 
+@login_required
 def assignment_detail(request, assignment_id):
     """View for students to see assignment details and submit work"""
     assignment = get_object_or_404(Assignment, id=assignment_id)
@@ -797,6 +802,11 @@ def assignment_detail(request, assignment_id):
     if not PaymentProof.objects.filter(user=request.user, course=assignment.course, status='approved').exists():
         messages.error(request, "You are not enrolled in this course.")
         return redirect('student_dashboard')
+    
+    # Verify the student is assigned to this assignment
+    if not AssignmentStudent.objects.filter(assignment=assignment, student=request.user).exists():
+        messages.error(request, "You are not assigned to this assignment.")
+        return redirect('student_assignments', slug=assignment.course.slug)
     
     # Check if assignment is past due
     is_past_due = assignment.is_past_due()
@@ -1052,10 +1062,36 @@ def mark_content_viewed(request):
 def assignment_create(request):
     """View for teachers and admins to create a new assignment"""
     if request.method == 'POST':
-        form = AssignmentForm(request.POST)
+        form = AssignmentForm(request.POST, teacher=request.user)
         if form.is_valid():
             assignment = form.save()
             messages.success(request, "Assignment created successfully!")
+            
+            # Handle student assignments
+            assigned_students = form.cleaned_data.get('assigned_students', [])
+            
+            # Clear existing assignments if this is an edit
+            if assignment.pk:
+                AssignmentStudent.objects.filter(assignment=assignment).delete()
+            
+            # Create new assignments
+            if assigned_students:
+                for student in assigned_students:
+                    AssignmentStudent.objects.create(
+                        assignment=assignment,
+                        student=student
+                    )
+            else:
+                # If no students selected, assign to all students of this teacher
+                student_ids = StudentProfile.objects.filter(
+                    assigned_teacher=request.user
+                ).values_list('user_id', flat=True)
+                
+                for student_id in student_ids:
+                    AssignmentStudent.objects.create(
+                        assignment=assignment,
+                        student_id=student_id
+                    )
             
             # If structured questions type, redirect to add questions
             if assignment.submission_type == 'structured_questions':
@@ -1065,7 +1101,7 @@ def assignment_create(request):
             # For debugging, add this line to see form errors
             print(f"Form errors: {form.errors}")
     else:
-        form = AssignmentForm()
+        form = AssignmentForm(teacher=request.user)
     
     # For teachers, limit course choices to courses they can teach
     if not (request.user.is_staff or request.user.is_superuser):
@@ -1077,6 +1113,67 @@ def assignment_create(request):
         'title': 'Create Assignment'
     })
 
+@login_required
+@user_passes_test(is_teacher_or_admin)
+def assignment_edit(request, assignment_id):
+    """View for teachers and admins to edit an existing assignment"""
+    assignment = get_object_or_404(Assignment, id=assignment_id)
+    
+    # Check permissions for teachers
+    if not (request.user.is_staff or request.user.is_superuser):
+        teacher_courses = get_teacher_courses(request.user)
+        if assignment.course not in teacher_courses:
+            messages.error(request, "You don't have permission to edit this assignment.")
+            return redirect('teacher_dashboard')
+    
+    if request.method == 'POST':
+        form = AssignmentForm(request.POST, instance=assignment, teacher=request.user)
+        if form.is_valid():
+            assignment = form.save()
+            messages.success(request, "Assignment updated successfully!")
+            
+            # Handle student assignments
+            assigned_students = form.cleaned_data.get('assigned_students', [])
+            
+            # Clear existing assignments
+            AssignmentStudent.objects.filter(assignment=assignment).delete()
+            
+            # Create new assignments
+            if assigned_students:
+                for student in assigned_students:
+                    AssignmentStudent.objects.create(
+                        assignment=assignment,
+                        student=student
+                    )
+            else:
+                # If no students selected, assign to all students of this teacher
+                student_ids = StudentProfile.objects.filter(
+                    assigned_teacher=request.user
+                ).values_list('user_id', flat=True)
+                
+                for student_id in student_ids:
+                    AssignmentStudent.objects.create(
+                        assignment=assignment,
+                        student_id=student_id
+                    )
+            
+            # If structured questions type, redirect to edit questions
+            if assignment.submission_type == 'structured_questions':
+                return redirect('assignment_questions', assignment_id=assignment.id)
+            return redirect('assignment_list')
+    else:
+        form = AssignmentForm(instance=assignment, teacher=request.user)
+    
+    # For teachers, limit course choices to courses they can teach
+    if not (request.user.is_staff or request.user.is_superuser):
+        teacher_courses = get_teacher_courses(request.user)
+        form.fields['course'].queryset = teacher_courses
+    
+    return render(request, 'courses/assignment_form.html', {
+        'form': form,
+        'assignment': assignment,
+        'title': 'Edit Assignment'
+    })
 
 @login_required
 @user_passes_test(is_teacher_or_admin)

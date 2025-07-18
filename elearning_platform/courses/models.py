@@ -212,6 +212,19 @@ class AssignmentSubmission(models.Model):
             total_earned = sum(answer.points_earned for answer in self.question_answers.all())
             return total_earned
         return self.grade or 0
+    
+class AssignmentStudent(models.Model):
+    """Model to track which students are assigned to each assignment"""
+    assignment = models.ForeignKey(Assignment, on_delete=models.CASCADE, related_name='assigned_students')
+    student = models.ForeignKey(User, on_delete=models.CASCADE, related_name='assigned_assignments')
+    
+    class Meta:
+        unique_together = ['assignment', 'student']
+        verbose_name = "Assignment Student"
+        verbose_name_plural = "Assignment Students"
+        
+    def __str__(self):
+        return f"{self.assignment.title} - {self.student.username}"
 
 
 class ContentView(models.Model):
