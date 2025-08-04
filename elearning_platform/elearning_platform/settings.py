@@ -70,15 +70,19 @@ TEMPLATES = [
 WSGI_APPLICATION = 'elearning_platform.wsgi.application'
 
 # Database
+# DATABASES = {
+#     'default': {
+#         'ENGINE': 'django.db.backends.postgresql',
+#         'NAME': 'elearning_platform',  
+#         'USER': 'postgres',  
+#         'PASSWORD': 'arikuagz',  
+#         'HOST': 'localhost',
+#         'PORT': '5432',
+#     }
+# }
+
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'elearning_platform',  
-        'USER': 'postgres',  
-        'PASSWORD': 'arikuagz',  
-        'HOST': 'localhost',
-        'PORT': '5432',
-    }
+    'default': dj_database_url.parse(config('DATABASE_URL'))
 }
 
 # Password validation
