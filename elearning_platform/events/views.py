@@ -47,6 +47,10 @@ def send_timesheet(request, student_id):
                     time_option.timesheet = timesheet
                     time_option.save()
             
+            # Send notification to student
+            from notifications.student_notifications import timesheet_request_notification
+            timesheet_request_notification(timesheet)
+            
             messages.success(request, f"Timesheet sent to {student.get_full_name() or student.username}.")
             return redirect('teacher_dashboard')
     else:
@@ -96,6 +100,10 @@ def select_time_options(request, timesheet_id):
         timesheet.status = 'confirmed'
         timesheet.save()
         
+        # Send notification to teacher
+        from notifications.teacher_notifications import timesheet_response_notification
+        timesheet_response_notification(timesheet)
+        
         messages.success(request, "Time preferences saved successfully.")
         return redirect('view_timesheets')
     
@@ -117,6 +125,15 @@ def create_event(request):
             
             # Save students
             form.save_m2m()
+            
+            # Send notification to teacher
+            from notifications.teacher_notifications import event_scheduling_notification
+            event_scheduling_notification(event)
+            
+            # Send notifications to all students in the event
+            from notifications.student_notifications import event_scheduled_notification
+            for student in event.students.all():
+                event_scheduled_notification(event, student)
             
             messages.success(request, "Event created successfully.")
             # Redirect to view_events instead of teacher_dashboard for better user flow

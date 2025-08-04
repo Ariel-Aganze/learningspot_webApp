@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     'events',
 
     'django_extensions',
+    'notifications',
 ]
 
 MIDDLEWARE = [

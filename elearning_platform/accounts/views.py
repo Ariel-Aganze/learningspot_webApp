@@ -65,18 +65,58 @@ def is_teacher(user):
 
 def signup_view(request):
     if request.method == 'POST':
-        form = UserRegisterForm(request.POST)
-        if form.is_valid():
-            user = form.save()
-            # Create student profile for all users
-            StudentProfile.objects.create(user=user)
-            login(request, user)
-            messages.success(request, 'Your account has been created successfully!')
-            return redirect('student_dashboard')
+        user_form = UserRegisterForm(request.POST)
+        org_form = OrganizationForm(request.POST)
+        
+        if user_form.is_valid():
+            user = user_form.save(commit=False)
+            
+            # Handle organization information if checked
+            if user_form.cleaned_data.get('is_organization'):
+                if org_form.is_valid():
+                    user.is_organization = True
+                    user.company_name = org_form.cleaned_data.get('company_name')
+                    user.contact_person = org_form.cleaned_data.get('contact_person')
+                    user.phone_number = org_form.cleaned_data.get('phone_number')
+                    user.number_of_trainees = org_form.cleaned_data.get('number_of_trainees')
+                    messages.success(request, 'Organization registration submitted. Our team will contact you shortly.')
+                else:
+                    return render(request, 'accounts/signup.html', {
+                        'user_form': user_form,
+                        'org_form': org_form
+                    })
+            
+            user.save()
+            
+            # Create student profile for non-organization users
+            if not user.is_organization:
+                StudentProfile.objects.create(user=user)
+                
+                # Send registration confirmation notification
+                from notifications.student_notifications import registration_confirmation_notification
+                registration_confirmation_notification(user)
+                
+                # Send admin notification about new user
+                from notifications.admin_notifications import new_user_registration_notification
+                new_user_registration_notification(user)
+                
+                login(request, user)
+                return redirect('student_dashboard')
+            else:
+                # Send admin notification about new organization
+                from notifications.admin_notifications import organization_registration_notification
+                organization = Organization.objects.get(contact_person=user.contact_person, company_name=user.company_name)
+                organization_registration_notification(organization)
+                
+                return redirect('login')
     else:
-        form = UserRegisterForm()
+        user_form = UserRegisterForm()
+        org_form = OrganizationForm()
     
-    return render(request, 'accounts/signup.html', {'form': form})
+    return render(request, 'accounts/signup.html', {
+        'user_form': user_form,
+        'org_form': org_form
+    })
 
 def login_view(request):
     if request.method == 'POST':
@@ -405,12 +445,25 @@ def payment_approval(request, payment_id):
         
         # Activate the user's account for the course
         messages.success(request, f'Payment for {payment.user.username} has been approved')
-    
+        
+        # Send payment status notification to student
+        from notifications.student_notifications import payment_status_notification
+        payment_status_notification(payment)
+        
+        # If payment is for a course with assigned teacher, notify teacher too
+        if hasattr(payment.user, 'student_profile') and payment.user.student_profile.assigned_teacher:
+            from notifications.teacher_notifications import payment_approval_teacher_notification
+            payment_approval_teacher_notification(payment)
+        
     elif action == 'reject':
         payment.status = 'rejected'
         payment.processed_at = timezone.now()
         payment.save()
         messages.info(request, f'Payment for {payment.user.username} has been rejected')
+        
+        # Send payment status notification to student
+        from notifications.student_notifications import payment_status_notification
+        payment_status_notification(payment)
     
     return redirect('admin_dashboard')
 
@@ -423,7 +476,29 @@ def assign_teacher(request, student_id):
     if request.method == 'POST':
         form = TeacherAssignmentForm(request.POST, instance=student_profile)
         if form.is_valid():
+            # Get the teacher before saving
+            previous_teacher = student_profile.assigned_teacher
+            
+            # Save the form
             form.save()
+            
+            # Get the new teacher
+            new_teacher = form.cleaned_data.get('assigned_teacher')
+            
+            # Only send notifications if the teacher has changed
+            if previous_teacher != new_teacher and new_teacher is not None:
+                # Send notification to admin
+                from notifications.admin_notifications import student_teacher_assignment_notification
+                student_teacher_assignment_notification(student, new_teacher)
+                
+                # Send notification to student
+                from notifications.student_notifications import teacher_assignment_student_notification
+                teacher_assignment_student_notification(student, new_teacher)
+                
+                # Send notification to teacher
+                from notifications.teacher_notifications import student_assignment_notification
+                student_assignment_notification(student, new_teacher)
+            
             messages.success(request, f'Teacher assigned to {student.username} successfully')
             return redirect('admin_dashboard')
     else:
@@ -663,49 +738,67 @@ def set_course_periods(request, student_id):
     """View for admin to set course periods for a student"""
     student = get_object_or_404(User, id=student_id, user_type='student')
     
+    # Get all courses the student has access to (via approved payments)
+    courses = Course.objects.filter(
+        id__in=PaymentProof.objects.filter(
+            user=student,
+            status='approved'
+        ).values_list('course_id', flat=True)
+    )
+    
     # Get existing course periods for this student
     existing_periods = CoursePeriod.objects.filter(student=student)
     
     if request.method == 'POST':
-        # Handle form submission for a specific course period
-        if 'course_period_id' in request.POST:
-            # Update an existing course period
-            course_period = get_object_or_404(CoursePeriod, 
-                id=request.POST.get('course_period_id'), 
-                student=student
-            )
-            form = CoursePeriodForm(student, request.POST, instance=course_period)
-            
-            if form.is_valid():
-                form.save()
-                messages.success(request, f"Course period for {course_period.course.title} updated successfully.")
-                return redirect('set_course_periods', student_id=student.id)
-        
-        # Handle form submission for a new course period
-        elif 'add_new_period' in request.POST:
+        # Handle addition of a new course period
+        if 'add_period' in request.POST:
             form = CoursePeriodForm(student, request.POST)
-            
             if form.is_valid():
                 course_period = form.save(commit=False)
                 course_period.student = student
+                course_period.save()
                 
-                # Check if a period already exists for this course and student
-                existing = CoursePeriod.objects.filter(
-                    student=student,
-                    course=course_period.course
-                ).first()
+                # Send notification to admin
+                from notifications.admin_notifications import course_period_update_notification
+                course_period_update_notification(course_period)
                 
-                if existing:
-                    # Update the existing period
-                    existing.start_date = course_period.start_date
-                    existing.end_date = course_period.end_date
-                    existing.save()
-                    messages.success(request, f"Course period for {existing.course.title} updated successfully.")
-                else:
-                    # Save the new period
-                    course_period.save()
-                    messages.success(request, f"Course period for {course_period.course.title} added successfully.")
+                # Send notification to student
+                from notifications.student_notifications import course_period_reminder_notification
+                course_period_reminder_notification(course_period)
                 
+                # If student has a teacher assigned, send notification to teacher
+                student_profile = StudentProfile.objects.get(user=student)
+                if student_profile.assigned_teacher:
+                    from notifications.teacher_notifications import course_period_update_teacher_notification
+                    course_period_update_teacher_notification(course_period)
+                
+                messages.success(request, f"Course period added for {student.username} successfully.")
+                return redirect('set_course_periods', student_id=student.id)
+        
+        # Handle editing of an existing course period
+        elif 'edit_period' in request.POST:
+            period_id = request.POST.get('period_id')
+            course_period = get_object_or_404(CoursePeriod, id=period_id, student=student)
+            
+            form = CoursePeriodForm(student, request.POST, instance=course_period)
+            if form.is_valid():
+                form.save()
+                
+                # Send notification to admin
+                from notifications.admin_notifications import course_period_update_notification
+                course_period_update_notification(course_period)
+                
+                # Send notification to student
+                from notifications.student_notifications import course_period_reminder_notification
+                course_period_reminder_notification(course_period)
+                
+                # If student has a teacher assigned, send notification to teacher
+                student_profile = StudentProfile.objects.get(user=student)
+                if student_profile.assigned_teacher:
+                    from notifications.teacher_notifications import course_period_update_teacher_notification
+                    course_period_update_teacher_notification(course_period)
+                
+                messages.success(request, f"Course period updated for {student.username} successfully.")
                 return redirect('set_course_periods', student_id=student.id)
         
         # Handle deletion of a course period
@@ -735,8 +828,6 @@ def set_course_periods(request, student_id):
         'edit_forms': edit_forms,
         'existing_periods': existing_periods
     })
-
-User = get_user_model()
 
 
 def forgot_password(request):

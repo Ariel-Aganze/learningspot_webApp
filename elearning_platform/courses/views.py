@@ -68,21 +68,43 @@ def course_detail(request, slug):
 
 @login_required
 def course_enroll(request, course_id):
-    course = get_object_or_404(Course, id=course_id, is_active=True)
+    course = get_object_or_404(Course, id=course_id)
     
-    # Check if the user has already enrolled in this course
-    existing_payment = PaymentProof.objects.filter(user=request.user, course=course).first()
+    # Check if user has already enrolled
+    if PaymentProof.objects.filter(user=request.user, course=course).exists():
+        messages.info(request, 'You have already enrolled in this course.')
+        return redirect('course_detail', slug=course.slug)
     
-    if existing_payment:
-        if existing_payment.status == 'approved':
-            messages.info(request, 'You have already enrolled in this course.')
+    if request.method == 'POST':
+        form = PaymentProofForm(request.POST, request.FILES)
+        if form.is_valid():
+            payment = form.save(commit=False)
+            payment.user = request.user
+            payment.course = course
+            payment.save()
+            
+            # Send notification to admin about new payment proof
+            from notifications.admin_notifications import payment_approval_notification
+            payment_approval_notification(payment)
+            
+            # Send notification to admin about new course enrollment
+            from notifications.admin_notifications import course_enrollment_notification
+            course_enrollment_notification(request.user, course)
+            
+            messages.success(request, 'Your payment proof has been submitted. Please wait for admin approval.')
             return redirect('student_dashboard')
-        elif existing_payment.status == 'pending':
-            messages.info(request, 'Your payment for this course is pending approval.')
-            return redirect('student_dashboard')
+    else:
+        form = PaymentProofForm()
+        
+        # Send notification to student about placement test payment
+        from notifications.student_notifications import placement_test_payment_notification
+        placement_test_payment_notification(request.user, course)
     
-    # Redirect to payment page
-    return redirect('course_payment', course_id=course.id)
+    return render(request, 'courses/course_payment.html', {
+        'course': course,
+        'form': form
+    })
+
 
 @login_required
 def course_payment(request, course_id):
@@ -673,85 +695,28 @@ def grade_submission(request, submission_id):
             messages.error(request, "You don't have permission to grade this submission.")
             return redirect('teacher_dashboard')
     
-    # Get all question answers for structured assignments
-    question_answers = None
-    if assignment.submission_type == 'structured_questions':
-        # Try to get answers directly
-        question_answers = submission.question_answers.all()
-        
-        # If no answers found, check if we need to create default answers
-        if not question_answers.exists():
-            print(f"No answers found for submission {submission.id}, attempting to create default answers")
-            questions = assignment.questions.all()
-            
-            for question in questions:
-                # Create a default answer for each question
-                answer = AssignmentQuestionAnswer.objects.create(
-                    submission=submission,
-                    question=question,
-                    points_earned=0
-                )
-                print(f"Created default answer {answer.id} for question {question.id}")
-            
-            # Refresh the answers
-            question_answers = submission.question_answers.all()
-    
     if request.method == 'POST':
-        # For structured questions, handle grading of each question
-        if assignment.submission_type == 'structured_questions':
-            total_points = 0
+        form = GradeSubmissionForm(request.POST, instance=submission)
+        if form.is_valid():
+            graded_submission = form.save(commit=False)
+            graded_submission.graded_by = request.user
+            graded_submission.graded_at = timezone.now()
+            graded_submission.status = 'graded'
+            graded_submission.save()
             
-            for answer in question_answers:
-                points_key = f'points_{answer.id}'
-                if points_key in request.POST:
-                    try:
-                        points = int(request.POST[points_key])
-                        # Ensure points are within valid range
-                        max_points = answer.question.points
-                        if 0 <= points <= max_points:
-                            answer.points_earned = points
-                            total_points += points
-                            answer.save()
-                            print(f"Updated answer {answer.id} with {points} points")
-                    except ValueError:
-                        print(f"Invalid points value for answer {answer.id}")
-                        pass
+            # Send notification to student
+            from notifications.student_notifications import assignment_graded_notification
+            assignment_graded_notification(graded_submission)
             
-            # Set the grade
-            submission.grade = total_points
-            submission.feedback = request.POST.get('feedback', '')
-            submission.status = 'graded'
-            submission.graded_at = timezone.now()
-            submission.save()
-            print(f"Updated submission {submission.id} with total grade {total_points}")
-            
-            messages.success(request, f"Assignment graded successfully! Student earned {total_points} out of {assignment.points} points.")
+            messages.success(request, 'Submission graded successfully.')
             return redirect('assignment_submissions', assignment_id=assignment.id)
-        
-        # For file uploads, use the original grading form
-        else:
-            form = GradeSubmissionForm(request.POST, instance=submission)
-            if form.is_valid():
-                graded_submission = form.save(commit=False)
-                graded_submission.status = 'graded'
-                graded_submission.graded_at = timezone.now()
-                graded_submission.save()
-                
-                messages.success(request, "Assignment graded successfully!")
-                return redirect('assignment_submissions', assignment_id=assignment.id)
     else:
-        if assignment.submission_type == 'file_upload':
-            form = GradeSubmissionForm(instance=submission)
-        else:
-            form = None
+        form = GradeSubmissionForm(instance=submission)
     
     return render(request, 'courses/grade_submission.html', {
         'submission': submission,
         'assignment': assignment,
-        'form': form,
-        'question_answers': question_answers,
-        # Pass all questions to the template, even if no answers exist yet
-        'questions': assignment.questions.all() if assignment.submission_type == 'structured_questions' else None
+        'form': form
     })
 
 # Student views for assignments
@@ -1060,53 +1025,33 @@ def mark_content_viewed(request):
 @login_required
 @user_passes_test(is_teacher_or_admin)
 def assignment_create(request):
-    """View for teachers and admins to create a new assignment"""
+    """View for teachers and admins to create assignments"""
     if request.method == 'POST':
-        form = AssignmentForm(request.POST, teacher=request.user)
+        form = AssignmentForm(request.user, request.POST)
         if form.is_valid():
-            assignment = form.save()
-            messages.success(request, "Assignment created successfully!")
+            assignment = form.save(commit=False)
+            assignment.created_by = request.user
+            assignment.save()
             
-            # Handle student assignments
-            assigned_students = form.cleaned_data.get('assigned_students', [])
+            # Get the course and find all students enrolled
+            course = assignment.course
             
-            # Clear existing assignments if this is an edit
-            if assignment.pk:
-                AssignmentStudent.objects.filter(assignment=assignment).delete()
+            # Find all students who have approved payments for this course
+            from accounts.models import PaymentProof
+            approved_payments = PaymentProof.objects.filter(
+                course=course,
+                status='approved'
+            )
             
-            # Create new assignments
-            if assigned_students:
-                for student in assigned_students:
-                    AssignmentStudent.objects.create(
-                        assignment=assignment,
-                        student=student
-                    )
-            else:
-                # If no students selected, assign to all students of this teacher
-                student_ids = StudentProfile.objects.filter(
-                    assigned_teacher=request.user
-                ).values_list('user_id', flat=True)
+            for payment in approved_payments:
+                # Send new assignment notification to each student
+                from notifications.student_notifications import new_assignment_notification
+                new_assignment_notification(assignment, payment.user)
                 
-                for student_id in student_ids:
-                    AssignmentStudent.objects.create(
-                        assignment=assignment,
-                        student_id=student_id
-                    )
-            
-            # If structured questions type, redirect to add questions
-            if assignment.submission_type == 'structured_questions':
-                return redirect('assignment_questions', assignment_id=assignment.id)
-            return redirect('assignment_list')
-        else:
-            # For debugging, add this line to see form errors
-            print(f"Form errors: {form.errors}")
+            messages.success(request, 'Assignment created successfully.')
+            return redirect('teacher_dashboard')
     else:
-        form = AssignmentForm(teacher=request.user)
-    
-    # For teachers, limit course choices to courses they can teach
-    if not (request.user.is_staff or request.user.is_superuser):
-        teacher_courses = get_teacher_courses(request.user)
-        form.fields['course'].queryset = teacher_courses
+        form = AssignmentForm(request.user)
     
     return render(request, 'courses/assignment_form.html', {
         'form': form,
