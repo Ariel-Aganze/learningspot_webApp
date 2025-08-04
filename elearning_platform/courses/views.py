@@ -8,7 +8,7 @@ from django.db.models import Q
 from django.contrib.auth.decorators import login_required, user_passes_test
 from quizzes.models import Quiz, QuizAttempt
 
-from .models import Assignment, AssignmentQuestion, AssignmentQuestionAnswer, AssignmentQuestionChoice, AssignmentStudent, AssignmentSubmission, Course, CourseLevel, CourseProgress, CourseMaterial
+from .models import Assignment, AssignmentQuestion, AssignmentQuestionAnswer, AssignmentQuestionChoice, AssignmentStudent, AssignmentSubmission, Course, CourseLevel, CourseProgress, CourseMaterial, PaymentSettings
 from .forms import AssignmentQuestionChoiceFormSet, AssignmentQuestionFormSet, CourseForm, CourseLevelForm, AssignmentForm, AssignmentSubmissionForm, GradeSubmissionForm, CourseMaterialForm
 from accounts.models import PaymentProof, StudentProfile, User
 from accounts.forms import PaymentProofForm
@@ -70,6 +70,9 @@ def course_detail(request, slug):
 def course_enroll(request, course_id):
     course = get_object_or_404(Course, id=course_id)
     
+    # Get payment settings
+    payment_settings = PaymentSettings.get_settings()
+    
     # Check if user has already enrolled
     if PaymentProof.objects.filter(user=request.user, course=course).exists():
         messages.info(request, 'You have already enrolled in this course.')
@@ -102,13 +105,17 @@ def course_enroll(request, course_id):
     
     return render(request, 'courses/course_payment.html', {
         'course': course,
-        'form': form
+        'form': form,
+        'payment_settings': payment_settings  # Add payment settings to context
     })
 
 
 @login_required
 def course_payment(request, course_id):
     course = get_object_or_404(Course, id=course_id, is_active=True)
+    
+    # Get payment settings
+    payment_settings = PaymentSettings.get_settings()
     
     if request.method == 'POST':
         form = PaymentProofForm(request.POST, request.FILES)
@@ -124,7 +131,8 @@ def course_payment(request, course_id):
     
     return render(request, 'courses/course_payment.html', {
         'course': course,
-        'form': form
+        'form': form,
+        'payment_settings': payment_settings  # Add payment settings to context
     })
 
 @login_required

@@ -249,3 +249,48 @@ class ContentView(models.Model):
     
     def __str__(self):
         return f"{self.user.username} viewed {self.content_type} {self.content_id}"
+    
+class PaymentSettings(models.Model):
+    """Model to store configurable payment instructions"""
+    
+    # Basic settings
+    payment_title = models.CharField(max_length=100, default="Payment Instructions")
+    
+    # Bank transfer details
+    bank_name = models.CharField(max_length=100, default="Example Bank")
+    account_name = models.CharField(max_length=100, default="E-Learning Platform")
+    account_number = models.CharField(max_length=50, default="1234567890")
+    reference_format = models.CharField(
+        max_length=200, 
+        default="Your full name + Course title",
+        help_text="Instructions for payment reference format"
+    )
+    
+    # MTN Mobile Money details
+    mtn_momo_code = models.CharField(
+        max_length=20, 
+        default="*182*8*1#",
+        help_text="MTN Mobile Money USSD code or number"
+    )
+    mtn_momo_name = models.CharField(
+        max_length=100, 
+        default="E-Learning Platform",
+        help_text="Name registered with MTN Mobile Money"
+    )
+    
+    # Metadata
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    class Meta:
+        verbose_name = "Payment Settings"
+        verbose_name_plural = "Payment Settings"
+    
+    def __str__(self):
+        return f"Payment Settings (Updated: {self.updated_at.strftime('%Y-%m-%d %H:%M')})"
+    
+    @classmethod
+    def get_settings(cls):
+        """Get the current payment settings (create default if none exists)"""
+        settings, created = cls.objects.get_or_create(pk=1)
+        return settings
