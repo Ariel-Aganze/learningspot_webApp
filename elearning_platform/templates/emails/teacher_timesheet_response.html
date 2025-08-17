@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Timesheet Response</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f4f4f4;
+        }
+        .container {
+            background-color: white;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+        }
+        .header {
+            background: linear-gradient(135deg, #4CAF50 0%, #45a049 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 28px;
+        }
+        .header p {
+            margin: 10px 0 0 0;
+            font-size: 16px;
+            opacity: 0.9;
+        }
+        .content {
+            padding: 30px;
+        }
+        .student-info {
+            background-color: #f0f9ff;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            border-left: 4px solid #4CAF50;
+        }
+        .student-info h3 {
+            margin-top: 0;
+            color: #4CAF50;
+        }
+        .selected-times {
+            margin: 25px 0;
+        }
+        .time-slot {
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 8px;
+        }
+        .time-slot.selected {
+            background-color: #d4edda;
+            border: 2px solid #28a745;
+        }
+        .time-slot.not-selected {
+            background-color: #f8f9fa;
+            border: 2px solid #dee2e6;
+            opacity: 0.7;
+        }
+        .day {
+            font-weight: bold;
+            color: #495057;
+            font-size: 16px;
+        }
+        .time {
+            font-size: 18px;
+            margin-top: 5px;
+        }
+        .selected .time {
+            color: #28a745;
+        }
+        .not-selected .time {
+            color: #6c757d;
+        }
+        .status-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            text-transform: uppercase;
+            margin-left: 10px;
+        }
+        .badge-selected {
+            background-color: #28a745;
+            color: white;
+        }
+        .badge-not-selected {
+            background-color: #6c757d;
+            color: white;
+        }
+        .action-section {
+            background-color: #fff3cd;
+            border: 1px solid #ffc107;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 25px 0;
+        }
+        .action-section h4 {
+            margin-top: 0;
+            color: #856404;
+        }
+        .action-button {
+            display: inline-block;
+            padding: 14px 35px;
+            background: linear-gradient(135deg, #4CAF50 0%, #45a049 100%);
+            color: white;
+            text-decoration: none;
+            border-radius: 30px;
+            font-weight: bold;
+            font-size: 16px;
+            margin: 20px 0;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(76, 175, 80, 0.3);
+        }
+        .action-button:hover {
+            opacity: 0.9;
+        }
+        .summary-box {
+            background-color: #e8f5e9;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        .summary-box h4 {
+            margin-top: 0;
+            color: #2e7d32;
+        }
+        .next-steps {
+            background-color: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        .next-steps h4 {
+            margin-top: 0;
+            color: #495057;
+        }
+        .next-steps ol {
+            margin: 10px 0;
+            padding-left: 20px;
+        }
+        .next-steps li {
+            margin: 8px 0;
+        }
+        .footer {
+            text-align: center;
+            padding: 20px;
+            background-color: #f8f9fa;
+            color: #6c757d;
+            font-size: 14px;
+        }
+        .footer a {
+            color: #4CAF50;
+            text-decoration: none;
+        }
+        .icon {
+            font-size: 48px;
+            margin-bottom: 10px;
+        }
+        .response-status {
+            text-align: center;
+            padding: 15px;
+            background-color: #d4edda;
+            color: #155724;
+            border-radius: 8px;
+            margin: 20px 0;
+            font-size: 18px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="icon">✅</div>
+            <h1>Timesheet Response Received</h1>
+            <p>Your student has selected their preferred time slots</p>
+        </div>
+        
+        <div class="content">
+            <p>Hello <strong>{{ teacher.first_name|default:teacher.username }}</strong>,</p>
+            
+            <p>Good news! Your student has responded to the timesheet you sent and selected their preferred time slots.</p>
+            
+            <div class="student-info">
+                <h3>Student: {{ student.get_full_name|default:student.username }}</h3>
+                <p><strong>Email:</strong> {{ student.email }}</p>
+                <p><strong>Response received:</strong> {{ timesheet.updated_at|date:"F d, Y at g:i A" }}</p>
+            </div>
+            
+            <div class="response-status">
+                📊 Status: CONFIRMED
+            </div>
+            
+            <div class="selected-times">
+                <h3 style="color: #495057;">📅 Time Slot Preferences:</h3>
+                
+                {% for option in time_options %}
+                    {% if option.is_selected %}
+                    <div class="time-slot selected">
+                        <div class="day">
+                            {{ option.day_of_week }}
+                            <span class="status-badge badge-selected">Selected ✓</span>
+                        </div>
+                        <div class="time">{{ option.start_time|time:"g:i A" }} - {{ option.end_time|time:"g:i A" }}</div>
+                    </div>
+                    {% else %}
+                    <div class="time-slot not-selected">
+                        <div class="day">
+                            {{ option.day_of_week }}
+                            <span class="status-badge badge-not-selected">Not Selected</span>
+                        </div>
+                        <div class="time">{{ option.start_time|time:"g:i A" }} - {{ option.end_time|time:"g:i A" }}</div>
+                    </div>
+                    {% endif %}
+                {% empty %}
+                <p>No time options were provided.</p>
+                {% endfor %}
+            </div>
+            
+            <div class="summary-box">
+                <h4>📈 Summary:</h4>
+                <p>
+                    The student has responded to your timesheet and selected their preferred time slots from the options you provided.
+                </p>
+            </div>
+            
+            <div class="action-section">
+                <h4>⚡ Action Required:</h4>
+                <p>Please review the student's preferences and proceed to:</p>
+                <ul>
+                    <li>Schedule the actual sessions based on these preferences</li>
+                    <li>Create events in the system for the confirmed times</li>
+                    <li>Send meeting links or location details to the student</li>
+                </ul>
+            </div>
+            
+            <div style="text-align: center;">
+                <a href="{{ teacher_dashboard_url }}" class="action-button">Go to Dashboard</a>
+            </div>
+            
+            <div class="next-steps">
+                <h4>📋 Recommended Next Steps:</h4>
+                <ol>
+                    <li><strong>Review the selected times:</strong> Ensure they align with your availability</li>
+                    <li><strong>Create events:</strong> Schedule the sessions in the system</li>
+                    <li><strong>Prepare materials:</strong> Get ready for the upcoming sessions</li>
+                    <li><strong>Send confirmation:</strong> Let the student know the final schedule</li>
+                    <li><strong>Set reminders:</strong> Ensure both you and the student are prepared</li>
+                </ol>
+            </div>
+            
+            <p style="margin-top: 30px;">
+                Thank you for coordinating with your student. Clear communication about scheduling helps ensure successful learning sessions.
+            </p>
+        </div>
+        
+        <div class="footer">
+            <p>© {{ current_year }} {{ site_name|default:"Learning Spot" }}. All rights reserved.</p>
+            <p>This is an automated notification. Please do not reply to this email.</p>
+            <p>For support, <a href="{{ teacher_dashboard_url }}">visit your dashboard</a> or contact the admin team.</p>
+        </div>
+    </div>
+</body>
+</html>

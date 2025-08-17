@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib import messages
@@ -68,45 +69,83 @@ def course_detail(request, slug):
 
 @login_required
 def course_enroll(request, course_id):
-    course = get_object_or_404(Course, id=course_id)
+    """
+    Handle course enrollment with placement test payment
+    """
+    course = get_object_or_404(Course, id=course_id, is_active=True)
+    
+    # Check if user has already submitted payment proof for this course
+    existing_payment = PaymentProof.objects.filter(
+        user=request.user, 
+        course=course
+    ).first()
+    
+    if existing_payment:
+        if existing_payment.status == 'pending':
+            messages.info(request, 'Your payment is pending approval. Please wait for admin confirmation.')
+        elif existing_payment.status == 'approved':
+            messages.info(request, 'You are already enrolled in this course.')
+        elif existing_payment.status == 'rejected':
+            messages.warning(request, 'Your previous payment was rejected. Please submit a new payment proof.')
+            # Allow resubmission if rejected
+            if request.method != 'POST':
+                existing_payment = None  # Allow form to be shown again
+        
+        if existing_payment and existing_payment.status != 'rejected':
+            return redirect('course_detail', slug=course.slug)
     
     # Get payment settings
-    payment_settings = PaymentSettings.get_settings()
-    
-    # Check if user has already enrolled
-    if PaymentProof.objects.filter(user=request.user, course=course).exists():
-        messages.info(request, 'You have already enrolled in this course.')
-        return redirect('course_detail', slug=course.slug)
+    try:
+        payment_settings = PaymentSettings.get_settings()
+    except:
+        payment_settings = None
     
     if request.method == 'POST':
         form = PaymentProofForm(request.POST, request.FILES)
         if form.is_valid():
-            payment = form.save(commit=False)
-            payment.user = request.user
-            payment.course = course
-            payment.save()
+            payment_proof = form.save(commit=False)
+            payment_proof.user = request.user
+            payment_proof.course = course
+            payment_proof.save()
             
-            # Send notification to admin about new payment proof
-            from notifications.admin_notifications import payment_approval_notification
-            payment_approval_notification(payment)
+            # Try to send notifications but don't fail if they don't work
+            try:
+                # Send notification to admin about new payment proof
+                from notifications.admin_notifications import payment_approval_notification
+                if hasattr(settings, 'SITE_URL'):
+                    payment_approval_notification(payment_proof)
+            except Exception as e:
+                print(f"Failed to send payment approval notification: {e}")
             
-            # Send notification to admin about new course enrollment
-            from notifications.admin_notifications import course_enrollment_notification
-            course_enrollment_notification(request.user, course)
+            try:
+                # Send notification to admin about new course enrollment
+                from notifications.admin_notifications import course_enrollment_notification
+                if hasattr(settings, 'SITE_URL'):
+                    course_enrollment_notification(request.user, course)
+            except Exception as e:
+                print(f"Failed to send course enrollment notification: {e}")
             
-            messages.success(request, 'Your payment proof has been submitted. Please wait for admin approval.')
+            messages.success(request, 'Your payment proof has been submitted successfully. Please wait for admin approval.')
             return redirect('student_dashboard')
     else:
         form = PaymentProofForm()
         
-        # Send notification to student about placement test payment
-        from notifications.student_notifications import placement_test_payment_notification
-        placement_test_payment_notification(request.user, course)
+        # Try to send placement test payment notification
+        try:
+            from notifications.student_notifications import placement_test_payment_notification
+            if hasattr(settings, 'SITE_URL'):
+                placement_test_payment_notification(request.user, course)
+        except Exception as e:
+            # Log the error but continue
+            print(f"Failed to send placement test payment notification: {e}")
+            # Show info message about payment requirement
+            if course.placement_test_price:
+                messages.info(request, f'Please make a payment of ${course.placement_test_price} for the placement test.')
     
     return render(request, 'courses/course_payment.html', {
         'course': course,
         'form': form,
-        'payment_settings': payment_settings  # Add payment settings to context
+        'payment_settings': payment_settings
     })
 
 

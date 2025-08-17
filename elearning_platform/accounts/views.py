@@ -65,57 +65,51 @@ def is_teacher(user):
 
 def signup_view(request):
     if request.method == 'POST':
-        user_form = UserRegisterForm(request.POST)
-        org_form = OrganizationForm(request.POST)
+        form = UserRegisterForm(request.POST)
         
-        if user_form.is_valid():
-            user = user_form.save(commit=False)
+        if form.is_valid():
+            user = form.save()
             
-            # Handle organization information if checked
-            if user_form.cleaned_data.get('is_organization'):
-                if org_form.is_valid():
-                    user.is_organization = True
-                    user.company_name = org_form.cleaned_data.get('company_name')
-                    user.contact_person = org_form.cleaned_data.get('contact_person')
-                    user.phone_number = org_form.cleaned_data.get('phone_number')
-                    user.number_of_trainees = org_form.cleaned_data.get('number_of_trainees')
-                    messages.success(request, 'Organization registration submitted. Our team will contact you shortly.')
-                else:
-                    return render(request, 'accounts/signup.html', {
-                        'user_form': user_form,
-                        'org_form': org_form
-                    })
+            # Create student profile for the new user
+            StudentProfile.objects.create(user=user)
             
-            user.save()
+            # Try to send notifications if the notification system is configured
+            try:
+                # Only send notifications if SITE_URL is configured
+                if hasattr(settings, 'SITE_URL'):
+                    # Send registration confirmation notification
+                    try:
+                        from notifications.student_notifications import registration_confirmation_notification
+                        registration_confirmation_notification(user)
+                    except Exception as e:
+                        # Log the error but don't stop the registration process
+                        print(f"Failed to send student notification: {e}")
+                    
+                    # Send admin notification about new user
+                    try:
+                        from notifications.admin_notifications import new_user_registration_notification
+                        new_user_registration_notification(user)
+                    except Exception as e:
+                        # Log the error but don't stop the registration process
+                        print(f"Failed to send admin notification: {e}")
+            except Exception as e:
+                # If there's any error with notifications, just continue
+                # The registration is more important than the notifications
+                print(f"Notification error: {e}")
             
-            # Create student profile for non-organization users
-            if not user.is_organization:
-                StudentProfile.objects.create(user=user)
-                
-                # Send registration confirmation notification
-                from notifications.student_notifications import registration_confirmation_notification
-                registration_confirmation_notification(user)
-                
-                # Send admin notification about new user
-                from notifications.admin_notifications import new_user_registration_notification
-                new_user_registration_notification(user)
-                
-                login(request, user)
-                return redirect('student_dashboard')
-            else:
-                # Send admin notification about new organization
-                from notifications.admin_notifications import organization_registration_notification
-                organization = Organization.objects.get(contact_person=user.contact_person, company_name=user.company_name)
-                organization_registration_notification(organization)
-                
-                return redirect('login')
+            # Log the user in immediately after signup
+            login(request, user)
+            
+            # Success message
+            messages.success(request, 'Welcome! Your account has been created successfully.')
+            
+            # Redirect to student dashboard
+            return redirect('student_dashboard')
     else:
-        user_form = UserRegisterForm()
-        org_form = OrganizationForm()
+        form = UserRegisterForm()
     
     return render(request, 'accounts/signup.html', {
-        'user_form': user_form,
-        'org_form': org_form
+        'form': form
     })
 
 def login_view(request):
@@ -435,6 +429,9 @@ def admin_dashboard(request):
 @login_required
 @user_passes_test(is_admin)
 def payment_approval(request, payment_id):
+    """
+    Handle payment approval or rejection with proper error handling for notifications
+    """
     payment = get_object_or_404(PaymentProof, id=payment_id)
     action = request.POST.get('action')
     
@@ -446,14 +443,24 @@ def payment_approval(request, payment_id):
         # Activate the user's account for the course
         messages.success(request, f'Payment for {payment.user.username} has been approved')
         
-        # Send payment status notification to student
-        from notifications.student_notifications import payment_status_notification
-        payment_status_notification(payment)
+        # Try to send payment status notification to student
+        try:
+            from notifications.student_notifications import payment_status_notification
+            if hasattr(settings, 'SITE_URL'):
+                payment_status_notification(payment)
+        except Exception as e:
+            print(f"Failed to send student payment notification: {e}")
+            # Don't fail the approval process due to email issues
         
-        # If payment is for a course with assigned teacher, notify teacher too
-        if hasattr(payment.user, 'student_profile') and payment.user.student_profile.assigned_teacher:
-            from notifications.teacher_notifications import payment_approval_teacher_notification
-            payment_approval_teacher_notification(payment)
+        # If payment is for a course with assigned teacher, try to notify teacher too
+        try:
+            if hasattr(payment.user, 'student_profile') and payment.user.student_profile.assigned_teacher:
+                from notifications.teacher_notifications import payment_approval_teacher_notification
+                if hasattr(settings, 'SITE_URL'):
+                    payment_approval_teacher_notification(payment)
+        except Exception as e:
+            print(f"Failed to send teacher payment notification: {e}")
+            # Don't fail the approval process due to email issues
         
     elif action == 'reject':
         payment.status = 'rejected'
@@ -461,22 +468,30 @@ def payment_approval(request, payment_id):
         payment.save()
         messages.info(request, f'Payment for {payment.user.username} has been rejected')
         
-        # Send payment status notification to student
-        from notifications.student_notifications import payment_status_notification
-        payment_status_notification(payment)
+        # Try to send payment status notification to student
+        try:
+            from notifications.student_notifications import payment_status_notification
+            if hasattr(settings, 'SITE_URL'):
+                payment_status_notification(payment)
+        except Exception as e:
+            print(f"Failed to send student payment rejection notification: {e}")
+            # Don't fail the rejection process due to email issues
     
     return redirect('admin_dashboard')
 
 @login_required
 @user_passes_test(is_admin)
 def assign_teacher(request, student_id):
+    """
+    Assign a teacher to a student and send notifications to both parties
+    """
     student = get_object_or_404(User, id=student_id, user_type='student')
     student_profile = get_object_or_404(StudentProfile, user=student)
     
     if request.method == 'POST':
         form = TeacherAssignmentForm(request.POST, instance=student_profile)
         if form.is_valid():
-            # Get the teacher before saving
+            # Get the previous teacher before saving
             previous_teacher = student_profile.assigned_teacher
             
             # Save the form
@@ -486,27 +501,91 @@ def assign_teacher(request, student_id):
             new_teacher = form.cleaned_data.get('assigned_teacher')
             
             # Only send notifications if the teacher has changed
-            if previous_teacher != new_teacher and new_teacher is not None:
-                # Send notification to admin
-                from notifications.admin_notifications import student_teacher_assignment_notification
-                student_teacher_assignment_notification(student, new_teacher)
+            if previous_teacher != new_teacher:
+                if new_teacher is not None:
+                    # Teacher has been assigned
+                    messages.success(request, f'Teacher {new_teacher.get_full_name()} has been assigned to {student.get_full_name()}')
+                    
+                    # Send notifications with error handling
+                    notification_errors = []
+                    
+                    # 1. Notify the admin
+                    try:
+                        from notifications.admin_notifications import student_teacher_assignment_notification
+                        if hasattr(settings, 'SITE_URL') and hasattr(settings, 'ADMINS'):
+                            student_teacher_assignment_notification(student, new_teacher)
+                    except Exception as e:
+                        notification_errors.append(f"Admin notification: {str(e)}")
+                        print(f"Failed to send admin notification: {e}")
+                    
+                    # 2. Notify the student
+                    try:
+                        from notifications.student_notifications import teacher_assignment_student_notification
+                        if hasattr(settings, 'SITE_URL'):
+                            teacher_assignment_student_notification(student, new_teacher)
+                            messages.info(request, f'✉️ Email notification sent to student: {student.email}')
+                    except Exception as e:
+                        notification_errors.append(f"Student notification: {str(e)}")
+                        print(f"Failed to send student notification: {e}")
+                    
+                    # 3. Notify the teacher
+                    try:
+                        from notifications.teacher_notifications import student_assignment_notification
+                        if hasattr(settings, 'SITE_URL'):
+                            student_assignment_notification(student, new_teacher)
+                            messages.info(request, f'✉️ Email notification sent to teacher: {new_teacher.email}')
+                    except Exception as e:
+                        notification_errors.append(f"Teacher notification: {str(e)}")
+                        print(f"Failed to send teacher notification: {e}")
+                    
+                    # Show warning if any notifications failed
+                    if notification_errors:
+                        messages.warning(request, 'Assignment successful but some notifications failed to send. Check email configuration.')
+                        for error in notification_errors:
+                            print(error)
                 
-                # Send notification to student
-                from notifications.student_notifications import teacher_assignment_student_notification
-                teacher_assignment_student_notification(student, new_teacher)
-                
-                # Send notification to teacher
-                from notifications.teacher_notifications import student_assignment_notification
-                student_assignment_notification(student, new_teacher)
+                else:
+                    # Teacher has been removed
+                    messages.info(request, f'Teacher has been removed from {student.get_full_name()}')
+                    
+                    # Optionally notify the previous teacher about removal
+                    if previous_teacher:
+                        try:
+                            # You could create a notification for teacher removal if needed
+                            pass
+                        except Exception as e:
+                            print(f"Failed to notify previous teacher: {e}")
+            else:
+                messages.info(request, 'No changes made to teacher assignment.')
             
-            messages.success(request, f'Teacher assigned to {student.username} successfully')
             return redirect('admin_dashboard')
     else:
         form = TeacherAssignmentForm(instance=student_profile)
     
+    # Get additional context for the template
+    current_teacher = student_profile.assigned_teacher
+    student_courses = []
+    
+    # Get student's enrolled courses
+    try:
+        from courses.models import Course
+        from accounts.models import PaymentProof
+        
+        approved_payments = PaymentProof.objects.filter(
+            user=student,
+            status='approved'
+        ).values_list('course_id', flat=True)
+        
+        student_courses = Course.objects.filter(id__in=approved_payments)
+    except Exception as e:
+        print(f"Error fetching student courses: {e}")
+    
     return render(request, 'accounts/assign_teacher.html', {
         'form': form,
-        'student': student
+        'student': student,
+        'current_teacher': current_teacher,
+        'student_courses': student_courses,
+        'student_profile': student_profile
     })
 
 @login_required

@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>New Student Assignment</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .header {
+            background: linear-gradient(135deg, #4CAF50 0%, #45a049 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+            border-radius: 10px 10px 0 0;
+        }
+        .content {
+            background-color: #f9f9f9;
+            padding: 30px;
+            border: 1px solid #ddd;
+            border-radius: 0 0 10px 10px;
+        }
+        .student-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .student-name {
+            font-size: 24px;
+            color: #4CAF50;
+            margin-bottom: 10px;
+        }
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 10px;
+            margin: 15px 0;
+        }
+        .info-item {
+            background-color: #f0f9ff;
+            padding: 10px;
+            border-radius: 5px;
+            border-left: 3px solid #4CAF50;
+        }
+        .info-item strong {
+            color: #4CAF50;
+        }
+        .courses-section {
+            background-color: #fff;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px 0;
+            border: 1px solid #e0e0e0;
+        }
+        .course-item {
+            background-color: #f8f8f8;
+            padding: 10px;
+            margin: 5px 0;
+            border-radius: 5px;
+            border-left: 3px solid #4CAF50;
+        }
+        .button {
+            display: inline-block;
+            padding: 12px 30px;
+            background: linear-gradient(135deg, #4CAF50 0%, #45a049 100%);
+            color: white;
+            text-decoration: none;
+            border-radius: 25px;
+            margin: 20px 0;
+            font-weight: bold;
+        }
+        .button:hover {
+            opacity: 0.9;
+        }
+        .welcome-banner {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+            text-align: center;
+        }
+        .responsibilities {
+            background-color: #fff;
+            padding: 20px;
+            border-left: 4px solid #4CAF50;
+            margin: 20px 0;
+        }
+        .responsibilities h3 {
+            color: #4CAF50;
+            margin-top: 0;
+        }
+        .responsibilities ul {
+            margin: 10px 0;
+            padding-left: 20px;
+        }
+        .responsibilities li {
+            margin: 8px 0;
+        }
+        .next-steps {
+            background-color: #f0f9ff;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        .footer {
+            text-align: center;
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #ddd;
+            color: #666;
+            font-size: 14px;
+        }
+        .icon {
+            font-size: 48px;
+            margin-bottom: 10px;
+        }
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            background-color: #4CAF50;
+            color: white;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="icon">👨‍🎓</div>
+        <h1>New Student Assignment</h1>
+        <p style="font-size: 18px; margin: 0;">You have been assigned a new student</p>
+    </div>
+    
+    <div class="content">
+        <div class="welcome-banner">
+            <h2 style="margin: 0;">Welcome Your New Student!</h2>
+        </div>
+        
+        <p>Dear {{ teacher.first_name|default:teacher.username }},</p>
+        
+        <p>We're pleased to inform you that a new student has been assigned to you for personalized instruction and guidance.</p>
+        
+        <div class="student-card">
+            <h2 class="student-name">{{ student.get_full_name|default:student.username }}</h2>
+            
+            <div class="info-grid">
+                <div class="info-item">
+                    <strong>📧 Email:</strong> {{ student.email }}
+                </div>
+                <div class="info-item">
+                    <strong>📚 Proficiency Level:</strong> 
+                    <span class="badge">{{ proficiency_level }}</span>
+                </div>
+                <div class="info-item">
+                    <strong>📅 Assignment Date:</strong> {{ assignment_date|date:"F d, Y" }}
+                </div>
+                {% if student.phone_number %}
+                <div class="info-item">
+                    <strong>📱 Phone:</strong> {{ student.phone_number }}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        
+        {% if courses %}
+        <div class="courses-section">
+            <h3 style="color: #4CAF50; margin-top: 0;">📖 Enrolled Courses:</h3>
+            {% for course in courses %}
+            <div class="course-item">
+                {{ course.title }}
+            </div>
+            {% empty %}
+            <p>No courses enrolled yet.</p>
+            {% endfor %}
+        </div>
+        {% endif %}
+        
+        <div class="responsibilities">
+            <h3>Your Responsibilities:</h3>
+            <ul>
+                <li><strong>Initial Assessment:</strong> Evaluate the student's current knowledge level</li>
+                <li><strong>Create Learning Plan:</strong> Develop a personalized study plan</li>
+                <li><strong>Regular Sessions:</strong> Conduct scheduled teaching sessions</li>
+                <li><strong>Assignment Review:</strong> Grade and provide feedback on assignments</li>
+                <li><strong>Progress Tracking:</strong> Monitor and report student progress</li>
+                <li><strong>Communication:</strong> Maintain regular contact with the student</li>
+                <li><strong>Support:</strong> Provide guidance and answer questions</li>
+            </ul>
+        </div>
+        
+        <div class="next-steps">
+            <h3 style="color: #4CAF50; margin-top: 0;">📋 Recommended Next Steps:</h3>
+            <ol>
+                <li><strong>Review Student Profile:</strong> Check the student's learning history and goals</li>
+                <li><strong>Send Welcome Message:</strong> Introduce yourself to the student</li>
+                <li><strong>Schedule Initial Meeting:</strong> Set up a first session to discuss learning objectives</li>
+                <li><strong>Assess Current Level:</strong> Determine the student's starting point</li>
+                <li><strong>Create Study Plan:</strong> Develop a customized learning roadmap</li>
+            </ol>
+        </div>
+        
+        <div style="text-align: center;">
+            <a href="{{ teacher_dashboard_url }}" class="button">View in Dashboard</a>
+        </div>
+        
+        <div style="background-color: #f0f9ff; padding: 15px; border-radius: 5px; margin-top: 20px;">
+            <p style="margin: 0;"><strong>💡 Teaching Tip:</strong> Start with a friendly introduction and try to understand the student's learning style, goals, and any challenges they might be facing. This will help you provide more effective guidance.</p>
+        </div>
+        
+        <p>Thank you for your dedication to helping our students succeed. Your expertise and guidance make a real difference in their learning journey.</p>
+        
+        <p>If you have any questions or need support, please don't hesitate to reach out to our admin team.</p>
+        
+        <p>Best regards,<br>
+        <strong>The {{ site_name|default:"Learning Spot" }} Team</strong></p>
+    </div>
+    
+    <div class="footer">
+        <p>© {{ current_year }} {{ site_name|default:"Learning Spot" }}. All rights reserved.</p>
+        <p>This is an automated notification. Please do not reply to this email.</p>
+        <p>For support, please contact the admin team through your dashboard.</p>
+    </div>
+</body>
+</html>

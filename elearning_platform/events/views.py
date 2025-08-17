@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib import messages
@@ -24,6 +25,9 @@ def is_student(user):
 @login_required
 @user_passes_test(is_teacher)
 def send_timesheet(request, student_id):
+    """
+    Teacher sends timesheet to student with email notification
+    """
     student = get_object_or_404(User, id=student_id, user_type='student')
     
     # Verify that the student is assigned to this teacher
@@ -41,17 +45,38 @@ def send_timesheet(request, student_id):
             timesheet.student = student
             timesheet.save()
             
+            # Save time options
+            time_options_count = 0
             for form in formset:
                 if form.cleaned_data and not form.cleaned_data.get('DELETE', False):
                     time_option = form.save(commit=False)
                     time_option.timesheet = timesheet
                     time_option.save()
+                    time_options_count += 1
             
-            # Send notification to student
-            from notifications.student_notifications import timesheet_request_notification
-            timesheet_request_notification(timesheet)
+            # Send notification to student with error handling
+            notification_sent = False
+            try:
+                from notifications.student_notifications import timesheet_request_notification
+                if hasattr(settings, 'SITE_URL'):
+                    timesheet_request_notification(timesheet)
+                    notification_sent = True
+                    messages.success(request, 
+                        f"✅ Timesheet with {time_options_count} time slot(s) sent to {student.get_full_name() or student.username}. "
+                        f"📧 Email notification sent to {student.email}"
+                    )
+                else:
+                    messages.warning(request, 
+                        f"Timesheet sent to {student.get_full_name() or student.username}, "
+                        "but email notification failed (SITE_URL not configured)."
+                    )
+            except Exception as e:
+                print(f"Failed to send timesheet notification: {e}")
+                messages.success(request, 
+                    f"Timesheet sent to {student.get_full_name() or student.username}. "
+                    f"(Email notification failed: check email configuration)"
+                )
             
-            messages.success(request, f"Timesheet sent to {student.get_full_name() or student.username}.")
             return redirect('teacher_dashboard')
     else:
         form = TimesheetForm()
@@ -66,15 +91,27 @@ def send_timesheet(request, student_id):
 @login_required
 @user_passes_test(is_student)
 def view_timesheets(request):
+    """
+    Student views all received timesheets
+    """
     timesheets = Timesheet.objects.filter(student=request.user).order_by('-created_at')
     
+    # Count pending timesheets
+    pending_count = timesheets.filter(status='pending').count()
+    if pending_count > 0:
+        messages.info(request, f"You have {pending_count} timesheet(s) waiting for your response.")
+    
     return render(request, 'events/view_timesheets.html', {
-        'timesheets': timesheets
+        'timesheets': timesheets,
+        'pending_count': pending_count
     })
 
 @login_required
 @user_passes_test(is_student)
 def select_time_options(request, timesheet_id):
+    """
+    Student selects preferred time slots and teacher receives notification
+    """
     timesheet = get_object_or_404(Timesheet, id=timesheet_id, student=request.user)
     
     if timesheet.status != 'pending':
@@ -92,19 +129,41 @@ def select_time_options(request, timesheet_id):
             return redirect('select_time_options', timesheet_id=timesheet.id)
         
         # Update the time options
+        selected_count = 0
         for option in time_options:
             option.is_selected = str(option.id) in selected_ids
             option.save()
+            if option.is_selected:
+                selected_count += 1
         
         # Update the timesheet status
         timesheet.status = 'confirmed'
         timesheet.save()
         
-        # Send notification to teacher
-        from notifications.teacher_notifications import timesheet_response_notification
-        timesheet_response_notification(timesheet)
+        # Send notification to teacher with error handling
+        notification_sent = False
+        try:
+            from notifications.teacher_notifications import timesheet_response_notification
+            if hasattr(settings, 'SITE_URL'):
+                timesheet_response_notification(timesheet)
+                notification_sent = True
+                messages.success(request, 
+                    f"✅ You've selected {selected_count} time slot(s). "
+                    f"📧 Your teacher ({timesheet.teacher.get_full_name() or timesheet.teacher.username}) "
+                    f"has been notified via email."
+                )
+            else:
+                messages.success(request, 
+                    f"Time preferences saved successfully ({selected_count} slot(s) selected). "
+                    "Teacher notification email failed (SITE_URL not configured)."
+                )
+        except Exception as e:
+            print(f"Failed to send teacher notification: {e}")
+            messages.success(request, 
+                f"Time preferences saved successfully ({selected_count} slot(s) selected). "
+                "(Email notification to teacher failed)"
+            )
         
-        messages.success(request, "Time preferences saved successfully.")
         return redirect('view_timesheets')
     
     return render(request, 'events/select_time_options.html', {

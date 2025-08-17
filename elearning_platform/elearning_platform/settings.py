@@ -85,6 +85,8 @@ DATABASES = {
     'default': dj_database_url.parse(config('DATABASE_URL'))
 }
 
+SITE_URL = 'http://192.168.1.68:8000'
+
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
     {

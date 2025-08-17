@@ -8,7 +8,7 @@ class Course(models.Model):
     slug = models.SlugField(max_length=200, unique=True, blank=True)
     description = models.TextField()
     overview = models.TextField(blank=True, null=True)
-    placement_test_price = models.DecimalField(max_digits=6, decimal_places=2)
+    placement_test_price = models.DecimalField(max_digits=10, decimal_places=2)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -34,7 +34,7 @@ class CourseLevel(models.Model):
     course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name='levels')
     level = models.CharField(max_length=15, choices=LEVEL_CHOICES)
     description = models.TextField()
-    price = models.DecimalField(max_digits=6, decimal_places=2)
+    price = models.DecimalField(max_digits=10, decimal_places=2)
     
     class Meta:
         unique_together = ('course', 'level')

@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Your Teacher Has Been Assigned</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+            border-radius: 10px 10px 0 0;
+        }
+        .content {
+            background-color: #f9f9f9;
+            padding: 30px;
+            border: 1px solid #ddd;
+            border-radius: 0 0 10px 10px;
+        }
+        .teacher-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .teacher-name {
+            font-size: 24px;
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+        .contact-info {
+            background-color: #f0f4ff;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 15px 0;
+        }
+        .contact-info p {
+            margin: 5px 0;
+        }
+        .button {
+            display: inline-block;
+            padding: 12px 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            text-decoration: none;
+            border-radius: 25px;
+            margin: 20px 0;
+            font-weight: bold;
+        }
+        .button:hover {
+            opacity: 0.9;
+        }
+        .welcome-message {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+            text-align: center;
+        }
+        .tips {
+            background-color: #fff;
+            padding: 20px;
+            border-left: 4px solid #667eea;
+            margin: 20px 0;
+        }
+        .tips h3 {
+            color: #667eea;
+            margin-top: 0;
+        }
+        .tips ul {
+            margin: 10px 0;
+            padding-left: 20px;
+        }
+        .tips li {
+            margin: 5px 0;
+        }
+        .footer {
+            text-align: center;
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #ddd;
+            color: #666;
+            font-size: 14px;
+        }
+        .icon {
+            font-size: 48px;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="icon">👨‍🏫</div>
+        <h1>Great News, {{ student.first_name|default:student.username }}!</h1>
+        <p style="font-size: 18px; margin: 0;">A Teacher Has Been Assigned to You</p>
+    </div>
+    
+    <div class="content">
+        <div class="welcome-message">
+            <h2 style="margin: 0;">🎉 Welcome to Personalized Learning!</h2>
+        </div>
+        
+        <p>We're excited to inform you that you've been assigned a dedicated teacher who will guide you through your learning journey.</p>
+        
+        <div class="teacher-card">
+            <h2 class="teacher-name">Your Teacher: {{ teacher.get_full_name|default:teacher.username }}</h2>
+            
+            <div class="contact-info">
+                <h3 style="margin-top: 0; color: #667eea;">Contact Information:</h3>
+                <p><strong>📧 Email:</strong> <a href="mailto:{{ teacher.email }}">{{ teacher.email }}</a></p>
+                {% if teacher_phone and teacher_phone != "Not provided" %}
+                <p><strong>📱 Phone:</strong> {{ teacher_phone }}</p>
+                {% endif %}
+            </div>
+            
+            <p><strong>What this means for you:</strong></p>
+            <ul>
+                <li>Personalized guidance and support</li>
+                <li>Regular feedback on your assignments</li>
+                <li>One-on-one sessions when needed</li>
+                <li>Customized learning pace based on your needs</li>
+            </ul>
+        </div>
+        
+        <div class="tips">
+            <h3>💡 Tips for Working with Your Teacher:</h3>
+            <ul>
+                <li><strong>Be proactive:</strong> Don't hesitate to ask questions</li>
+                <li><strong>Stay engaged:</strong> Participate actively in sessions</li>
+                <li><strong>Communicate regularly:</strong> Keep your teacher updated on your progress</li>
+                <li><strong>Be honest:</strong> Share any challenges you're facing</li>
+                <li><strong>Submit assignments on time:</strong> This helps your teacher provide timely feedback</li>
+            </ul>
+        </div>
+        
+        <h3>Next Steps:</h3>
+        <ol>
+            <li>Log in to your dashboard to see your teacher's profile</li>
+            <li>Send an introductory message to your teacher</li>
+            <li>Review any assignments or materials they've shared</li>
+            <li>Schedule your first session if available</li>
+        </ol>
+        
+        <div style="text-align: center;">
+            <a href="{{ dashboard_url }}" class="button">Go to Dashboard</a>
+        </div>
+        
+        <div style="background-color: #f0f4ff; padding: 15px; border-radius: 5px; margin-top: 20px;">
+            <p style="margin: 0;"><strong>Remember:</strong> Your teacher is here to help you succeed. Make the most of this opportunity by staying engaged and communicating openly.</p>
+        </div>
+        
+        <p>We wish you all the best in your learning journey!</p>
+        
+        <p>Warm regards,<br>
+        <strong>The {{ site_name|default:"Learning Spot" }} Team</strong></p>
+    </div>
+    
+    <div class="footer">
+        <p>© {{ current_year }} {{ site_name|default:"Learning Spot" }}. All rights reserved.</p>
+        <p>This is an automated message. Please do not reply to this email.</p>
+        <p>If you have any questions, please contact our support team.</p>
+    </div>
+</body>
+</html>

@@ -5,7 +5,10 @@ from courses.models import Course
 from .models import CoursePeriod, Organization, TeacherCourse, User, PaymentProof, StudentProfile
 
 class UserRegisterForm(UserCreationForm):
-    email = forms.EmailField(required=True)
+    email = forms.EmailField(
+        required=True,
+        widget=forms.EmailInput(attrs={'class': 'form-control', 'placeholder': 'Enter your email'})
+    )
     
     class Meta:
         model = User
@@ -13,21 +16,43 @@ class UserRegisterForm(UserCreationForm):
     
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        # Add form-control class to all fields
-        for field_name in self.fields:
-            self.fields[field_name].widget.attrs.update({'class': 'form-control'})
+        # Add form-control class and placeholders to all fields
+        self.fields['username'].widget.attrs.update({
+            'class': 'form-control',
+            'placeholder': 'Choose a username'
+        })
+        self.fields['first_name'].widget.attrs.update({
+            'class': 'form-control',
+            'placeholder': 'Enter your first name (optional)'
+        })
+        self.fields['last_name'].widget.attrs.update({
+            'class': 'form-control',
+            'placeholder': 'Enter your last name (optional)'
+        })
+        self.fields['password1'].widget.attrs.update({
+            'class': 'form-control',
+            'placeholder': 'Enter a strong password'
+        })
+        self.fields['password2'].widget.attrs.update({
+            'class': 'form-control',
+            'placeholder': 'Confirm your password'
+        })
+        
+        # Make first_name and last_name not required
+        self.fields['first_name'].required = False
+        self.fields['last_name'].required = False
 
 
-class OrganizationForm(forms.ModelForm):
-    class Meta:
-        model = User
-        fields = ['company_name', 'contact_person', 'phone_number', 'number_of_trainees']
-        widgets = {
-            'company_name': forms.TextInput(attrs={'class': 'form-control'}),
-            'contact_person': forms.TextInput(attrs={'class': 'form-control'}),
-            'phone_number': forms.TextInput(attrs={'class': 'form-control'}),
-            'number_of_trainees': forms.NumberInput(attrs={'class': 'form-control', 'min': '1'})
-        }
+# class OrganizationForm(forms.ModelForm):
+#     class Meta:
+#         model = User
+#         fields = ['company_name', 'contact_person', 'phone_number', 'number_of_trainees']
+#         widgets = {
+#             'company_name': forms.TextInput(attrs={'class': 'form-control'}),
+#             'contact_person': forms.TextInput(attrs={'class': 'form-control'}),
+#             'phone_number': forms.TextInput(attrs={'class': 'form-control'}),
+#             'number_of_trainees': forms.NumberInput(attrs={'class': 'form-control', 'min': '1'})
+#         }
 
 
 class CustomAuthenticationForm(AuthenticationForm):
