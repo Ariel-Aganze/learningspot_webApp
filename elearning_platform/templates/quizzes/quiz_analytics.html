@@ -1,99 +1,466 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Quiz Analytics - E-Learning Platform{% endblock %}
+{% block title %}{{ quiz.title }} - Analytics{% endblock %}
+
+{% block extra_css %}
+<style>
+    .analytics-card {
+        border: none;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        border-radius: 10px;
+    }
+    .stat-card {
+        text-align: center;
+        padding: 1.5rem;
+    }
+    .stat-number {
+        font-size: 2.5rem;
+        font-weight: bold;
+        margin-bottom: 0.5rem;
+    }
+    .student-result-card {
+        transition: all 0.3s ease;
+        cursor: pointer;
+    }
+    .student-result-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+    }
+    .question-breakdown {
+        max-height: 0;
+        overflow: hidden;
+        transition: max-height 0.3s ease;
+    }
+    .question-breakdown.show {
+        max-height: 1000px;
+    }
+    .correct-answer {
+        background-color: #d4edda;
+        border-left: 4px solid #28a745;
+    }
+    .incorrect-answer {
+        background-color: #f8d7da;
+        border-left: 4px solid #dc3545;
+    }
+    .unanswered {
+        background-color: #fff3cd;
+        border-left: 4px solid #ffc107;
+    }
+    .progress-custom {
+        height: 8px;
+        border-radius: 10px;
+    }
+    .btn-toggle {
+        font-size: 0.875rem;
+    }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="container py-5">
-    <div class="card shadow">
-        <div class="card-header bg-white">
+<div class="container-fluid mt-4">
+    <!-- Header -->
+    <div class="row mb-4">
+        <div class="col-12">
             <div class="d-flex justify-content-between align-items-center">
-                <h2 class="mb-0">Analytics: {{ quiz.title }}</h2>
-                <a href="{% url 'quiz_detail' quiz.id %}" class="btn btn-outline-secondary btn-sm">
-                    <i class="bi bi-arrow-left"></i> Back to Quiz
-                </a>
+                <div>
+                    <h2 class="mb-0">{{ quiz.title }} Analytics</h2>
+                    <p class="text-muted mb-0">Course: {{ quiz.course.title }}</p>
+                </div>
+                <div>
+                    <a href="{% url 'quiz_detail' quiz.id %}" class="btn btn-outline-primary me-2">
+                        <i class="fas fa-eye"></i> View Quiz
+                    </a>
+                    <a href="{% url 'quiz_list' %}" class="btn btn-secondary">
+                        <i class="fas fa-arrow-left"></i> Back to Quizzes
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Overall Statistics -->
+    <div class="row mb-4">
+        <div class="col-md-2 col-6 mb-3">
+            <div class="card analytics-card stat-card">
+                <div class="stat-number text-primary">{{ total_attempts }}</div>
+                <div class="text-muted">Total Attempts</div>
+            </div>
+        </div>
+        <div class="col-md-2 col-6 mb-3">
+            <div class="card analytics-card stat-card">
+                <div class="stat-number text-success">{{ avg_score|floatformat:1 }}%</div>
+                <div class="text-muted">Average Score</div>
+            </div>
+        </div>
+        <div class="col-md-2 col-6 mb-3">
+            <div class="card analytics-card stat-card">
+                <div class="stat-number text-info">{{ pass_rate|floatformat:1 }}%</div>
+                <div class="text-muted">Pass Rate</div>
+            </div>
+        </div>
+        <div class="col-md-2 col-6 mb-3">
+            <div class="card analytics-card stat-card">
+                <div class="stat-number text-warning">{{ max_score|floatformat:1 }}%</div>
+                <div class="text-muted">Highest Score</div>
+            </div>
+        </div>
+        <div class="col-md-2 col-6 mb-3">
+            <div class="card analytics-card stat-card">
+                <div class="stat-number text-danger">{{ min_score|floatformat:1 }}%</div>
+                <div class="text-muted">Lowest Score</div>
+            </div>
+        </div>
+        <div class="col-md-2 col-6 mb-3">
+            <div class="card analytics-card stat-card">
+                <div class="stat-number text-dark">{{ total_questions }}</div>
+                <div class="text-muted">Total Questions</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Student Results Section -->
+    {% if student_results %}
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card analytics-card">
+                <div class="card-header bg-white">
+                    <h4 class="mb-0">
+                        <i class="fas fa-users"></i> Student Results 
+                        <span class="badge bg-primary ms-2">{{ student_results|length }} Students</span>
+                    </h4>
+                </div>
+                <div class="card-body">
+                    {% for result in student_results %}
+                    <div class="card student-result-card mb-3" data-bs-toggle="collapse" data-bs-target="#student-{{ result.attempt.id }}" aria-expanded="false">
+                        <div class="card-header bg-light">
+                            <div class="row align-items-center">
+                                <div class="col-md-3">
+                                    <strong>{{ result.student.get_full_name|default:result.student.username }}</strong>
+                                    <div class="small text-muted">{{ result.student.email }}</div>
+                                </div>
+                                <div class="col-md-2">
+                                    <div class="text-center">
+                                        <span class="h5 mb-0 {% if result.score >= quiz.passing_score %}text-success{% else %}text-danger{% endif %}">
+                                            {{ result.score|floatformat:1 }}%
+                                        </span>
+                                        <div class="small text-muted">Score</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-2">
+                                    <div class="text-center">
+                                        <span class="badge {% if result.result == 'passed' %}bg-success{% elif result.result == 'failed' %}bg-danger{% elif result.result == 'advanced' %}bg-success{% elif result.result == 'intermediate' %}bg-primary{% else %}bg-info{% endif %}">
+                                            {{ result.result|title }}
+                                        </span>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="small">
+                                        <span class="text-success">✓ {{ result.correct_count }}</span> | 
+                                        <span class="text-danger">✗ {{ result.incorrect_count }}</span> | 
+                                        <span class="text-warning">⚪ {{ result.unanswered_count }}</span>
+                                    </div>
+                                    <div class="progress progress-custom mt-1">
+                                        <div class="progress-bar bg-success" style="width: {% widthratio result.correct_count result.total_questions 100 %}%"></div>
+                                        <div class="progress-bar bg-danger" style="width: {% widthratio result.incorrect_count result.total_questions 100 %}%"></div>
+                                        <div class="progress-bar bg-warning" style="width: {% widthratio result.unanswered_count result.total_questions 100 %}%"></div>
+                                    </div>
+                                </div>
+                                <div class="col-md-2 text-end">
+                                    {% if result.completion_time_formatted %}
+                                        <div class="small text-muted">
+                                            Completed in<br>
+                                            {{ result.completion_time_formatted }}
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Detailed Question Breakdown -->
+                        <div class="collapse" id="student-{{ result.attempt.id }}">
+                            <div class="card-body">
+                                <h6 class="mb-3">Question-by-Question Breakdown</h6>
+                                
+                                <!-- Correct Answers -->
+                                {% if result.correct_questions %}
+                                <div class="mb-3">
+                                    <h6 class="text-success">
+                                        <i class="fas fa-check-circle"></i> Correct Answers ({{ result.correct_count }})
+                                    </h6>
+                                    {% for item in result.correct_questions %}
+                                    <div class="card mb-2 correct-answer">
+                                        <div class="card-body py-2">
+                                            <div class="row">
+                                                <div class="col-md-8">
+                                                    <strong>Q{{ forloop.counter }}:</strong> {{ item.question.text|truncatechars:100 }}
+                                                </div>
+                                                <div class="col-md-2">
+                                                    <span class="badge bg-success">{{ item.answer_data.points_earned }}/{{ item.question.points }} pts</span>
+                                                </div>
+                                                <div class="col-md-2">
+                                                    {% if item.answer_data.selected_choice %}
+                                                        <small class="text-muted">Choice: {{ item.answer_data.selected_choice.text|truncatechars:30 }}</small>
+                                                    {% elif item.answer_data.text_answer %}
+                                                        <small class="text-muted">Text: {{ item.answer_data.text_answer|truncatechars:30 }}</small>
+                                                    {% elif item.answer_data.file_answer %}
+                                                        <small class="text-muted">File uploaded</small>
+                                                    {% elif item.answer_data.voice_answer %}
+                                                        <small class="text-muted">Voice recorded</small>
+                                                    {% endif %}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                                {% endif %}
+                                
+                                <!-- Incorrect Answers -->
+                                {% if result.incorrect_questions %}
+                                <div class="mb-3">
+                                    <h6 class="text-danger">
+                                        <i class="fas fa-times-circle"></i> Incorrect Answers ({{ result.incorrect_count }})
+                                    </h6>
+                                    {% for item in result.incorrect_questions %}
+                                    <div class="card mb-2 incorrect-answer">
+                                        <div class="card-body py-2">
+                                            <div class="row">
+                                                <div class="col-md-8">
+                                                    <strong>Q{{ forloop.counter }}:</strong> {{ item.question.text|truncatechars:100 }}
+                                                </div>
+                                                <div class="col-md-2">
+                                                    <span class="badge bg-danger">{{ item.answer_data.points_earned }}/{{ item.question.points }} pts</span>
+                                                </div>
+                                                <div class="col-md-2">
+                                                    {% if item.answer_data.selected_choice %}
+                                                        <small class="text-muted">Choice: {{ item.answer_data.selected_choice.text|truncatechars:30 }}</small>
+                                                    {% elif item.answer_data.text_answer %}
+                                                        <small class="text-muted">Text: {{ item.answer_data.text_answer|truncatechars:30 }}</small>
+                                                    {% elif item.answer_data.file_answer %}
+                                                        <small class="text-muted">File uploaded</small>
+                                                    {% elif item.answer_data.voice_answer %}
+                                                        <small class="text-muted">Voice recorded</small>
+                                                    {% endif %}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                                {% endif %}
+                                
+                                <!-- Unanswered Questions -->
+                                {% if result.unanswered_questions %}
+                                <div class="mb-3">
+                                    <h6 class="text-warning">
+                                        <i class="fas fa-question-circle"></i> Unanswered Questions ({{ result.unanswered_count }})
+                                    </h6>
+                                    {% for question in result.unanswered_questions %}
+                                    <div class="card mb-2 unanswered">
+                                        <div class="card-body py-2">
+                                            <div class="row">
+                                                <div class="col-md-10">
+                                                    <strong>Q{{ forloop.counter }}:</strong> {{ question.text|truncatechars:100 }}
+                                                </div>
+                                                <div class="col-md-2">
+                                                    <span class="badge bg-warning">0/{{ question.points }} pts</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                                {% endif %}
+                                
+                                <div class="text-end">
+                                    <a href="{% url 'quiz_results' result.attempt.id %}" class="btn btn-sm btn-outline-primary">
+                                        View Full Results
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Question Performance Analysis -->
+    {% if question_stats %}
+    <div class="row">
+        <div class="col-md-6 mb-4">
+            <div class="card analytics-card">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0">
+                        <i class="fas fa-chart-line"></i> Most Difficult Questions
+                    </h5>
+                    <small class="text-muted">Questions with lowest correct percentages</small>
+                </div>
+                <div class="card-body">
+                    {% for stat in difficult_questions %}
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div class="flex-grow-1 me-3">
+                            <div class="fw-bold">{{ stat.question.text|truncatechars:60 }}</div>
+                            <small class="text-muted">{{ stat.question.get_question_type_display }} - {{ stat.question.points }} pts</small>
+                        </div>
+                        <div class="text-end">
+                            <div class="h6 mb-0 text-danger">{{ stat.correct_percentage|floatformat:1 }}%</div>
+                            <small class="text-muted">{{ stat.correct_answers }}/{{ stat.total_answers }} correct</small>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <p class="text-muted text-center">No questions with low performance found.</p>
+                    {% endfor %}
+                </div>
             </div>
         </div>
         
-        <div class="card-body">
-            <div class="row mb-5">
-                <div class="col-md-4">
-                    <div class="card border-0 bg-light mb-3">
-                        <div class="card-body text-center">
-                            <h5 class="card-title">Total Attempts</h5>
-                            <div class="display-4">{{ total_attempts }}</div>
-                        </div>
-                    </div>
+        <div class="col-md-6 mb-4">
+            <div class="card analytics-card">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0">
+                        <i class="fas fa-chart-line"></i> Easiest Questions
+                    </h5>
+                    <small class="text-muted">Questions with highest correct percentages</small>
                 </div>
-                
-                <div class="col-md-4">
-                    <div class="card border-0 bg-light mb-3">
-                        <div class="card-body text-center">
-                            <h5 class="card-title">Average Score</h5>
-                            <div class="display-4">{{ avg_score|floatformat:1 }}%</div>
+                <div class="card-body">
+                    {% for stat in easy_questions %}
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div class="flex-grow-1 me-3">
+                            <div class="fw-bold">{{ stat.question.text|truncatechars:60 }}</div>
+                            <small class="text-muted">{{ stat.question.get_question_type_display }} - {{ stat.question.points }} pts</small>
+                        </div>
+                        <div class="text-end">
+                            <div class="h6 mb-0 text-success">{{ stat.correct_percentage|floatformat:1 }}%</div>
+                            <small class="text-muted">{{ stat.correct_answers }}/{{ stat.total_answers }} correct</small>
                         </div>
                     </div>
-                </div>
-                
-                <div class="col-md-4">
-                    <div class="card border-0 bg-light mb-3">
-                        <div class="card-body text-center">
-                            <h5 class="card-title">Pass Rate</h5>
-                            <div class="display-4">{{ pass_rate|floatformat:1 }}%</div>
-                        </div>
-                    </div>
+                    {% empty %}
+                    <p class="text-muted text-center">No question performance data available.</p>
+                    {% endfor %}
                 </div>
             </div>
-            
-            {% if question_stats %}
-                <div class="question-stats mb-4">
-                    <h4 class="mb-3">Question Performance</h4>
-                    
+        </div>
+    </div>
+
+    <!-- Full Question Statistics Table -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card analytics-card">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0">
+                        <i class="fas fa-table"></i> Complete Question Performance
+                    </h5>
+                </div>
+                <div class="card-body">
                     <div class="table-responsive">
                         <table class="table table-hover">
                             <thead class="table-light">
                                 <tr>
-                                    <th>#</th>
                                     <th>Question</th>
                                     <th>Type</th>
                                     <th>Points</th>
-                                    <th>Correct Rate</th>
+                                    <th>Attempts</th>
+                                    <th>Correct</th>
+                                    <th>Incorrect</th>
+                                    <th>Success Rate</th>
+                                    <th>Difficulty</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {% for stat in question_stats %}
-                                    <tr>
-                                        <td>{{ forloop.counter }}</td>
-                                        <td>{{ stat.question.text|truncatechars:50 }}</td>
-                                        <td>{{ stat.question.get_question_type_display }}</td>
-                                        <td>{{ stat.question.points }}</td>
-                                        <td>
-                                            <div class="d-flex align-items-center">
-                                                <div class="progress flex-grow-1 me-2" style="height: 10px;">
-                                                    <div class="progress-bar {% if stat.correct_rate >= 70 %}bg-success{% elif stat.correct_rate >= 40 %}bg-warning{% else %}bg-danger{% endif %}" 
-                                                         style="width: {{ stat.correct_rate }}%;" 
-                                                         role="progressbar" 
-                                                         aria-valuenow="{{ stat.correct_rate }}" 
-                                                         aria-valuemin="0" 
-                                                         aria-valuemax="100">
-                                                    </div>
+                                <tr>
+                                    <td>{{ stat.question.text|truncatechars:80 }}</td>
+                                    <td>
+                                        <span class="badge bg-secondary">{{ stat.question.get_question_type_display }}</span>
+                                    </td>
+                                    <td>{{ stat.question.points }}</td>
+                                    <td>{{ stat.total_answers }}</td>
+                                    <td>
+                                        <span class="text-success">{{ stat.correct_answers }}</span>
+                                    </td>
+                                    <td>
+                                        <span class="text-danger">{{ stat.incorrect_answers }}</span>
+                                    </td>
+                                    <td>
+                                        <div class="d-flex align-items-center">
+                                            <div class="progress flex-grow-1 me-2" style="height: 20px;">
+                                                <div class="progress-bar 
+                                                    {% if stat.correct_percentage >= 80 %}bg-success
+                                                    {% elif stat.correct_percentage >= 60 %}bg-primary
+                                                    {% elif stat.correct_percentage >= 40 %}bg-warning
+                                                    {% else %}bg-danger{% endif %}"
+                                                    style="width: {{ stat.correct_percentage }}%">
                                                 </div>
-                                                <span>{{ stat.correct_rate|floatformat:1 }}%</span>
                                             </div>
-                                            <small class="text-muted">{{ stat.correct_answers }}/{{ stat.total_answers }} correct</small>
-                                        </td>
-                                    </tr>
+                                            <span class="small">{{ stat.correct_percentage|floatformat:1 }}%</span>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        {% if stat.correct_percentage >= 80 %}
+                                            <span class="badge bg-success">Easy</span>
+                                        {% elif stat.correct_percentage >= 60 %}
+                                            <span class="badge bg-primary">Medium</span>
+                                        {% elif stat.correct_percentage >= 40 %}
+                                            <span class="badge bg-warning">Hard</span>
+                                        {% else %}
+                                            <span class="badge bg-danger">Very Hard</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
                                 {% endfor %}
                             </tbody>
                         </table>
                     </div>
                 </div>
-            {% else %}
-                <div class="alert alert-info">
-                    <p>No quiz attempts have been made yet. Statistics will be available once students start taking the quiz.</p>
-                </div>
-            {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+{% if not student_results and not question_stats %}
+<div class="text-center py-5">
+    <div class="card analytics-card mx-auto" style="max-width: 400px;">
+        <div class="card-body">
+            <i class="fas fa-chart-bar fa-3x text-muted mb-3"></i>
+            <h5>No Data Available</h5>
+            <p class="text-muted">No completed quiz attempts found for analysis.</p>
+            <a href="{% url 'quiz_detail' quiz.id %}" class="btn btn-primary">View Quiz Details</a>
         </div>
     </div>
 </div>
+{% endif %}
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Add smooth scrolling for collapse elements
+    const collapseElements = document.querySelectorAll('.collapse');
+    collapseElements.forEach(element => {
+        element.addEventListener('shown.bs.collapse', function() {
+            this.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+    });
+    
+    // Add click handler for student cards
+    const studentCards = document.querySelectorAll('.student-result-card');
+    studentCards.forEach(card => {
+        card.addEventListener('click', function(e) {
+            if (!e.target.closest('a')) {
+                const collapse = card.querySelector('.collapse');
+                const bsCollapse = new bootstrap.Collapse(collapse, {
+                    toggle: false
+                });
+                bsCollapse.toggle();
+            }
+        });
+    });
+});
+</script>
 {% endblock %}

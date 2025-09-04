@@ -147,3 +147,49 @@ EMAIL_HOST_USER = 'appdevmailfortesting@gmail.com'  # Use a real email address
 EMAIL_HOST_PASSWORD = 'lyxs qnlg ougd ksoa'  # Use an app password for Gmail
 DEFAULT_FROM_EMAIL = 'LearningSpot <arielaganze@gmail.com>'
 SITE_NAME = 'LearningSpot'
+
+
+
+# ===== SESSION SECURITY CONFIGURATION =====
+
+# Session Configuration for Security
+SESSION_COOKIE_AGE = 7200  # 2 hours in seconds (7200 seconds = 2 hours)
+SESSION_SAVE_EVERY_REQUEST = True  # Refresh session on every request
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True  # Session expires when browser closes
+
+# Session Cookie Security
+SESSION_COOKIE_SECURE = False  # Set to True when using HTTPS in production
+SESSION_COOKIE_HTTPONLY = True  # Prevent JavaScript access to session cookies
+SESSION_COOKIE_SAMESITE = 'Lax'  # CSRF protection
+SESSION_COOKIE_NAME = 'elearning_sessionid'  # Custom session cookie name
+
+# CSRF Cookie Security
+CSRF_COOKIE_SECURE = False  # Set to True when using HTTPS in production
+CSRF_COOKIE_HTTPONLY = True  # Prevent JavaScript access to CSRF cookies
+CSRF_COOKIE_SAMESITE = 'Lax'  # CSRF protection
+CSRF_COOKIE_AGE = 7200  # Match session age
+
+# Session Engine - Use database-backed sessions for better security
+SESSION_ENGINE = 'django.contrib.sessions.backends.db'
+
+# ===== INACTIVITY TIMEOUT CONFIGURATION =====
+
+# Custom timeout settings
+INACTIVE_SESSION_TIMEOUT = 3600  # 1 hour of inactivity before logout (in seconds)
+SESSION_WARNING_TIME = 300  # 5 minutes warning before logout (in seconds)
+
+# ===== ADDITIONAL SECURITY SETTINGS =====
+
+# Force logout on password change
+LOGOUT_ON_PASSWORD_CHANGE = True
+
+# Secure headers
+SECURE_BROWSER_XSS_FILTER = True
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = 'DENY'
+
+# For production, uncomment these:
+# SECURE_SSL_REDIRECT = True
+# SECURE_HSTS_SECONDS = 31536000  # 1 year
+# SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+# SECURE_HSTS_PRELOAD = True

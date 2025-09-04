@@ -1,9 +1,18 @@
-# Create a new file: accounts/middleware.py
-
 from django.shortcuts import redirect
 from django.contrib import messages
 from django.urls import resolve, reverse
 from django.utils import timezone
+
+from django.contrib.auth import logout
+from django.contrib import messages
+from django.shortcuts import redirect
+from django.utils import timezone
+from django.conf import settings
+from datetime import timedelta
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 class CourseAccessMiddleware:
     """Middleware to check if a student has access to a course based on their course period"""
@@ -75,3 +84,192 @@ class OrganizationSubscriptionMiddleware:
         
         response = self.get_response(request)
         return response
+    
+
+class SessionSecurityMiddleware:
+    """
+    Middleware to handle session security and automatic logout
+    """
+    
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        # Check session security before processing the request
+        if request.user.is_authenticated:
+            self.check_session_security(request)
+        
+        response = self.get_response(request)
+        
+        # Update session activity after processing the request
+        if request.user.is_authenticated:
+            self.update_session_activity(request)
+        
+        return response
+
+    def check_session_security(self, request):
+        """
+        Check various session security conditions
+        """
+        # Check for inactive session timeout
+        if self.is_session_expired(request):
+            self.logout_user(request, 'Your session has expired due to inactivity.')
+            return
+
+        # Check for maximum session duration
+        if self.is_session_too_old(request):
+            self.logout_user(request, 'Your session has expired. Please log in again.')
+            return
+
+        # Check for IP address changes (optional security feature)
+        if getattr(settings, 'CHECK_SESSION_IP', False):
+            if self.has_ip_changed(request):
+                self.logout_user(request, 'Session terminated due to security concerns.')
+                return
+
+        # Check for user agent changes (optional security feature)
+        if getattr(settings, 'CHECK_SESSION_USER_AGENT', False):
+            if self.has_user_agent_changed(request):
+                self.logout_user(request, 'Session terminated due to security concerns.')
+                return
+
+    def is_session_expired(self, request):
+        """
+        Check if session has expired due to inactivity
+        """
+        timeout = getattr(settings, 'INACTIVE_SESSION_TIMEOUT', 3600)  # Default 1 hour
+        last_activity = request.session.get('last_activity')
+        
+        if last_activity:
+            last_activity_time = timezone.datetime.fromisoformat(last_activity)
+            if timezone.is_naive(last_activity_time):
+                last_activity_time = timezone.make_aware(last_activity_time)
+            
+            inactive_duration = timezone.now() - last_activity_time
+            return inactive_duration.total_seconds() > timeout
+        
+        return False
+
+    def is_session_too_old(self, request):
+        """
+        Check if session has exceeded maximum duration
+        """
+        session_start = request.session.get('session_start_time')
+        if session_start:
+            start_time = timezone.datetime.fromisoformat(session_start)
+            if timezone.is_naive(start_time):
+                start_time = timezone.make_aware(start_time)
+            
+            session_duration = timezone.now() - start_time
+            max_duration = getattr(settings, 'SESSION_COOKIE_AGE', 7200)  # Default 2 hours
+            return session_duration.total_seconds() > max_duration
+        
+        return False
+
+    def has_ip_changed(self, request):
+        """
+        Check if the IP address has changed during the session
+        """
+        current_ip = self.get_client_ip(request)
+        session_ip = request.session.get('session_ip')
+        
+        if session_ip and session_ip != current_ip:
+            logger.warning(f"IP address changed for user {request.user.username}: {session_ip} -> {current_ip}")
+            return True
+        
+        return False
+
+    def has_user_agent_changed(self, request):
+        """
+        Check if the user agent has changed during the session
+        """
+        current_user_agent = request.META.get('HTTP_USER_AGENT', '')
+        session_user_agent = request.session.get('session_user_agent')
+        
+        if session_user_agent and session_user_agent != current_user_agent:
+            logger.warning(f"User agent changed for user {request.user.username}")
+            return True
+        
+        return False
+
+    def get_client_ip(self, request):
+        """
+        Get the real IP address of the client
+        """
+        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
+        if x_forwarded_for:
+            ip = x_forwarded_for.split(',')[0].strip()
+        else:
+            ip = request.META.get('REMOTE_ADDR')
+        return ip
+
+    def update_session_activity(self, request):
+        """
+        Update session activity timestamp and security information
+        """
+        now = timezone.now().isoformat()
+        request.session['last_activity'] = now
+        
+        # Set session start time if not already set
+        if 'session_start_time' not in request.session:
+            request.session['session_start_time'] = now
+        
+        # Update security tracking information
+        if getattr(settings, 'CHECK_SESSION_IP', False):
+            request.session['session_ip'] = self.get_client_ip(request)
+        
+        if getattr(settings, 'CHECK_SESSION_USER_AGENT', False):
+            request.session['session_user_agent'] = request.META.get('HTTP_USER_AGENT', '')
+
+    def logout_user(self, request, message):
+        """
+        Logout user and add appropriate message
+        """
+        logger.info(f"Auto-logout user {request.user.username}: {message}")
+        logout(request)
+        messages.warning(request, message)
+
+
+class SessionWarningMiddleware:
+    """
+    Middleware to add session warning information to context
+    """
+    
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        
+        # Add session warning information for authenticated users
+        if request.user.is_authenticated:
+            self.add_session_warning_context(request)
+        
+        return response
+
+    def add_session_warning_context(self, request):
+        """
+        Add session warning information to the request context
+        """
+        last_activity = request.session.get('last_activity')
+        if last_activity:
+            last_activity_time = timezone.datetime.fromisoformat(last_activity)
+            if timezone.is_naive(last_activity_time):
+                last_activity_time = timezone.make_aware(last_activity_time)
+            
+            timeout = getattr(settings, 'INACTIVE_SESSION_TIMEOUT', 3600)
+            warning_time = getattr(settings, 'SESSION_WARNING_TIME', 300)
+            
+            time_until_logout = timeout - (timezone.now() - last_activity_time).total_seconds()
+            
+            # Add warning context if close to timeout
+            if time_until_logout <= warning_time:
+                request.session_warning = {
+                    'show_warning': True,
+                    'time_remaining': max(0, int(time_until_logout))
+                }
+            else:
+                request.session_warning = {
+                    'show_warning': False,
+                    'time_remaining': int(time_until_logout)
+                }

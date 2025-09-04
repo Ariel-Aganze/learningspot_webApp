@@ -3,6 +3,9 @@ from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
 
 from courses.models import Course
 from .models import CoursePeriod, Organization, TeacherCourse, User, PaymentProof, StudentProfile
+from django.core.exceptions import ValidationError
+from django.contrib.auth.password_validation import validate_password
+
 
 class UserRegisterForm(UserCreationForm):
     email = forms.EmailField(
@@ -398,3 +401,164 @@ class StudentCreationForm(forms.ModelForm):
     class Meta:
         model = User
         fields = ['first_name', 'last_name', 'email', 'password', 'organization']
+
+class AdminUserCreationForm(UserCreationForm):
+    """Form for admin to create any type of user"""
+    
+    user_type = forms.ChoiceField(
+        choices=User.USER_TYPE_CHOICES,
+        widget=forms.Select(attrs={'class': 'form-select'})
+    )
+    first_name = forms.CharField(
+        max_length=30,
+        required=True,
+        widget=forms.TextInput(attrs={'class': 'form-control'})
+    )
+    last_name = forms.CharField(
+        max_length=30,
+        required=True,
+        widget=forms.TextInput(attrs={'class': 'form-control'})
+    )
+    email = forms.EmailField(
+        required=True,
+        widget=forms.EmailInput(attrs={'class': 'form-control'})
+    )
+    phone_number = forms.CharField(
+        max_length=15,
+        required=False,
+        widget=forms.TextInput(attrs={'class': 'form-control'})
+    )
+    
+    class Meta:
+        model = User
+        fields = ('username', 'first_name', 'last_name', 'email', 'phone_number', 'user_type', 'password1', 'password2')
+        widgets = {
+            'username': forms.TextInput(attrs={'class': 'form-control'}),
+        }
+    
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Override password field widgets
+        self.fields['password1'].widget = forms.PasswordInput(attrs={'class': 'form-control'})
+        self.fields['password2'].widget = forms.PasswordInput(attrs={'class': 'form-control'})
+        
+        # Add help text
+        self.fields['username'].help_text = 'Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.'
+        self.fields['password1'].help_text = 'Your password must contain at least 8 characters.'
+        
+    def clean_email(self):
+        email = self.cleaned_data.get('email')
+        if User.objects.filter(email=email).exists():
+            raise ValidationError("A user with this email already exists.")
+        return email
+    
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        user.email = self.cleaned_data['email']
+        user.first_name = self.cleaned_data['first_name']
+        user.last_name = self.cleaned_data['last_name']
+        user.phone_number = self.cleaned_data['phone_number']
+        user.user_type = self.cleaned_data['user_type']
+        
+        if commit:
+            user.save()
+            # Create student profile if user is a student
+            if user.user_type == 'student':
+                StudentProfile.objects.create(user=user)
+        
+        return user
+
+
+class UserRoleChangeForm(forms.ModelForm):
+    """Form for admin to change user roles"""
+    
+    class Meta:
+        model = User
+        fields = ['user_type', 'is_active', 'is_staff', 'is_superuser']
+        widgets = {
+            'user_type': forms.Select(attrs={'class': 'form-select'}),
+            'is_active': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'is_staff': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'is_superuser': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+        }
+    
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['user_type'].help_text = 'Primary role of the user'
+        self.fields['is_active'].help_text = 'Designates whether this user should be treated as active'
+        self.fields['is_staff'].help_text = 'Designates whether the user can log into the admin site'
+        self.fields['is_superuser'].help_text = 'Designates that this user has all permissions without explicitly assigning them'
+    
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        
+        # Handle user type changes
+        old_user_type = self.instance.user_type
+        new_user_type = self.cleaned_data['user_type']
+        
+        if commit:
+            user.save()
+            
+            # Handle profile creation/deletion based on user type changes
+            if old_user_type != 'student' and new_user_type == 'student':
+                # User is becoming a student, create student profile if it doesn't exist
+                StudentProfile.objects.get_or_create(user=user)
+            elif old_user_type == 'student' and new_user_type != 'student':
+                # User is no longer a student, you might want to keep the profile for historical data
+                # or handle it according to your business logic
+                pass
+        
+        return user
+
+
+class UserEditForm(forms.ModelForm):
+    """Form for admin to edit basic user information"""
+    
+    class Meta:
+        model = User
+        fields = ['username', 'first_name', 'last_name', 'email', 'phone_number']
+        widgets = {
+            'username': forms.TextInput(attrs={'class': 'form-control'}),
+            'first_name': forms.TextInput(attrs={'class': 'form-control'}),
+            'last_name': forms.TextInput(attrs={'class': 'form-control'}),
+            'email': forms.EmailInput(attrs={'class': 'form-control'}),
+            'phone_number': forms.TextInput(attrs={'class': 'form-control'}),
+        }
+    
+    def clean_email(self):
+        email = self.cleaned_data.get('email')
+        # Check if email is already used by another user
+        if User.objects.filter(email=email).exclude(pk=self.instance.pk).exists():
+            raise ValidationError("A user with this email already exists.")
+        return email
+
+
+class AdminPasswordResetForm(forms.Form):
+    """Form for admin to reset user password"""
+    
+    new_password1 = forms.CharField(
+        label="New password",
+        widget=forms.PasswordInput(attrs={'class': 'form-control'}),
+        help_text='Enter a strong password for the user'
+    )
+    new_password2 = forms.CharField(
+        label="Confirm new password",
+        widget=forms.PasswordInput(attrs={'class': 'form-control'}),
+        help_text='Enter the same password as before, for verification'
+    )
+    
+    def clean_new_password2(self):
+        password1 = self.cleaned_data.get('new_password1')
+        password2 = self.cleaned_data.get('new_password2')
+        
+        if password1 and password2:
+            if password1 != password2:
+                raise ValidationError("The two password fields didn't match.")
+        
+        # Validate password strength
+        try:
+            validate_password(password2)
+        except ValidationError as error:
+            raise ValidationError(error)
+        
+        return password2

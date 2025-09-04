@@ -3,7 +3,7 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib import messages
 from django.utils import timezone
 from django.http import JsonResponse, HttpResponse
-from django.db.models import Sum, Avg, Count, F, Q
+from django.db.models import Sum, Avg, Count, F, Q, Max, Min
 from django.db import transaction
 from django.urls import reverse
 import json
@@ -19,7 +19,7 @@ from .models import (
     TextAnswer, FileAnswer, VoiceRecording
 )
 from .forms import (
-    QuizForm, QuestionForm, QuestionFormSet, ChoiceForm, ChoiceFormSet,
+    QuickQuizDeadlineForm, QuizForm, QuestionForm, QuestionFormSet, ChoiceForm, ChoiceFormSet,
     QuizAnswerForm, TextAnswerForm, FileAnswerForm, VoiceRecordingForm
 )
 from courses.models import Course, ContentView
@@ -312,41 +312,45 @@ def delete_quiz(request, quiz_id):
 @login_required
 @user_passes_test(is_teacher_or_admin)
 def quiz_analytics(request, quiz_id):
-    """View to show analytics for a quiz"""
+    """Enhanced view to show detailed analytics for a quiz including individual student results"""
     quiz = get_object_or_404(Quiz, id=quiz_id)
     
-    # Get all attempts for this quiz
-    attempts = QuizAttempt.objects.filter(quiz=quiz).select_related('student')
-    
-    # Calculate statistics
-    total_attempts = attempts.count()
-    completed_attempts = attempts.filter(Q(completed=True) | Q(status='completed')).count()
-    
-    # Calculate average score for completed attempts
-    avg_score = attempts.filter(
+    # Get all completed attempts for this quiz
+    completed_attempts = QuizAttempt.objects.filter(
+        quiz=quiz
+    ).filter(
         Q(completed=True) | Q(status='completed')
-    ).aggregate(avg=Avg('score'))['avg'] or 0
+    ).select_related('student').order_by('-score', 'student__username')
+    
+    # Calculate overall statistics
+    total_attempts = completed_attempts.count()
+    
+    if total_attempts > 0:
+        avg_score = completed_attempts.aggregate(avg=Avg('score'))['avg'] or 0
+        max_score = completed_attempts.aggregate(max=Max('score'))['max'] or 0
+        min_score = completed_attempts.aggregate(min=Min('score'))['min'] or 0
+        
+        # Calculate pass rate
+        passing_attempts = completed_attempts.filter(score__gte=quiz.passing_score).count()
+        pass_rate = (passing_attempts / total_attempts) * 100 if total_attempts > 0 else 0
+    else:
+        avg_score = max_score = min_score = pass_rate = 0
     
     # Calculate result distribution
-    result_counts = attempts.filter(
-        Q(completed=True) | Q(status='completed')
-    ).values('result').annotate(count=Count('id'))
+    result_counts = completed_attempts.values('result').annotate(count=Count('id'))
+    result_distribution = {item['result']: item['count'] for item in result_counts if item['result']}
     
-    result_distribution = {}
-    for item in result_counts:
-        if item['result']:
-            result_distribution[item['result']] = item['count']
-    
-    # Get top-performing questions (highest percentage of correct answers)
+    # Get quiz questions
     questions = get_quiz_questions(quiz)
-    question_stats = []
     
+    # Calculate question statistics
+    question_stats = []
     for question in questions:
-        # Get answers for this question using both relationship patterns
+        # Get all answers for this question from completed attempts
         answers = QuizAnswer.objects.filter(
-            Q(question=question) | Q(quiz_question__question=question)
+            Q(quiz_attempt__in=completed_attempts) | Q(attempt__in=completed_attempts)
         ).filter(
-            Q(quiz_attempt__quiz=quiz) | Q(attempt__quiz=quiz)
+            Q(question=question) | Q(quiz_question__question=question)
         )
         
         total_answers = answers.count()
@@ -356,41 +360,134 @@ def quiz_analytics(request, quiz_id):
             correct_percentage = (correct_answers / total_answers) * 100
         else:
             correct_percentage = 0
-        
+            
         question_stats.append({
             'question': question,
             'total_answers': total_answers,
             'correct_answers': correct_answers,
+            'incorrect_answers': total_answers - correct_answers,
             'correct_percentage': correct_percentage
         })
     
-    # Sort question stats by correct percentage (lowest first)
+    # Sort question stats by correct percentage (lowest first - most difficult questions)
     question_stats.sort(key=lambda x: x['correct_percentage'])
     
-    return render(request, 'quizzes/quiz_analytics.html', {
+    # Prepare detailed student results
+    student_results = []
+    for attempt in completed_attempts:
+        # Get all answers for this attempt
+        student_answers = QuizAnswer.objects.filter(
+            Q(quiz_attempt=attempt) | Q(attempt=attempt)
+        ).select_related('question', 'quiz_question__question')
+        
+        # Organize answers by question
+        answers_by_question = {}
+        for answer in student_answers:
+            question = answer.get_question()  # Use the helper method from the model
+            if question:
+                answers_by_question[question.id] = {
+                    'answer': answer,
+                    'question': question,
+                    'is_correct': answer.is_correct,
+                    'points_earned': answer.points_earned,
+                    'selected_choice': answer.selected_choice,
+                    'text_answer': answer.text_answer,
+                    'file_answer': answer.file_answer,
+                    'voice_answer': answer.voice_answer
+                }
+        
+        # Calculate question-level performance for this student
+        correct_questions = []
+        incorrect_questions = []
+        unanswered_questions = []
+        
+        for question in questions:
+            if question.id in answers_by_question:
+                answer_data = answers_by_question[question.id]
+                if answer_data['is_correct']:
+                    correct_questions.append({
+                        'question': question,
+                        'answer_data': answer_data
+                    })
+                else:
+                    incorrect_questions.append({
+                        'question': question,
+                        'answer_data': answer_data
+                    })
+            else:
+                unanswered_questions.append(question)
+        
+        # Format completion time
+        completion_time = None
+        completion_time_formatted = None
+        if attempt.end_time:
+            completion_time = attempt.end_time - attempt.start_time
+            total_seconds = int(completion_time.total_seconds())
+            hours = total_seconds // 3600
+            minutes = (total_seconds % 3600) // 60
+            seconds = total_seconds % 60
+            
+            if hours > 0:
+                completion_time_formatted = f"{hours}h {minutes}m"
+            elif minutes > 0:
+                completion_time_formatted = f"{minutes}m {seconds}s"
+            else:
+                completion_time_formatted = f"{seconds}s"
+
+        student_results.append({
+            'attempt': attempt,
+            'student': attempt.student,
+            'score': attempt.score,
+            'result': attempt.result,
+            'completion_time': completion_time,
+            'completion_time_formatted': completion_time_formatted,
+            'correct_questions': correct_questions,
+            'incorrect_questions': incorrect_questions,
+            'unanswered_questions': unanswered_questions,
+            'correct_count': len(correct_questions),
+            'incorrect_count': len(incorrect_questions),
+            'unanswered_count': len(unanswered_questions),
+            'total_questions': len(questions)
+        })
+    
+    # Get questions that students struggled with most (lowest correct percentage)
+    difficult_questions = [q for q in question_stats if q['correct_percentage'] < 50][:5]
+    
+    # Get questions that students did well on (highest correct percentage)
+    easy_questions = sorted(question_stats, key=lambda x: x['correct_percentage'], reverse=True)[:5]
+    
+    context = {
         'quiz': quiz,
         'total_attempts': total_attempts,
-        'completed_attempts': completed_attempts,
         'avg_score': avg_score,
+        'max_score': max_score,
+        'min_score': min_score,
+        'pass_rate': pass_rate,
         'result_distribution': result_distribution,
-        'question_stats': question_stats
-    })
+        'question_stats': question_stats,
+        'student_results': student_results,
+        'difficult_questions': difficult_questions,
+        'easy_questions': easy_questions,
+        'total_questions': len(questions)
+    }
+    
+    return render(request, 'quizzes/quiz_analytics.html', context)
 
 # Quiz Taking Views (Students)
 @login_required
 def student_quiz_list(request):
-    """View to list available quizzes for students"""
+    """View to list available quizzes for students with deadline checking"""
     # Get quizzes from courses the student is enrolled in
     student_courses = request.user.course_periods.all().values_list('course', flat=True)
-    available_quizzes = Quiz.objects.filter(
+    all_quizzes = Quiz.objects.filter(
         course__in=student_courses, 
         is_active=True
-    ).order_by('course__title', 'title')
+    ).order_by('available_until', 'course__title', 'title')
     
     # Get all of the student's completed quiz attempts
     completed_attempts = QuizAttempt.objects.filter(
         student=request.user,
-        quiz__in=available_quizzes
+        quiz__in=all_quizzes
     ).filter(
         Q(completed=True) | Q(status='completed')
     ).select_related('quiz')
@@ -398,17 +495,35 @@ def student_quiz_list(request):
     # Create a dictionary mapping quiz IDs to attempt IDs
     attempt_dict = {attempt.quiz_id: attempt.id for attempt in completed_attempts}
     
-    # Enhance quiz objects with attempt information
-    quiz_data = []
-    for quiz in available_quizzes:
-        quiz_data.append({
+    # Filter and enhance quiz objects with availability information
+    available_quizzes = []
+    expired_quizzes = []
+    upcoming_quizzes = []
+    
+    for quiz in all_quizzes:
+        availability_status = quiz.get_availability_status()
+        is_attempted = quiz.id in attempt_dict
+        
+        quiz_data = {
             'quiz': quiz,
-            'is_attempted': quiz.id in attempt_dict,
-            'attempt_id': attempt_dict.get(quiz.id)
-        })
+            'is_attempted': is_attempted,
+            'attempt_id': attempt_dict.get(quiz.id),
+            'availability_status': availability_status,
+            'can_attempt': availability_status['can_attempt'] and not is_attempted
+        }
+        
+        # Categorize quizzes
+        if availability_status['status'] == 'not_yet_available':
+            upcoming_quizzes.append(quiz_data)
+        elif availability_status['status'] in ['expired'] and not is_attempted:
+            expired_quizzes.append(quiz_data)
+        else:
+            available_quizzes.append(quiz_data)
     
     return render(request, 'quizzes/student_quiz_list.html', {
-        'quiz_data': quiz_data
+        'available_quizzes': available_quizzes,
+        'expired_quizzes': expired_quizzes,
+        'upcoming_quizzes': upcoming_quizzes,
     })
 
 @login_required
@@ -448,65 +563,109 @@ def take_placement_test(request, course_id):
 
 @login_required
 def start_quiz(request, quiz_id):
-    """View to start a quiz attempt"""
+    """View to start a quiz attempt with deadline validation"""
     quiz = get_object_or_404(Quiz, id=quiz_id)
     
-    # Check if quiz is active
-    if not quiz.is_active:
-        messages.error(request, "This quiz is not currently available.")
+    # Check quiz availability
+    availability_status = quiz.get_availability_status()
+    
+    if not availability_status['can_attempt']:
+        messages.error(request, availability_status['message'])
         return redirect('student_quiz_list')
     
     # Check if student has already completed this quiz
-    existing_completed_attempts = QuizAttempt.objects.filter(
-        student=request.user, 
-        quiz=quiz
-    ).filter(
-        Q(completed=True) | Q(status='completed')
-    ).exists()
+    existing_attempt = QuizAttempt.objects.filter(
+        student=request.user,
+        quiz=quiz,
+        completed=True
+    ).first()
     
-    if existing_completed_attempts:
-        messages.warning(request, "You have already completed this quiz. Only one attempt is allowed.")
-        return redirect('student_quiz_list')
+    if existing_attempt:
+        messages.info(request, "You have already completed this quiz.")
+        return redirect('quiz_results', attempt_id=existing_attempt.id)
     
-    # Check if student is enrolled in the course - Use PaymentProof instead of course_periods
-    is_enrolled = PaymentProof.objects.filter(
-        user=request.user,
-        course=quiz.course,
-        status='approved'
-    ).exists()
+    # Check for existing incomplete attempt
+    incomplete_attempt = QuizAttempt.objects.filter(
+        student=request.user,
+        quiz=quiz,
+        completed=False
+    ).first()
     
-    # Allow access if enrollment exists or it's a placement test
-    if not is_enrolled and not quiz.is_placement_test:
-        messages.error(request, "You are not enrolled in this course.")
-        return redirect('student_quiz_list')
+    if incomplete_attempt:
+        # Resume existing attempt
+        return redirect('take_quiz', attempt_id=incomplete_attempt.id)
     
-    # Check if the quiz has any questions
-    if quiz.get_question_count() == 0:
-        messages.error(request, "This quiz has no questions yet.")
-        return redirect('student_quiz_list')
-    
-    # Create a new quiz attempt
+    # Create new attempt
     attempt = QuizAttempt.objects.create(
         student=request.user,
+        user=request.user,  # For compatibility
         quiz=quiz
     )
     
-    # Track that the student has viewed this quiz
-    ContentView.objects.get_or_create(
-        user=request.user,
-        course=quiz.course,
-        content_type='quiz',
-        content_id=quiz.id
-    )
+    # Show deadline warning if applicable
+    if availability_status.get('is_late'):
+        messages.warning(request, 
+            f"You are taking this quiz after the deadline. "
+            f"Your score will be reduced by {availability_status['penalty']}%."
+        )
+    elif availability_status.get('time_remaining'):
+        time_remaining = availability_status['time_remaining']
+        if time_remaining.total_seconds() < 3600:  # Less than 1 hour
+            messages.warning(request, 
+                f"Warning: This quiz deadline is approaching! "
+                f"You have until {availability_status['deadline'].strftime('%I:%M %p')} to complete it."
+            )
     
     return redirect('take_quiz', attempt_id=attempt.id)
 
 @login_required
+@user_passes_test(is_teacher_or_admin)
+def set_quiz_deadline(request, quiz_id):
+    """Quick view for setting quiz deadlines"""
+    quiz = get_object_or_404(Quiz, id=quiz_id)
+    
+    if request.method == 'POST':
+        form = QuickQuizDeadlineForm(request.POST, instance=quiz)
+        if form.is_valid():
+            form.save()
+            messages.success(request, f'Deadline settings updated for "{quiz.title}"')
+            return redirect('quiz_detail', quiz_id=quiz.id)
+    else:
+        form = QuickQuizDeadlineForm(instance=quiz)
+    
+    return render(request, 'quizzes/set_quiz_deadline.html', {
+        'quiz': quiz,
+        'form': form
+    })
+
+@login_required
 def take_quiz(request, attempt_id):
-    """View to take a quiz with enforced time limits and no ability to change previous answers"""
+    """View to take a quiz with enforced time limits, deadline checking, and no ability to change previous answers"""
     # Get the attempt, ensuring it belongs to the current user
     attempt = get_object_or_404(QuizAttempt, id=attempt_id, student=request.user)
     quiz = attempt.quiz
+    
+    # Check quiz availability and deadline status
+    availability_status = quiz.get_availability_status()
+    
+    # If quiz is no longer available and attempt is not completed
+    if not availability_status['can_attempt'] and not attempt.completed:
+        # Auto-complete the attempt with current progress
+        attempt.end_time = timezone.now()
+        attempt.completed = True
+        attempt.status = 'timed_out'
+        attempt.score = attempt.calculate_score()
+        attempt.result = attempt.determine_result()
+        
+        # Apply late penalty if applicable
+        if availability_status['status'] == 'expired' and quiz.late_submission_allowed:
+            penalized_score = quiz.calculate_final_score_with_penalty(attempt.score)
+            attempt.score = penalized_score
+        
+        attempt.save()
+        
+        messages.error(request, f"Quiz deadline has passed. Your attempt has been automatically submitted. {availability_status['message']}")
+        return redirect('quiz_results', attempt_id=attempt.id)
     
     # Check if the attempt is already completed
     if attempt.completed or attempt.status == 'completed':
@@ -552,6 +711,12 @@ def take_quiz(request, attempt_id):
         attempt.status = 'completed'
         attempt.score = attempt.calculate_score()
         attempt.result = attempt.determine_result()
+        
+        # Apply late penalty if submission is late
+        if availability_status.get('is_late'):
+            penalized_score = quiz.calculate_final_score_with_penalty(attempt.score, attempt.end_time)
+            attempt.score = penalized_score
+        
         attempt.save()
         
         return redirect('quiz_results', attempt_id=attempt.id)
@@ -577,6 +742,25 @@ def take_quiz(request, attempt_id):
     
     # Process form submission
     if request.method == 'POST':
+        # Check deadline again before processing submission
+        current_availability = quiz.get_availability_status()
+        if not current_availability['can_attempt'] and not attempt.completed:
+            messages.error(request, "Quiz deadline has passed during your attempt. Your current progress has been saved.")
+            # Auto-complete with current progress
+            attempt.end_time = timezone.now()
+            attempt.completed = True
+            attempt.status = 'timed_out'
+            attempt.score = attempt.calculate_score()
+            attempt.result = attempt.determine_result()
+            
+            # Apply late penalty
+            if current_availability.get('is_late') or current_availability['status'] == 'expired':
+                penalized_score = quiz.calculate_final_score_with_penalty(attempt.score)
+                attempt.score = penalized_score
+            
+            attempt.save()
+            return redirect('quiz_results', attempt_id=attempt.id)
+        
         # Calculate time taken on this question
         start_time = request.session.get(session_key, timezone.now().timestamp())
         time_taken = int(timezone.now().timestamp() - start_time)
@@ -767,6 +951,14 @@ def take_quiz(request, attempt_id):
             attempt.status = 'completed'
             attempt.score = attempt.calculate_score()
             attempt.result = attempt.determine_result()
+            
+            # Apply late penalty if submission is late
+            final_availability = quiz.get_availability_status()
+            if final_availability.get('is_late'):
+                penalized_score = quiz.calculate_final_score_with_penalty(attempt.score, attempt.end_time)
+                attempt.score = penalized_score
+                messages.info(request, f"Quiz completed with {final_availability['penalty']}% late penalty applied.")
+            
             attempt.save()
             
             return redirect('quiz_results', attempt_id=attempt.id)
@@ -779,23 +971,51 @@ def take_quiz(request, attempt_id):
     # Calculate progress
     progress_percentage = int((current_question_num / questions.count()) * 100)
     
-    # Use the question-specific time limit instead of the quiz's overall time limit
-    remaining_time = current_question.time_limit  # This is in seconds already
+    # Calculate remaining time considering both question time limit and quiz deadline
+    question_time_limit = current_question.time_limit  # This is in seconds
+    
+    # Calculate time until quiz deadline
+    deadline_time_limit = None
+    if quiz.available_until:
+        time_until_deadline = (quiz.available_until - timezone.now()).total_seconds()
+        deadline_time_limit = max(0, time_until_deadline)
+    
+    # Use the shorter of the two time limits
+    if question_time_limit and deadline_time_limit:
+        remaining_time = min(question_time_limit, deadline_time_limit)
+    elif question_time_limit:
+        remaining_time = question_time_limit
+    elif deadline_time_limit:
+        remaining_time = deadline_time_limit
+    else:
+        remaining_time = None
     
     # If we've already started this question, calculate the remaining time
     if session_key in request.session:
         elapsed_time = int(timezone.now().timestamp() - request.session[session_key])
-        remaining_time = max(0, current_question.time_limit - elapsed_time)
         
-        # If time is up, auto-submit with no answer
-        if remaining_time <= 0:
+        if question_time_limit:
+            question_remaining = max(0, question_time_limit - elapsed_time)
+        else:
+            question_remaining = None
+        
+        # Recalculate with elapsed time
+        if question_remaining is not None and deadline_time_limit is not None:
+            remaining_time = min(question_remaining, deadline_time_limit)
+        elif question_remaining is not None:
+            remaining_time = question_remaining
+        elif deadline_time_limit is not None:
+            remaining_time = deadline_time_limit
+        
+        # If time is up for this question, auto-submit with no answer
+        if question_time_limit and elapsed_time >= question_time_limit:
             # Create a blank answer
             QuizAnswer.objects.create(
                 quiz_attempt=attempt,
                 question=current_question,
                 is_correct=False,
                 points_earned=0,
-                time_taken=current_question.time_limit
+                time_taken=question_time_limit
             )
             
             # Clear the session key
@@ -814,6 +1034,13 @@ def take_quiz(request, attempt_id):
                 attempt.status = 'completed'
                 attempt.score = attempt.calculate_score()
                 attempt.result = attempt.determine_result()
+                
+                # Apply late penalty if applicable
+                final_availability = quiz.get_availability_status()
+                if final_availability.get('is_late'):
+                    penalized_score = quiz.calculate_final_score_with_penalty(attempt.score, attempt.end_time)
+                    attempt.score = penalized_score
+                
                 attempt.save()
                 
                 return redirect('quiz_results', attempt_id=attempt.id)
@@ -839,8 +1066,15 @@ def take_quiz(request, attempt_id):
         'total_questions': questions.count(),
         'progress_percentage': progress_percentage,
         'choices': choices,
-        'time_limit': remaining_time,  # Use time_limit instead of remaining_time
-        'existing_recording': existing_recording
+        'time_limit': remaining_time,
+        'existing_recording': existing_recording,
+        
+        # Deadline-related context
+        'availability_status': availability_status,
+        'is_late_submission': availability_status.get('is_late', False),
+        'penalty_percent': availability_status.get('penalty', 0),
+        'deadline_warning': deadline_time_limit and deadline_time_limit < 1800,  # 30 minutes
+        'time_until_deadline': deadline_time_limit,
     }
     
     # Select the template based on question type

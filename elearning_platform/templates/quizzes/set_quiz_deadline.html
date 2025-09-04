@@ -1,0 +1,212 @@
+{% extends 'base.html' %}
+
+{% block title %}Set Deadline - {{ quiz.title }} - E-Learning Platform{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-md-8 mx-auto">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0">
+                        <i class="fas fa-calendar-alt"></i> Set Quiz Deadline
+                    </h4>
+                    <small>{{ quiz.title }} - {{ quiz.course.title }}</small>
+                </div>
+                <div class="card-body">
+                    <form method="post">
+                        {% csrf_token %}
+                        
+                        {% if form.non_field_errors %}
+                        <div class="alert alert-danger">
+                            {{ form.non_field_errors }}
+                        </div>
+                        {% endif %}
+                        
+                        <!-- Current Status -->
+                        <div class="alert alert-info mb-4">
+                            <h6><i class="fas fa-info-circle"></i> Current Status</h6>
+                            {% with status=quiz.get_availability_status %}
+                            <p class="mb-0">{{ status.message }}</p>
+                            {% endwith %}
+                        </div>
+                        
+                        <!-- Availability Period -->
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="{{ form.available_from.id_for_label }}" class="form-label">
+                                    <i class="fas fa-play-circle text-success"></i> Available From
+                                </label>
+                                {{ form.available_from }}
+                                {% if form.available_from.help_text %}
+                                <div class="form-text">{{ form.available_from.help_text }}</div>
+                                {% endif %}
+                                {% if form.available_from.errors %}
+                                <div class="text-danger">{{ form.available_from.errors.0 }}</div>
+                                {% endif %}
+                            </div>
+                            
+                            <div class="col-md-6">
+                                <label for="{{ form.available_until.id_for_label }}" class="form-label">
+                                    <i class="fas fa-stop-circle text-danger"></i> Available Until (Deadline)
+                                </label>
+                                {{ form.available_until }}
+                                {% if form.available_until.help_text %}
+                                <div class="form-text">{{ form.available_until.help_text }}</div>
+                                {% endif %}
+                                {% if form.available_until.errors %}
+                                <div class="text-danger">{{ form.available_until.errors.0 }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        
+                        <!-- Late Submission Settings -->
+                        <div class="card bg-light mb-3">
+                            <div class="card-header">
+                                <h6 class="mb-0">
+                                    <i class="fas fa-clock"></i> Late Submission Settings
+                                </h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="mb-3">
+                                    <div class="form-check">
+                                        {{ form.late_submission_allowed }}
+                                        <label class="form-check-label" for="{{ form.late_submission_allowed.id_for_label }}">
+                                            {{ form.late_submission_allowed.label }}
+                                        </label>
+                                    </div>
+                                    {% if form.late_submission_allowed.help_text %}
+                                    <div class="form-text">{{ form.late_submission_allowed.help_text }}</div>
+                                    {% endif %}
+                                    {% if form.late_submission_allowed.errors %}
+                                    <div class="text-danger">{{ form.late_submission_allowed.errors.0 }}</div>
+                                    {% endif %}
+                                </div>
+                                
+                                <div class="row" id="lateSubmissionOptions">
+                                    <div class="col-md-6 mb-3">
+                                        <label for="{{ form.late_penalty_percent.id_for_label }}" class="form-label">
+                                            <i class="fas fa-percentage"></i> Late Penalty (%)
+                                        </label>
+                                        {{ form.late_penalty_percent }}
+                                        {% if form.late_penalty_percent.help_text %}
+                                        <div class="form-text">{{ form.late_penalty_percent.help_text }}</div>
+                                        {% endif %}
+                                        {% if form.late_penalty_percent.errors %}
+                                        <div class="text-danger">{{ form.late_penalty_percent.errors.0 }}</div>
+                                        {% endif %}
+                                    </div>
+                                    
+                                    <div class="col-md-6 mb-3">
+                                        <label for="{{ form.grace_period_minutes.id_for_label }}" class="form-label">
+                                            <i class="fas fa-hourglass-half"></i> Grace Period (minutes)
+                                        </label>
+                                        {{ form.grace_period_minutes }}
+                                        {% if form.grace_period_minutes.help_text %}
+                                        <div class="form-text">{{ form.grace_period_minutes.help_text }}</div>
+                                        {% endif %}
+                                        {% if form.grace_period_minutes.errors %}
+                                        <div class="text-danger">{{ form.grace_period_minutes.errors.0 }}</div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Preview Section -->
+                        <div class="card bg-warning bg-opacity-10 border-warning mb-3">
+                            <div class="card-body">
+                                <h6><i class="fas fa-eye"></i> Preview</h6>
+                                <div id="previewContent">
+                                    <p class="mb-1"><strong>Students will see:</strong></p>
+                                    <div id="previewMessage" class="fst-italic"></div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Action Buttons -->
+                        <div class="d-flex justify-content-between">
+                            <a href="{% url 'quiz_detail' quiz.id %}" class="btn btn-secondary">
+                                <i class="fas fa-arrow-left"></i> Cancel
+                            </a>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-save"></i> Update Deadline Settings
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const lateSubmissionCheckbox = document.getElementById('{{ form.late_submission_allowed.id_for_label }}');
+    const lateSubmissionOptions = document.getElementById('lateSubmissionOptions');
+    const previewMessage = document.getElementById('previewMessage');
+    
+    // Toggle late submission options
+    function toggleLateSubmissionOptions() {
+        if (lateSubmissionCheckbox.checked) {
+            lateSubmissionOptions.style.display = 'flex';
+        } else {
+            lateSubmissionOptions.style.display = 'none';
+        }
+        updatePreview();
+    }
+    
+    // Update preview message
+    function updatePreview() {
+        const availableFrom = document.getElementById('{{ form.available_from.id_for_label }}').value;
+        const availableUntil = document.getElementById('{{ form.available_until.id_for_label }}').value;
+        const lateSubmissionAllowed = lateSubmissionCheckbox.checked;
+        const latePenalty = document.getElementById('{{ form.late_penalty_percent.id_for_label }}').value;
+        const gracePeriod = document.getElementById('{{ form.grace_period_minutes.id_for_label }}').value;
+        
+        let message = '';
+        
+        if (availableFrom && availableUntil) {
+            const fromDate = new Date(availableFrom);
+            const untilDate = new Date(availableUntil);
+            
+            message = `Quiz available from ${fromDate.toLocaleString()} until ${untilDate.toLocaleString()}`;
+            
+            if (lateSubmissionAllowed) {
+                message += `<br><span class="text-warning">Late submissions allowed with ${latePenalty || 0}% penalty`;
+                if (gracePeriod > 0) {
+                    message += ` (${gracePeriod} minute grace period)`;
+                }
+                message += '</span>';
+            } else {
+                message += '<br><span class="text-danger">No late submissions allowed</span>';
+            }
+        } else if (availableFrom) {
+            message = `Quiz available from ${new Date(availableFrom).toLocaleString()}`;
+        } else if (availableUntil) {
+            message = `Quiz deadline: ${new Date(availableUntil).toLocaleString()}`;
+        } else {
+            message = 'Quiz available indefinitely (no deadline set)';
+        }
+        
+        previewMessage.innerHTML = message;
+    }
+    
+    // Event listeners
+    lateSubmissionCheckbox.addEventListener('change', toggleLateSubmissionOptions);
+    
+    // Update preview when any field changes
+    document.querySelectorAll('input, select').forEach(input => {
+        input.addEventListener('change', updatePreview);
+        input.addEventListener('input', updatePreview);
+    });
+    
+    // Initial setup
+    toggleLateSubmissionOptions();
+    updatePreview();
+});
+</script>
+{% endblock %}

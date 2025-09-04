@@ -1,62 +1,326 @@
 {% extends 'base.html' %}
-{% load static %}
 
 {% block title %}Available Quizzes - E-Learning Platform{% endblock %}
 
+{% block extra_css %}
+<style>
+    .quiz-card {
+        transition: transform 0.2s;
+        border-left: 4px solid transparent;
+    }
+    .quiz-card:hover {
+        transform: translateY(-2px);
+    }
+    .quiz-available {
+        border-left-color: #28a745;
+    }
+    .quiz-upcoming {
+        border-left-color: #ffc107;
+    }
+    .quiz-expired {
+        border-left-color: #dc3545;
+        opacity: 0.7;
+    }
+    .quiz-late {
+        border-left-color: #fd7e14;
+    }
+    .deadline-warning {
+        background: linear-gradient(45deg, #ff6b6b, #ffa500);
+        color: white;
+        padding: 10px;
+        border-radius: 8px;
+        margin-bottom: 10px;
+    }
+    .countdown-timer {
+        font-family: 'Courier New', monospace;
+        font-weight: bold;
+    }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="container py-5">
-    <h1 class="mb-4">Available Quizzes</h1>
-    
-    {% if quiz_data %}
-        <div class="row">
-            {% for item in quiz_data %}
-                <div class="col-md-6 col-lg-4 mb-4">
-                    <div class="card h-100 shadow-sm">
-                        <div class="card-header bg-white">
-                            <h5 class="card-title mb-0">{{ item.quiz.title }}</h5>
-                        </div>
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-12">
+            <h2 class="mb-4">
+                <i class="fas fa-list-alt"></i> Available Quizzes
+            </h2>
+        </div>
+    </div>
+
+    <!-- Available Quizzes -->
+    {% if available_quizzes %}
+    <div class="row mb-4">
+        <div class="col-12">
+            <h4 class="text-success">
+                <i class="fas fa-play-circle"></i> Available Now
+                <span class="badge bg-success ms-2">{{ available_quizzes|length }}</span>
+            </h4>
+            <div class="row">
+                {% for quiz_data in available_quizzes %}
+                <div class="col-md-6 col-lg-4 mb-3">
+                    <div class="card quiz-card h-100 {% if quiz_data.availability_status.is_late %}quiz-late{% else %}quiz-available{% endif %}">
                         <div class="card-body">
-                            <p class="card-text">
-                                {{ item.quiz.description|truncatewords:20 }}
-                            </p>
-                            <p class="text-muted">
-                                <small>
-                                    <strong>Course:</strong> {{ item.quiz.course.title }}<br>
-                                    <strong>Questions:</strong> {{ item.quiz.get_question_count }}<br>
-                                    <strong>Max Points:</strong> {{ item.quiz.max_points }}
+                            <h6 class="card-title">{{ quiz_data.quiz.title }}</h6>
+                            <p class="text-muted small mb-2">{{ quiz_data.quiz.course.title }}</p>
+                            
+                            {% if quiz_data.quiz.description %}
+                            <p class="card-text small">{{ quiz_data.quiz.description|truncatechars:100 }}</p>
+                            {% endif %}
+                            
+                            <!-- Quiz Details -->
+                            <div class="quiz-details mb-3">
+                                <small class="text-muted d-block">
+                                    <i class="fas fa-clock"></i> {{ quiz_data.quiz.time_limit }} minutes
                                 </small>
-                            </p>
-                            <div>
-                                {% if item.quiz.is_placement_test %}
-                                    <span class="badge bg-primary">Placement Test</span>
-                                {% else %}
-                                    <span class="badge bg-info">Regular Quiz</span>
+                                <small class="text-muted d-block">
+                                    <i class="fas fa-chart-line"></i> Pass: {{ quiz_data.quiz.passing_score }}%
+                                </small>
+                                {% if quiz_data.quiz.available_until %}
+                                <small class="text-muted d-block">
+                                    <i class="fas fa-calendar-times"></i> 
+                                    Due: {{ quiz_data.quiz.available_until|date:"M d, Y H:i" }}
+                                </small>
                                 {% endif %}
-                                
-                                {% if item.is_attempted %}
-                                    <span class="badge bg-success">Completed</span>
+                            </div>
+
+                            <!-- Deadline Warning -->
+                            {% if quiz_data.availability_status.is_late %}
+                            <div class="alert alert-warning py-2 mb-2">
+                                <small>
+                                    <i class="fas fa-exclamation-triangle"></i>
+                                    Late submission - {{ quiz_data.availability_status.penalty }}% penalty
+                                </small>
+                            </div>
+                            {% elif quiz_data.availability_status.time_remaining %}
+                                {% if quiz_data.availability_status.time_remaining.total_seconds < 3600 %}
+                                <div class="deadline-warning mb-2">
+                                    <small>
+                                        <i class="fas fa-clock"></i>
+                                        Deadline approaching! 
+                                        <span class="countdown-timer" data-deadline="{{ quiz_data.quiz.available_until|date:'c' }}">
+                                            {{ quiz_data.availability_status.time_remaining }}
+                                        </span>
+                                    </small>
+                                </div>
+                                {% endif %}
+                            {% endif %}
+
+                            <!-- Action Buttons -->
+                            <div class="mt-auto">
+                                {% if quiz_data.is_attempted %}
+                                    <a href="{% url 'quiz_results' quiz_data.attempt_id %}" 
+                                       class="btn btn-outline-success btn-sm">
+                                        <i class="fas fa-check"></i> View Results
+                                    </a>
+                                {% elif quiz_data.can_attempt %}
+                                    <a href="{% url 'start_quiz' quiz_data.quiz.id %}" 
+                                       class="btn btn-primary btn-sm">
+                                        <i class="fas fa-play"></i> Start Quiz
+                                    </a>
+                                {% else %}
+                                    <button class="btn btn-secondary btn-sm" disabled>
+                                        <i class="fas fa-lock"></i> Not Available
+                                    </button>
                                 {% endif %}
                             </div>
                         </div>
-                        <div class="card-footer bg-white text-center">
-                            {% if item.is_attempted %}
-                                <a href="{% url 'quiz_results' item.attempt_id %}" class="btn btn-outline-info">
-                                    <i class="bi bi-eye"></i> View Results
-                                </a>
-                            {% else %}
-                                <a href="{% url 'start_quiz' item.quiz.id %}" class="btn btn-primary">
-                                    <i class="bi bi-play-circle"></i> Start Quiz
-                                </a>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Upcoming Quizzes -->
+    {% if upcoming_quizzes %}
+    <div class="row mb-4">
+        <div class="col-12">
+            <h4 class="text-warning">
+                <i class="fas fa-clock"></i> Coming Soon
+                <span class="badge bg-warning ms-2">{{ upcoming_quizzes|length }}</span>
+            </h4>
+            <div class="row">
+                {% for quiz_data in upcoming_quizzes %}
+                <div class="col-md-6 col-lg-4 mb-3">
+                    <div class="card quiz-card h-100 quiz-upcoming">
+                        <div class="card-body">
+                            <h6 class="card-title">{{ quiz_data.quiz.title }}</h6>
+                            <p class="text-muted small mb-2">{{ quiz_data.quiz.course.title }}</p>
+                            
+                            {% if quiz_data.quiz.description %}
+                            <p class="card-text small">{{ quiz_data.quiz.description|truncatechars:100 }}</p>
                             {% endif %}
+                            
+                            <div class="alert alert-info py-2 mb-2">
+                                <small>
+                                    <i class="fas fa-info-circle"></i>
+                                    Available from: {{ quiz_data.quiz.available_from|date:"M d, Y H:i" }}
+                                </small>
+                            </div>
+                            
+                            <!-- Quiz Details -->
+                            <div class="quiz-details mb-3">
+                                <small class="text-muted d-block">
+                                    <i class="fas fa-clock"></i> {{ quiz_data.quiz.time_limit }} minutes
+                                </small>
+                                <small class="text-muted d-block">
+                                    <i class="fas fa-chart-line"></i> Pass: {{ quiz_data.quiz.passing_score }}%
+                                </small>
+                                {% if quiz_data.quiz.available_until %}
+                                <small class="text-muted d-block">
+                                    <i class="fas fa-calendar-times"></i> 
+                                    Due: {{ quiz_data.quiz.available_until|date:"M d, Y H:i" }}
+                                </small>
+                                {% endif %}
+                            </div>
+
+                            <div class="mt-auto">
+                                <button class="btn btn-outline-warning btn-sm" disabled>
+                                    <i class="fas fa-clock"></i> Not Yet Available
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
-            {% endfor %}
+                {% endfor %}
+            </div>
         </div>
-    {% else %}
-        <div class="alert alert-info">
-            <p>There are no quizzes available for you at the moment.</p>
+    </div>
+    {% endif %}
+
+    <!-- Expired Quizzes -->
+    {% if expired_quizzes %}
+    <div class="row mb-4">
+        <div class="col-12">
+            <h4 class="text-danger">
+                <i class="fas fa-times-circle"></i> Expired
+                <span class="badge bg-danger ms-2">{{ expired_quizzes|length }}</span>
+            </h4>
+            <div class="row">
+                {% for quiz_data in expired_quizzes %}
+                <div class="col-md-6 col-lg-4 mb-3">
+                    <div class="card quiz-card h-100 quiz-expired">
+                        <div class="card-body">
+                            <h6 class="card-title">{{ quiz_data.quiz.title }}</h6>
+                            <p class="text-muted small mb-2">{{ quiz_data.quiz.course.title }}</p>
+                            
+                            {% if quiz_data.quiz.description %}
+                            <p class="card-text small">{{ quiz_data.quiz.description|truncatechars:100 }}</p>
+                            {% endif %}
+                            
+                            <div class="alert alert-danger py-2 mb-2">
+                                <small>
+                                    <i class="fas fa-exclamation-triangle"></i>
+                                    Deadline passed: {{ quiz_data.quiz.available_until|date:"M d, Y H:i" }}
+                                </small>
+                            </div>
+                            
+                            <!-- Quiz Details -->
+                            <div class="quiz-details mb-3">
+                                <small class="text-muted d-block">
+                                    <i class="fas fa-clock"></i> {{ quiz_data.quiz.time_limit }} minutes
+                                </small>
+                                <small class="text-muted d-block">
+                                    <i class="fas fa-chart-line"></i> Pass: {{ quiz_data.quiz.passing_score }}%
+                                </small>
+                            </div>
+
+                            <div class="mt-auto">
+                                <button class="btn btn-outline-danger btn-sm" disabled>
+                                    <i class="fas fa-ban"></i> Expired
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
         </div>
+    </div>
+    {% endif %}
+
+    <!-- No Quizzes Available -->
+    {% if not available_quizzes and not upcoming_quizzes and not expired_quizzes %}
+    <div class="row">
+        <div class="col-12">
+            <div class="text-center py-5">
+                <i class="fas fa-clipboard-list fa-3x text-muted mb-3"></i>
+                <h4>No Quizzes Available</h4>
+                <p class="text-muted">There are currently no quizzes available for your enrolled courses.</p>
+                <a href="{% url 'student_dashboard' %}" class="btn btn-primary">
+                    <i class="fas fa-home"></i> Go to Dashboard
+                </a>
+            </div>
+        </div>
+    </div>
     {% endif %}
 </div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Countdown timer for approaching deadlines
+function updateCountdowns() {
+    document.querySelectorAll('.countdown-timer').forEach(function(element) {
+        const deadline = new Date(element.dataset.deadline);
+        const now = new Date();
+        const timeLeft = deadline - now;
+        
+        if (timeLeft > 0) {
+            const hours = Math.floor(timeLeft / (1000 * 60 * 60));
+            const minutes = Math.floor((timeLeft % (1000 * 60 * 60)) / (1000 * 60));
+            const seconds = Math.floor((timeLeft % (1000 * 60)) / 1000);
+            
+            if (hours > 0) {
+                element.textContent = `${hours}h ${minutes}m ${seconds}s`;
+            } else {
+                element.textContent = `${minutes}m ${seconds}s`;
+            }
+            
+            // Change color as deadline approaches
+            if (timeLeft < 600000) { // Less than 10 minutes
+                element.parentElement.style.background = 'linear-gradient(45deg, #dc3545, #ff0000)';
+            } else if (timeLeft < 1800000) { // Less than 30 minutes
+                element.parentElement.style.background = 'linear-gradient(45deg, #fd7e14, #ff6b6b)';
+            }
+        } else {
+            element.textContent = 'EXPIRED';
+            element.parentElement.style.background = 'linear-gradient(45deg, #6c757d, #495057)';
+        }
+    });
+}
+
+// Update countdowns every second
+setInterval(updateCountdowns, 1000);
+updateCountdowns(); // Initial call
+
+// Auto-refresh page if any quiz becomes available or expires
+function checkForUpdates() {
+    const now = new Date();
+    let shouldRefresh = false;
+    
+    // Check if any upcoming quiz should now be available
+    document.querySelectorAll('.quiz-upcoming').forEach(function(card) {
+        const availableFromText = card.querySelector('.alert-info small').textContent;
+        // This is a simplified check - in a real app, you'd want more robust date parsing
+        if (availableFromText.includes('Available from:')) {
+            // You could implement more sophisticated checking here
+        }
+    });
+    
+    // Refresh page every 5 minutes to check for status changes
+    setTimeout(function() {
+        window.location.reload();
+    }, 300000); // 5 minutes
+}
+
+// Initialize on page load
+document.addEventListener('DOMContentLoaded', function() {
+    updateCountdowns();
+    checkForUpdates();
+});
+</script>
 {% endblock %}
