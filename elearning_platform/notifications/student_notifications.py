@@ -441,3 +441,33 @@ def level_advancement_notification(student, old_level, new_level):
         message=plain_message,
         html_message=html_message
     )
+
+def new_quiz_notification(quiz, student):
+    """
+    Notify student when a new quiz is created.
+    
+    Args:
+        quiz (Quiz): The quiz object
+        student (User): The student to notify
+    """
+    context = {
+        'quiz': quiz,
+        'student': student,
+        'course': quiz.course,
+        'time_limit': quiz.time_limit,
+        'passing_score': quiz.passing_score,
+        'max_points': quiz.max_points,
+        'dashboard_url': settings.SITE_URL + '/student/dashboard/',
+        'quiz_url': settings.SITE_URL + f'/quizzes/{quiz.id}/start/'
+    }
+    
+    subject, html_message, plain_message = render_email_template('student_new_quiz', context)
+    
+    send_email_notification(
+        notification_type='new_quiz',
+        recipient_type='student',
+        recipient_email=student.email,
+        subject=subject,
+        message=plain_message,
+        html_message=html_message
+    )

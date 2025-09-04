@@ -1,14 +1,17 @@
 from django.db import models
 from django.utils.text import slugify
 from django.urls import reverse
+from django.core.exceptions import ValidationError
+
 
 from accounts.models import User
+
 class Course(models.Model):
     title = models.CharField(max_length=200)
     slug = models.SlugField(max_length=200, unique=True, blank=True)
     description = models.TextField()
     overview = models.TextField(blank=True, null=True)
-    placement_test_price = models.DecimalField(max_digits=10, decimal_places=2)
+    placement_test_price = models.DecimalField(max_digits=6, decimal_places=2)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -16,14 +19,45 @@ class Course(models.Model):
     def __str__(self):
         return self.title
     
+    def generate_unique_slug(self):
+        """Generate a unique slug from the title"""
+        base_slug = slugify(self.title)
+        slug = base_slug
+        counter = 1
+        
+        # Keep checking until we find a unique slug
+        while Course.objects.filter(slug=slug).exclude(pk=self.pk).exists():
+            slug = f"{base_slug}-{counter}"
+            counter += 1
+        
+        return slug
+    
+    def clean(self):
+        """Validate the model before saving"""
+        # Ensure title is not empty
+        if not self.title:
+            raise ValidationError({'title': 'Title is required'})
+        
+        # Clean the title - remove extra spaces
+        self.title = ' '.join(self.title.split())
+    
     def save(self, *args, **kwargs):
-        if not self.slug:
-            self.slug = slugify(self.title)
+        # Clean the model first
+        self.full_clean()
+        
+        # Generate slug if not provided or if title has changed
+        if not self.slug or (self.pk and self.title != Course.objects.get(pk=self.pk).title):
+            self.slug = self.generate_unique_slug()
+        
         super().save(*args, **kwargs)
     
     def get_absolute_url(self):
         return reverse('course_detail', args=[self.slug])
     
+    def get_admin_url(self):
+        """Get URL for admin view (works for both active and inactive courses)"""
+        return reverse('course_admin_detail', args=[self.slug])
+
 class CourseLevel(models.Model):
     LEVEL_CHOICES = (
         ('beginner', 'Beginner'),

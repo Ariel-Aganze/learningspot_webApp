@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>New Assignment - {{ assignment.title }}</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f4f4f4;
+        }
+        .email-container {
+            background-color: #ffffff;
+            border-radius: 10px;
+            padding: 30px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px 10px 0 0;
+            margin: -30px -30px 30px -30px;
+            text-align: center;
+        }
+        h1 {
+            margin: 0;
+            font-size: 24px;
+        }
+        .assignment-details {
+            background-color: #f8f9fa;
+            border-left: 4px solid #667eea;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 5px;
+        }
+        .detail-row {
+            margin: 10px 0;
+        }
+        .label {
+            font-weight: bold;
+            color: #555;
+            display: inline-block;
+            width: 120px;
+        }
+        .value {
+            color: #333;
+        }
+        .btn {
+            display: inline-block;
+            padding: 12px 24px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            margin: 20px 0;
+            font-weight: bold;
+            text-align: center;
+        }
+        .btn:hover {
+            opacity: 0.9;
+        }
+        .footer {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #e5e5e5;
+            text-align: center;
+            color: #777;
+            font-size: 14px;
+        }
+        .instructions {
+            background-color: #fff9e6;
+            border: 1px solid #ffd700;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px 0;
+        }
+        .deadline {
+            color: #d9534f;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="email-container">
+        <div class="header">
+            <h1>📚 New Assignment Available</h1>
+        </div>
+        
+        <p>Dear {{ student.first_name|default:student.username }},</p>
+        
+        <p>A new assignment has been posted for your course <strong>{{ course.title }}</strong>. Please review the details below and submit your work before the deadline.</p>
+        
+        <div class="assignment-details">
+            <h2 style="color: #667eea; margin-top: 0;">Assignment Details</h2>
+            <div class="detail-row">
+                <span class="label">Title:</span>
+                <span class="value">{{ assignment.title }}</span>
+            </div>
+            <div class="detail-row">
+                <span class="label">Course:</span>
+                <span class="value">{{ course.title }}</span>
+            </div>
+            <div class="detail-row">
+                <span class="label">Points:</span>
+                <span class="value">{{ assignment.points }} points</span>
+            </div>
+            <div class="detail-row">
+                <span class="label">Due Date:</span>
+                <span class="value deadline">{{ due_date|date:"F d, Y at g:i A" }}</span>
+            </div>
+            <div class="detail-row">
+                <span class="label">Type:</span>
+                <span class="value">{{ assignment.get_submission_type_display }}</span>
+            </div>
+        </div>
+        
+        {% if assignment.description %}
+        <div class="instructions">
+            <h3 style="margin-top: 0; color: #333;">Description</h3>
+            <p>{{ assignment.description }}</p>
+        </div>
+        {% endif %}
+        
+        {% if assignment.instructions %}
+        <div class="instructions">
+            <h3 style="margin-top: 0; color: #333;">Instructions</h3>
+            <p>{{ assignment.instructions|linebreaks }}</p>
+        </div>
+        {% endif %}
+        
+        <div style="text-align: center;">
+            <a href="{{ assignment_url }}" class="btn">View Assignment</a>
+        </div>
+        
+        <p><strong>Important Notes:</strong></p>
+        <ul>
+            <li>Make sure to submit your assignment before the deadline</li>
+            <li>Late submissions may receive reduced grades</li>
+            <li>If you have any questions, please contact your instructor</li>
+        </ul>
+        
+        <div class="footer">
+            <p>This is an automated message from {{ site_name }}.</p>
+            <p>© {{ current_year }} {{ site_name }}. All rights reserved.</p>
+            <p><a href="{{ dashboard_url }}" style="color: #667eea;">Go to Dashboard</a></p>
+        </div>
+    </div>
+</body>
+</html>

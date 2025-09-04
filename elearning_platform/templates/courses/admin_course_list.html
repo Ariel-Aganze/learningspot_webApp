@@ -1,0 +1,142 @@
+<!-- templates/courses/admin_course_list.html -->
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Manage Courses - Admin{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0">
+                        <i class="fas fa-graduation-cap"></i> All Courses
+                    </h4>
+                    <a href="{% url 'course_create' %}" class="btn btn-light">
+                        <i class="fas fa-plus"></i> Create New Course
+                    </a>
+                </div>
+                <div class="card-body">
+                    {% if messages %}
+                        {% for message in messages %}
+                            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                                {{ message }}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+
+                    {% if courses %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Title</th>
+                                        <th>Slug</th>
+                                        <th>Status</th>
+                                        <th>Enrolled</th>
+                                        <th>Test Price</th>
+                                        <th>Created</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for course in courses %}
+                                        <tr>
+                                            <td>
+                                                <strong>{{ course.title }}</strong>
+                                                {% if not course.is_active %}
+                                                    <span class="badge bg-warning ms-2">Draft</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                <code>{{ course.slug }}</code>
+                                            </td>
+                                            <td>
+                                                {% if course.is_active %}
+                                                    <span class="badge bg-success">Active</span>
+                                                {% else %}
+                                                    <span class="badge bg-secondary">Inactive</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                <span class="badge bg-info">{{ course.enrolled_count }}</span>
+                                            </td>
+                                            <td>RWF{{ course.placement_test_price }}</td>
+                                            <td>{{ course.created_at|date:"M d, Y" }}</td>
+                                            <td>
+                                                <div class="btn-group" role="group">
+                                                    {% if course.is_active %}
+                                                        <a href="{% url 'course_detail' course.slug %}" 
+                                                           class="btn btn-sm btn-outline-primary" 
+                                                           title="View">
+                                                            <i class="fas fa-eye"></i>
+                                                        </a>
+                                                    {% else %}
+                                                        <a href="{% url 'course_admin_detail' course.slug %}" 
+                                                           class="btn btn-sm btn-outline-info" 
+                                                           title="Preview">
+                                                            <i class="fas fa-eye"></i>
+                                                        </a>
+                                                    {% endif %}
+                                                    
+                                                    <a href="{% url 'course_update' course.id %}" 
+                                                       class="btn btn-sm btn-outline-warning" 
+                                                       title="Edit">
+                                                        <i class="fas fa-edit"></i>
+                                                    </a>
+                                                    
+                                                    <form method="post" action="{% url 'toggle_course_status' course.id %}" class="d-inline">
+                                                        {% csrf_token %}
+                                                        <button type="submit" 
+                                                                class="btn btn-sm btn-outline-{% if course.is_active %}danger{% else %}success{% endif %}"
+                                                                title="{% if course.is_active %}Deactivate{% else %}Activate{% endif %}"
+                                                                onclick="return confirm('Are you sure you want to {% if course.is_active %}deactivate{% else %}activate{% endif %} this course?')">
+                                                            {% if course.is_active %}
+                                                                <i class="fas fa-toggle-on"></i>
+                                                            {% else %}
+                                                                <i class="fas fa-toggle-off"></i>
+                                                            {% endif %}
+                                                        </button>
+                                                    </form>
+                                                    
+                                                    <a href="{% url 'course_level_create' course.id %}" 
+                                                       class="btn btn-sm btn-outline-secondary" 
+                                                       title="Add Level">
+                                                        <i class="fas fa-layer-group"></i>
+                                                    </a>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="alert alert-info">
+                            <i class="fas fa-info-circle"></i> No courses found. 
+                            <a href="{% url 'course_create' %}">Create your first course</a>.
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .table td {
+        vertical-align: middle;
+    }
+    .btn-group .btn {
+        padding: 0.25rem 0.5rem;
+    }
+    code {
+        background-color: #f4f4f4;
+        padding: 2px 6px;
+        border-radius: 3px;
+        font-size: 0.875em;
+    }
+</style>
+{% endblock %}

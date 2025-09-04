@@ -95,16 +95,59 @@ def quiz_list(request):
 @login_required
 @user_passes_test(is_teacher_or_admin)
 def create_quiz(request):
-    """View to create a new quiz with questions"""
+    """View to create a new quiz with email notifications"""
     if request.method == 'POST':
         quiz_form = QuizForm(request.POST)
         
         if quiz_form.is_valid():
             quiz = quiz_form.save(commit=False)
+            quiz.created_by = request.user  # Add this field if it doesn't exist
             quiz.save()
             
+            # Send notifications to students enrolled in the course
+            if quiz.course:
+                # Import the notification function
+                from notifications.student_notifications import new_quiz_notification
+                from accounts.models import PaymentProof
+                
+                # Get all students enrolled in this course (approved payments)
+                approved_payments = PaymentProof.objects.filter(
+                    course=quiz.course,
+                    status='approved'
+                ).select_related('user')
+                
+                notification_count = 0
+                for payment in approved_payments:
+                    student = payment.user
+                    # Only notify active students
+                    if student.user_type == 'student' and student.is_active:
+                        try:
+                            new_quiz_notification(quiz, student)
+                            notification_count += 1
+                        except Exception as e:
+                            # Log the error but continue sending to other students
+                            print(f"Failed to send quiz notification to {student.email}: {str(e)}")
+                
+                # Success message with notification count
+                if notification_count > 0:
+                    messages.success(
+                        request, 
+                        f"Quiz '{quiz.title}' created successfully! "
+                        f"Email notifications sent to {notification_count} student(s). "
+                        "Now add questions."
+                    )
+                else:
+                    messages.success(
+                        request, 
+                        f"Quiz '{quiz.title}' created successfully. Now add questions."
+                    )
+            else:
+                messages.success(
+                    request, 
+                    f"Quiz '{quiz.title}' created successfully. Now add questions."
+                )
+            
             # Redirect to add questions
-            messages.success(request, f"Quiz '{quiz.title}' created successfully. Now add questions.")
             return redirect('edit_quiz_questions', quiz_id=quiz.id)
     else:
         quiz_form = QuizForm()

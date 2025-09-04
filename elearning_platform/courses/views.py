@@ -19,6 +19,11 @@ from .models import ContentView
 from django.db.models import Max
 from datetime import timedelta
 
+from django.core.exceptions import ValidationError
+import re
+from django.db import transaction
+
+
 
 def is_admin(user):
     """Check if user is admin or superuser"""
@@ -60,8 +65,17 @@ def course_list(request):
     return render(request, 'courses/course_list.html', {'courses': courses})
 
 def course_detail(request, slug):
+    """Public course detail view - only shows active courses"""
     course = get_object_or_404(Course, slug=slug, is_active=True)
     levels = course.levels.all()
+    
+    # Check if user is admin - admins can see inactive courses
+    if request.user.is_authenticated and (request.user.is_staff or request.user.is_superuser):
+        # Admin can see any course
+        course = get_object_or_404(Course, slug=slug)
+        if not course.is_active:
+            messages.warning(request, 'This course is currently inactive and not visible to students.')
+    
     return render(request, 'courses/course_detail.html', {
         'course': course,
         'levels': levels
@@ -182,28 +196,76 @@ def payment_pending(request, course_id):
 @login_required
 @user_passes_test(is_admin)
 def course_create(request):
+    """Create a new course with proper error handling"""
     if request.method == 'POST':
         form = CourseForm(request.POST)
         if form.is_valid():
-            course = form.save()
-            messages.success(request, 'Course created successfully.')
-            return redirect('course_detail', slug=course.slug)
+            try:
+                with transaction.atomic():
+                    course = form.save(commit=False)
+                    
+                    # Generate unique slug before saving
+                    course.slug = course.generate_unique_slug()
+                    course.save()
+                    
+                    messages.success(request, f'Course "{course.title}" created successfully!')
+                    
+                    # Redirect based on whether course is active
+                    if course.is_active:
+                        # Only redirect to public detail if active
+                        return redirect('course_detail', slug=course.slug)
+                    else:
+                        # Redirect to admin dashboard or course list for inactive courses
+                        messages.info(request, 'Course created as inactive. Activate it when ready.')
+                        return redirect('admin_dashboard')
+                        
+            except ValidationError as e:
+                messages.error(request, f'Validation error: {e}')
+            except Exception as e:
+                messages.error(request, f'Error creating course: {str(e)}')
+                # Log the full error for debugging
+                import logging
+                logger = logging.getLogger(__name__)
+                logger.error(f"Course creation error: {str(e)}", exc_info=True)
     else:
         form = CourseForm()
     
-    return render(request, 'courses/course_form.html', {'form': form, 'title': 'Create Course'})
+    return render(request, 'courses/course_form.html', {
+        'form': form, 
+        'title': 'Create Course'
+    })
+
 
 @login_required
 @user_passes_test(is_admin)
 def course_update(request, course_id):
+    """Update course with proper slug handling"""
     course = get_object_or_404(Course, id=course_id)
+    old_slug = course.slug
     
     if request.method == 'POST':
         form = CourseForm(request.POST, instance=course)
         if form.is_valid():
-            form.save()
-            messages.success(request, 'Course updated successfully.')
-            return redirect('course_detail', slug=course.slug)
+            try:
+                with transaction.atomic():
+                    updated_course = form.save(commit=False)
+                    
+                    # Check if title changed and regenerate slug if needed
+                    if updated_course.title != Course.objects.get(pk=course.pk).title:
+                        updated_course.slug = updated_course.generate_unique_slug()
+                        messages.info(request, f'Slug updated from "{old_slug}" to "{updated_course.slug}"')
+                    
+                    updated_course.save()
+                    messages.success(request, f'Course "{updated_course.title}" updated successfully!')
+                    
+                    # Redirect appropriately
+                    if updated_course.is_active:
+                        return redirect('course_detail', slug=updated_course.slug)
+                    else:
+                        return redirect('admin_dashboard')
+                        
+            except Exception as e:
+                messages.error(request, f'Error updating course: {str(e)}')
     else:
         form = CourseForm(instance=course)
     
@@ -212,6 +274,7 @@ def course_update(request, course_id):
         'title': 'Update Course',
         'course': course
     })
+
 
 @login_required
 @user_passes_test(is_admin)
@@ -517,8 +580,9 @@ def material_list(request, course_id=None):
 @login_required
 @user_passes_test(is_teacher_or_admin)
 def material_create(request, course_id=None):
-    """View for creating a new course material"""
-    
+    """
+    View for creating a new course material with email notifications to enrolled students
+    """
     # If course_id is provided, pre-select that course
     initial_data = {}
     if course_id:
@@ -531,6 +595,73 @@ def material_create(request, course_id=None):
             material = form.save()
             messages.success(request, "Learning material created successfully!")
             
+            # Get all enrolled students for this course
+            enrolled_students = []
+            
+            # Method 1: Students with approved payments
+            from accounts.models import PaymentProof
+            approved_payments = PaymentProof.objects.filter(
+                course=material.course,
+                status='approved'
+            ).select_related('user')
+            
+            for payment in approved_payments:
+                if payment.user not in enrolled_students:
+                    enrolled_students.append(payment.user)
+            
+            # Method 2: If using course periods
+            try:
+                from accounts.models import CoursePeriod
+                active_periods = CoursePeriod.objects.filter(
+                    course=material.course,
+                    start_date__lte=timezone.now().date(),
+                    end_date__gte=timezone.now().date()
+                ).select_related('student')
+                
+                for period in active_periods:
+                    if period.student not in enrolled_students:
+                        enrolled_students.append(period.student)
+            except:
+                pass
+            
+            # Send notifications to enrolled students
+            notifications_sent = 0
+            notification_failures = []
+            
+            for student in enrolled_students:
+                try:
+                    from notifications.student_notifications import new_course_material_notification
+                    if hasattr(settings, 'SITE_URL'):
+                        new_course_material_notification(material, student)
+                        notifications_sent += 1
+                    else:
+                        notification_failures.append(f"{student.username}: SITE_URL not configured")
+                except Exception as e:
+                    notification_failures.append(f"{student.username}: {str(e)}")
+                    print(f"Failed to send material notification to {student.email}: {e}")
+            
+            # Add notification status to success message
+            if enrolled_students:
+                if notifications_sent == len(enrolled_students):
+                    messages.success(request, 
+                        f"📧 All {notifications_sent} enrolled student(s) have been notified about the new material!"
+                    )
+                elif notifications_sent > 0:
+                    messages.warning(request, 
+                        f"Material added! Notified {notifications_sent}/{len(enrolled_students)} students. "
+                        f"Some notifications failed."
+                    )
+                else:
+                    messages.info(request, 
+                        f"Material added but email notifications failed. "
+                        f"Students will see it when they log in."
+                    )
+            
+            # Log failures for debugging
+            if notification_failures:
+                for failure in notification_failures:
+                    print(f"Material notification failure: {failure}")
+            
             # Redirect back to course management if we came from there
             if course_id:
                 return redirect('teacher_course_management', slug=material.course.slug)
@@ -539,7 +670,7 @@ def material_create(request, course_id=None):
     else:
         form = CourseMaterialForm(initial=initial_data)
     
-    # UPDATED: Filter course choices for teachers based on which courses they can teach
+    # Filter course choices for teachers based on which courses they can teach
     if not (request.user.is_staff or request.user.is_superuser):
         teacher_courses = get_teacher_courses(request.user)
         form.fields['course'].queryset = teacher_courses
@@ -1072,33 +1203,74 @@ def mark_content_viewed(request):
 @login_required
 @user_passes_test(is_teacher_or_admin)
 def assignment_create(request):
-    """View for teachers and admins to create assignments"""
+    """View for teachers and admins to create assignments with email notifications"""
     if request.method == 'POST':
-        form = AssignmentForm(request.user, request.POST)
+        form = AssignmentForm(request.POST, teacher=request.user)
         if form.is_valid():
             assignment = form.save(commit=False)
             assignment.created_by = request.user
             assignment.save()
             
-            # Get the course and find all students enrolled
-            course = assignment.course
+            # Handle the assigned students from the form
+            assigned_students = form.cleaned_data.get('assigned_students', [])
             
-            # Find all students who have approved payments for this course
-            from accounts.models import PaymentProof
-            approved_payments = PaymentProof.objects.filter(
-                course=course,
-                status='approved'
-            )
+            # Determine which students should get the assignment
+            students_to_notify = []
             
-            for payment in approved_payments:
-                # Send new assignment notification to each student
-                from notifications.student_notifications import new_assignment_notification
-                new_assignment_notification(assignment, payment.user)
+            if assigned_students:
+                # If specific students were selected, assign to them
+                for student in assigned_students:
+                    AssignmentStudent.objects.create(
+                        assignment=assignment,
+                        student=student
+                    )
+                    students_to_notify.append(student)
+            else:
+                # If no specific students selected, assign to all students in the course
+                # who have approved payments
+                from accounts.models import PaymentProof
+                approved_payments = PaymentProof.objects.filter(
+                    course=assignment.course,
+                    status='approved'
+                ).select_related('user')
                 
-            messages.success(request, 'Assignment created successfully.')
-            return redirect('teacher_dashboard')
+                for payment in approved_payments:
+                    student = payment.user
+                    # Only assign to students (not teachers/admins)
+                    if student.user_type == 'student':
+                        AssignmentStudent.objects.create(
+                            assignment=assignment,
+                            student=student
+                        )
+                        students_to_notify.append(student)
+            
+            # Send email notifications to all assigned students
+            from notifications.student_notifications import new_assignment_notification
+            notification_count = 0
+            for student in students_to_notify:
+                try:
+                    new_assignment_notification(assignment, student)
+                    notification_count += 1
+                except Exception as e:
+                    # Log the error but continue sending to other students
+                    print(f"Failed to send notification to {student.email}: {str(e)}")
+            
+            # Success message with notification count
+            if notification_count > 0:
+                messages.success(
+                    request, 
+                    f'Assignment created successfully! Email notifications sent to {notification_count} student(s).'
+                )
+            else:
+                messages.success(request, 'Assignment created successfully!')
+            
+            # If structured questions type, redirect to add questions
+            if assignment.submission_type == 'structured_questions':
+                return redirect('assignment_questions', assignment_id=assignment.id)
+            
+            return redirect('assignment_list')
     else:
-        form = AssignmentForm(request.user)
+        form = AssignmentForm(teacher=request.user)
     
     return render(request, 'courses/assignment_form.html', {
         'form': form,
@@ -1536,4 +1708,67 @@ def grade_assignment_submission(request, submission_id):
         'question_answers': question_answers,
         # Pass all questions to the template, even if no answers exist yet
         'questions': assignment.questions.all() if assignment.submission_type == 'structured_questions' else None
+    })
+
+
+@login_required
+@user_passes_test(is_admin)
+def course_admin_detail(request, slug):
+    """Admin view for course details - can see inactive courses"""
+    course = get_object_or_404(Course, slug=slug)
+    levels = course.levels.all()
+    
+    # Count enrolled students
+    from accounts.models import PaymentProof
+    enrolled_count = PaymentProof.objects.filter(
+        course=course, 
+        status='approved'
+    ).count()
+    
+    # Get recent enrollments
+    recent_enrollments = PaymentProof.objects.filter(
+        course=course
+    ).order_by('-created_at')[:5]
+    
+    return render(request, 'courses/course_admin_detail.html', {
+        'course': course,
+        'levels': levels,
+        'enrolled_count': enrolled_count,
+        'recent_enrollments': recent_enrollments
+    })
+
+@login_required
+@user_passes_test(is_admin)
+def toggle_course_status(request, course_id):
+    """Toggle course active/inactive status"""
+    course = get_object_or_404(Course, id=course_id)
+    
+    course.is_active = not course.is_active
+    course.save()
+    
+    status = "activated" if course.is_active else "deactivated"
+    messages.success(request, f'Course "{course.title}" has been {status}.')
+    
+    if course.is_active:
+        return redirect('course_detail', slug=course.slug)
+    else:
+        return redirect('admin_dashboard')
+    
+
+@login_required
+@user_passes_test(is_admin)
+def admin_course_list(request):
+    """Admin view to see all courses including inactive ones"""
+    courses = Course.objects.all().order_by('-created_at')
+    
+    # Add enrolled count for each course
+    from accounts.models import PaymentProof
+    for course in courses:
+        course.enrolled_count = PaymentProof.objects.filter(
+            course=course,
+            status='approved'
+        ).count()
+    
+    return render(request, 'courses/admin_course_list.html', {
+        'courses': courses
     })

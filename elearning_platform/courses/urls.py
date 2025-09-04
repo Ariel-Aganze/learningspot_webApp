@@ -5,11 +5,14 @@ urlpatterns = [
     path('', views.course_list, name='course_list'),
     
     # Admin routes - these must come BEFORE the detail view pattern
+    path('admin/list/', views.admin_course_list, name='admin_course_list'),
+    path('admin/detail/<slug:slug>/', views.course_admin_detail, name='course_admin_detail'),
     path('create/', views.course_create, name='course_create'),
     path('update/<int:course_id>/', views.course_update, name='course_update'),
     path('level/create/<int:course_id>/', views.course_level_create, name='course_level_create'),
     path('level/update/<int:level_id>/', views.course_level_update, name='course_level_update'),
-    
+    path('toggle-status/<int:course_id>/', views.toggle_course_status, name='toggle_course_status'),
+
     # Course materials management
     path('materials/', views.material_list, name='material_list'),
     path('materials/<int:course_id>/', views.material_list, name='material_list_by_course'),
