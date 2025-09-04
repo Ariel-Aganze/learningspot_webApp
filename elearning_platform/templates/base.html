@@ -486,5 +486,266 @@
     </script>
     
     {% block extra_js %}{% endblock %}
+{% if user.is_authenticated %}
+<!-- Session Security Script -->
+<script>
+class SessionSecurity {
+    constructor() {
+        this.warningTime = {{ settings.SESSION_WARNING_TIME|default:300 }} * 1000; // Convert to milliseconds
+        this.timeoutDuration = {{ settings.INACTIVE_SESSION_TIMEOUT|default:3600 }} * 1000; // Convert to milliseconds
+        this.warningShown = false;
+        this.lastActivity = Date.now();
+        this.warningModal = null;
+        this.countdownInterval = null;
+        
+        this.init();
+    }
+    
+    init() {
+        this.createWarningModal();
+        this.bindEvents();
+        this.startActivityMonitoring();
+    }
+    
+    createWarningModal() {
+        // Create modal HTML
+        const modalHTML = `
+            <div class="modal fade" id="sessionWarningModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content border-warning">
+                        <div class="modal-header bg-warning text-dark">
+                            <h5 class="modal-title">
+                                <i class="fas fa-exclamation-triangle me-2"></i>Session Timeout Warning
+                            </h5>
+                        </div>
+                        <div class="modal-body text-center">
+                            <div class="mb-3">
+                                <i class="fas fa-clock fa-3x text-warning mb-3"></i>
+                            </div>
+                            <h6>Your session will expire in:</h6>
+                            <div class="display-4 text-danger mb-3" id="countdownTimer">5:00</div>
+                            <p class="text-muted">Click "Stay Logged In" to continue your session, or you will be automatically logged out.</p>
+                        </div>
+                        <div class="modal-footer justify-content-center">
+                            <button type="button" class="btn btn-success" id="stayLoggedInBtn">
+                                <i class="fas fa-check me-2"></i>Stay Logged In
+                            </button>
+                            <button type="button" class="btn btn-secondary" id="logoutNowBtn">
+                                <i class="fas fa-sign-out-alt me-2"></i>Logout Now
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        // Add modal to page
+        document.body.insertAdjacentHTML('beforeend', modalHTML);
+        this.warningModal = new bootstrap.Modal(document.getElementById('sessionWarningModal'));
+        
+        // Bind modal events
+        document.getElementById('stayLoggedInBtn').addEventListener('click', () => {
+            this.extendSession();
+        });
+        
+        document.getElementById('logoutNowBtn').addEventListener('click', () => {
+            this.logoutUser();
+        });
+    }
+    
+    bindEvents() {
+        // Track user activity
+        const events = ['mousedown', 'mousemove', 'keypress', 'scroll', 'touchstart', 'click'];
+        
+        events.forEach(event => {
+            document.addEventListener(event, () => {
+                this.updateActivity();
+            }, { passive: true });
+        });
+        
+        // Handle page visibility changes
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) {
+                this.updateActivity();
+            }
+        });
+        
+        // Handle beforeunload to clear timers
+        window.addEventListener('beforeunload', () => {
+            this.cleanup();
+        });
+    }
+    
+    startActivityMonitoring() {
+        // Check session status every 30 seconds
+        setInterval(() => {
+            this.checkSessionStatus();
+        }, 30000);
+    }
+    
+    updateActivity() {
+        this.lastActivity = Date.now();
+        
+        // Hide warning if user becomes active
+        if (this.warningShown) {
+            this.hideWarning();
+        }
+        
+        // Send heartbeat to server
+        this.sendHeartbeat();
+    }
+    
+    checkSessionStatus() {
+        const now = Date.now();
+        const timeSinceActivity = now - this.lastActivity;
+        const timeUntilWarning = this.timeoutDuration - this.warningTime - timeSinceActivity;
+        const timeUntilTimeout = this.timeoutDuration - timeSinceActivity;
+        
+        if (timeUntilTimeout <= 0) {
+            // Session has expired
+            this.handleSessionExpired();
+        } else if (timeUntilWarning <= 0 && !this.warningShown) {
+            // Show warning
+            this.showWarning(timeUntilTimeout);
+        }
+    }
+    
+    showWarning(timeRemaining) {
+        this.warningShown = true;
+        this.warningModal.show();
+        this.startCountdown(timeRemaining);
+    }
+    
+    hideWarning() {
+        this.warningShown = false;
+        this.warningModal.hide();
+        this.stopCountdown();
+    }
+    
+    startCountdown(timeRemaining) {
+        const timerElement = document.getElementById('countdownTimer');
+        
+        this.countdownInterval = setInterval(() => {
+            timeRemaining -= 1000;
+            
+            if (timeRemaining <= 0) {
+                this.handleSessionExpired();
+                return;
+            }
+            
+            const minutes = Math.floor(timeRemaining / 60000);
+            const seconds = Math.floor((timeRemaining % 60000) / 1000);
+            timerElement.textContent = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+        }, 1000);
+    }
+    
+    stopCountdown() {
+        if (this.countdownInterval) {
+            clearInterval(this.countdownInterval);
+            this.countdownInterval = null;
+        }
+    }
+    
+    sendHeartbeat() {
+        // Send AJAX request to keep session alive
+        fetch('{% url "session_heartbeat" %}', {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                'timestamp': Date.now()
+            })
+        }).catch(error => {
+            console.log('Heartbeat failed:', error);
+        });
+    }
+    
+    extendSession() {
+        this.updateActivity();
+        this.hideWarning();
+        
+        // Make request to extend session
+        fetch('{% url "extend_session" %}', {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+            }
+        }).then(response => {
+            if (response.ok) {
+                this.showNotification('Session extended successfully!', 'success');
+            }
+        }).catch(error => {
+            console.error('Failed to extend session:', error);
+        });
+    }
+    
+    logoutUser() {
+        this.cleanup();
+        window.location.href = '{% url "logout" %}';
+    }
+    
+    handleSessionExpired() {
+        this.cleanup();
+        this.showNotification('Your session has expired. Redirecting to login...', 'warning');
+        
+        setTimeout(() => {
+            window.location.href = '{% url "login" %}';
+        }, 2000);
+    }
+    
+    showNotification(message, type = 'info') {
+        // Create and show a toast notification
+        const toastHTML = `
+            <div class="toast align-items-center text-white bg-${type} border-0" role="alert">
+                <div class="d-flex">
+                    <div class="toast-body">${message}</div>
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+                </div>
+            </div>
+        `;
+        
+        let toastContainer = document.querySelector('.toast-container');
+        if (!toastContainer) {
+            toastContainer = document.createElement('div');
+            toastContainer.className = 'toast-container position-fixed top-0 end-0 p-3';
+            document.body.appendChild(toastContainer);
+        }
+        
+        toastContainer.insertAdjacentHTML('beforeend', toastHTML);
+        const toastElement = toastContainer.lastElementChild;
+        const toast = new bootstrap.Toast(toastElement);
+        toast.show();
+    }
+    
+    cleanup() {
+        this.stopCountdown();
+        if (this.warningModal) {
+            this.warningModal.hide();
+        }
+    }
+}
+
+// Initialize session security when DOM is loaded
+document.addEventListener('DOMContentLoaded', function() {
+    // Only initialize if user is authenticated
+    {% if user.is_authenticated %}
+        window.sessionSecurity = new SessionSecurity();
+    {% endif %}
+});
+</script>
+{% endif %}
+
+<!-- Session Warning Display (if server-side warning is active) -->
+{% if request.session_warning.show_warning %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    if (window.sessionSecurity) {
+        window.sessionSecurity.showWarning({{ request.session_warning.time_remaining }} * 1000);
+    }
+});
+</script>
+{% endif %}
 </body>
 </html>

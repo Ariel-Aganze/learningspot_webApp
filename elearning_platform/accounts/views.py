@@ -38,11 +38,10 @@ from django.contrib.auth import get_user_model
 from django.conf import settings
 from django.urls import reverse
 from .models import User, StudentProfile, Organization, CourseApproval
-from datetime import datetime  
+from datetime import datetime, timedelta  
 
 from django.conf import settings
 from django.http import JsonResponse
-from django.core.paginator import Paginator
 from pathlib import Path
 import mimetypes
 from django.utils import timezone
@@ -54,6 +53,21 @@ from django.db.models import Q
 from events.models import Event, Timesheet
 from quizzes.models import Quiz, QuizAttempt, QuizAnswer, Question
 from courses.models import CourseMaterial, Course, Assignment, AssignmentSubmission
+
+from django.contrib.auth import update_session_auth_hash
+from .forms import AdminUserCreationForm, UserRoleChangeForm, UserEditForm, AdminPasswordResetForm
+from django.contrib.auth import logout
+
+from django.http import JsonResponse
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
+from django.contrib.auth.decorators import login_required
+from django.utils import timezone
+import json
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 
 
@@ -380,6 +394,16 @@ def admin_dashboard(request):
             status='approved'
         ).select_related('course')
     
+    # User Management Statistics for the new tab
+    total_users = User.objects.count()
+    active_users = User.objects.filter(is_active=True).count()
+    students_count = User.objects.filter(user_type='student').count()
+    teachers_count = User.objects.filter(user_type='teacher').count()
+    admins_count = User.objects.filter(user_type='admin').count()
+    
+    # Get recent users for the user management preview (last 10 users)
+    recent_users = User.objects.all().order_by('-date_joined')[:10]
+    
     # Pagination - 5 items per page for each tab
     paginator_payments = Paginator(pending_payments, 5)
     paginator_students = Paginator(students, 5)
@@ -412,9 +436,9 @@ def admin_dashboard(request):
     assignments_page = get_paginated_page(paginator_assignments, page_assignments)
     materials_page = get_paginated_page(paginator_materials, page_materials)
     
-    # Context with paginated data
+    # Context with paginated data and new user management data
     context = {
-        # Paginated versions
+        # Existing paginated data
         'pending_payments': pending_payments_page,
         'students': students_page,
         'teachers': teachers_page,
@@ -422,6 +446,14 @@ def admin_dashboard(request):
         'assignments': assignments_page,
         'materials': materials_page,
         'now': timezone.now(),
+        
+        # New User Management Data
+        'total_users': total_users,
+        'active_users': active_users,
+        'students_count': students_count,
+        'teachers_count': teachers_count,
+        'admins_count': admins_count,
+        'recent_users': recent_users,
     }
     
     return render(request, 'accounts/admin_dashboard.html', context)
@@ -500,92 +532,87 @@ def assign_teacher(request, student_id):
             # Get the new teacher
             new_teacher = form.cleaned_data.get('assigned_teacher')
             
-            # Only send notifications if the teacher has changed
-            if previous_teacher != new_teacher:
-                if new_teacher is not None:
-                    # Teacher has been assigned
-                    messages.success(request, f'Teacher {new_teacher.get_full_name()} has been assigned to {student.get_full_name()}')
-                    
-                    # Send notifications with error handling
-                    notification_errors = []
-                    
-                    # 1. Notify the admin
-                    try:
-                        from notifications.admin_notifications import student_teacher_assignment_notification
-                        if hasattr(settings, 'SITE_URL') and hasattr(settings, 'ADMINS'):
-                            student_teacher_assignment_notification(student, new_teacher)
-                    except Exception as e:
-                        notification_errors.append(f"Admin notification: {str(e)}")
-                        print(f"Failed to send admin notification: {e}")
-                    
-                    # 2. Notify the student
-                    try:
-                        from notifications.student_notifications import teacher_assignment_student_notification
-                        if hasattr(settings, 'SITE_URL'):
-                            teacher_assignment_student_notification(student, new_teacher)
-                            messages.info(request, f'✉️ Email notification sent to student: {student.email}')
-                    except Exception as e:
-                        notification_errors.append(f"Student notification: {str(e)}")
-                        print(f"Failed to send student notification: {e}")
-                    
-                    # 3. Notify the teacher
-                    try:
-                        from notifications.teacher_notifications import student_assignment_notification
-                        if hasattr(settings, 'SITE_URL'):
-                            student_assignment_notification(student, new_teacher)
-                            messages.info(request, f'✉️ Email notification sent to teacher: {new_teacher.email}')
-                    except Exception as e:
-                        notification_errors.append(f"Teacher notification: {str(e)}")
-                        print(f"Failed to send teacher notification: {e}")
-                    
-                    # Show warning if any notifications failed
-                    if notification_errors:
-                        messages.warning(request, 'Assignment successful but some notifications failed to send. Check email configuration.')
-                        for error in notification_errors:
-                            print(error)
-                
+            # Send notifications for any teacher assignment (first time or change)
+            if new_teacher is not None:
+                # Teacher has been assigned (either first time or changed)
+                if previous_teacher is None:
+                    # First time assignment
+                    messages.success(request, f'Teacher {new_teacher.get_full_name()} has been assigned to {student.get_full_name()} for the first time')
+                elif previous_teacher != new_teacher:
+                    # Teacher has been changed
+                    messages.success(request, f'Teacher assignment updated: {new_teacher.get_full_name()} is now assigned to {student.get_full_name()} (previously {previous_teacher.get_full_name()})')
                 else:
-                    # Teacher has been removed
-                    messages.info(request, f'Teacher has been removed from {student.get_full_name()}')
-                    
-                    # Optionally notify the previous teacher about removal
-                    if previous_teacher:
-                        try:
-                            # You could create a notification for teacher removal if needed
-                            pass
-                        except Exception as e:
-                            print(f"Failed to notify previous teacher: {e}")
-            else:
-                messages.info(request, 'No changes made to teacher assignment.')
+                    # Same teacher reassigned (no change)
+                    messages.info(request, f'Teacher {new_teacher.get_full_name()} remains assigned to {student.get_full_name()}')
+                    # Still send notifications in case they want to resend
+                
+                # Send notifications with error handling (for any teacher assignment)
+                notification_errors = []
+                
+                # 1. Notify the admin
+                try:
+                    from notifications.admin_notifications import student_teacher_assignment_notification
+                    if hasattr(settings, 'SITE_URL') and hasattr(settings, 'ADMINS'):
+                        student_teacher_assignment_notification(student, new_teacher)
+                except Exception as e:
+                    notification_errors.append(f"Admin notification: {str(e)}")
+                    print(f"Failed to send admin notification: {e}")
+                
+                # 2. Notify the student (ALWAYS when a teacher is assigned)
+                try:
+                    from notifications.student_notifications import teacher_assignment_student_notification
+                    if hasattr(settings, 'SITE_URL'):
+                        teacher_assignment_student_notification(student, new_teacher)
+                        messages.info(request, f'✉️ Email notification sent to student: {student.email}')
+                except Exception as e:
+                    notification_errors.append(f"Student notification: {str(e)}")
+                    print(f"Failed to send student notification: {e}")
+                
+                # 3. Notify the teacher
+                try:
+                    from notifications.teacher_notifications import student_assignment_notification
+                    if hasattr(settings, 'SITE_URL'):
+                        student_assignment_notification(student, new_teacher)
+                        messages.info(request, f'✉️ Email notification sent to teacher: {new_teacher.email}')
+                except Exception as e:
+                    notification_errors.append(f"Teacher notification: {str(e)}")
+                    print(f"Failed to send teacher notification: {e}")
+                
+                # Show warning if any notifications failed
+                if notification_errors:
+                    messages.warning(request, 'Assignment successful but some notifications failed to send. Check email configuration.')
+                    for error in notification_errors:
+                        print(error)
             
+            elif previous_teacher is not None:
+                # Teacher has been removed
+                messages.info(request, f'Teacher has been removed from {student.get_full_name()}')
+                
+                # Optionally notify the previous teacher about removal
+                try:
+                    # You could create a notification for teacher removal if needed
+                    # For now, we'll just log it
+                    print(f"Teacher {previous_teacher.get_full_name()} removed from student {student.get_full_name()}")
+                except Exception as e:
+                    print(f"Failed to notify previous teacher: {e}")
+            
+            else:
+                # No teacher was assigned and none is being assigned
+                messages.info(request, 'No teacher assignment made.')
+                
             return redirect('admin_dashboard')
+        else:
+            messages.error(request, 'Please correct the errors below.')
     else:
         form = TeacherAssignmentForm(instance=student_profile)
     
-    # Get additional context for the template
-    current_teacher = student_profile.assigned_teacher
-    student_courses = []
-    
-    # Get student's enrolled courses
-    try:
-        from courses.models import Course
-        from accounts.models import PaymentProof
-        
-        approved_payments = PaymentProof.objects.filter(
-            user=student,
-            status='approved'
-        ).values_list('course_id', flat=True)
-        
-        student_courses = Course.objects.filter(id__in=approved_payments)
-    except Exception as e:
-        print(f"Error fetching student courses: {e}")
+    # Get all available teachers for the form
+    teachers = User.objects.filter(user_type='teacher', is_active=True)
     
     return render(request, 'accounts/assign_teacher.html', {
         'form': form,
         'student': student,
-        'current_teacher': current_teacher,
-        'student_courses': student_courses,
-        'student_profile': student_profile
+        'teachers': teachers
     })
 
 @login_required
@@ -1384,3 +1411,506 @@ def cleanup_orphaned_files(request):
             })
     
     return JsonResponse({'success': False, 'message': 'Invalid request method'})
+
+# Add these views to your accounts/views.py file
+
+
+
+@login_required
+@user_passes_test(is_admin)
+def user_management(request):
+    """View for comprehensive user management"""
+    
+    # Get search and filter parameters
+    search_query = request.GET.get('search', '')
+    user_type_filter = request.GET.get('user_type', '')
+    status_filter = request.GET.get('status', '')
+    
+    # Base queryset
+    users = User.objects.all().order_by('-date_joined')
+    
+    # Apply search filter
+    if search_query:
+        users = users.filter(
+            Q(username__icontains=search_query) |
+            Q(first_name__icontains=search_query) |
+            Q(last_name__icontains=search_query) |
+            Q(email__icontains=search_query)
+        )
+    
+    # Apply user type filter
+    if user_type_filter:
+        users = users.filter(user_type=user_type_filter)
+    
+    # Apply status filter
+    if status_filter == 'active':
+        users = users.filter(is_active=True)
+    elif status_filter == 'inactive':
+        users = users.filter(is_active=False)
+    elif status_filter == 'staff':
+        users = users.filter(is_staff=True)
+    elif status_filter == 'superuser':
+        users = users.filter(is_superuser=True)
+    
+    # Pagination
+    paginator = Paginator(users, 20)  # Show 20 users per page
+    page_number = request.GET.get('page')
+    users_page = paginator.get_page(page_number)
+    
+    # Get user statistics
+    total_users = User.objects.count()
+    active_users = User.objects.filter(is_active=True).count()
+    students_count = User.objects.filter(user_type='student').count()
+    teachers_count = User.objects.filter(user_type='teacher').count()
+    admins_count = User.objects.filter(user_type='admin').count()
+    
+    context = {
+        'users': users_page,
+        'search_query': search_query,
+        'user_type_filter': user_type_filter,
+        'status_filter': status_filter,
+        'user_type_choices': User.USER_TYPE_CHOICES,
+        'total_users': total_users,
+        'active_users': active_users,
+        'students_count': students_count,
+        'teachers_count': teachers_count,
+        'admins_count': admins_count,
+    }
+    
+    return render(request, 'accounts/user_management.html', context)
+
+
+@login_required
+@user_passes_test(is_admin)
+def create_user(request):
+    """View for admin to create a new user with any role"""
+    
+    if request.method == 'POST':
+        form = AdminUserCreationForm(request.POST)
+        if form.is_valid():
+            user = form.save()
+            
+            # Send notification based on user type
+            try:
+                if user.user_type == 'student':
+                    from notifications.student_notifications import registration_confirmation_notification
+                    registration_confirmation_notification(user)
+                # Add teacher/admin notifications if needed
+                
+            except Exception as e:
+                print(f"Failed to send registration notification: {e}")
+            
+            messages.success(
+                request, 
+                f'{user.get_user_type_display()} "{user.get_full_name() or user.username}" has been created successfully!'
+            )
+            return redirect('user_management')
+        else:
+            messages.error(request, 'Please correct the errors below.')
+    else:
+        form = AdminUserCreationForm()
+    
+    context = {
+        'form': form,
+        'title': 'Create New User',
+        'submit_text': 'Create User'
+    }
+    
+    return render(request, 'accounts/user_form.html', context)
+
+
+@login_required
+@user_passes_test(is_admin)
+def edit_user(request, user_id):
+    """View for admin to edit user basic information"""
+    
+    user = get_object_or_404(User, id=user_id)
+    
+    if request.method == 'POST':
+        form = UserEditForm(request.POST, instance=user)
+        if form.is_valid():
+            form.save()
+            messages.success(request, f'User "{user.get_full_name() or user.username}" has been updated successfully!')
+            return redirect('user_management')
+        else:
+            messages.error(request, 'Please correct the errors below.')
+    else:
+        form = UserEditForm(instance=user)
+    
+    context = {
+        'form': form,
+        'user_obj': user,  # Avoid conflict with request.user
+        'title': f'Edit User: {user.get_full_name() or user.username}',
+        'submit_text': 'Update User'
+    }
+    
+    return render(request, 'accounts/user_form.html', context)
+
+
+@login_required
+@user_passes_test(is_admin)
+def change_user_role(request, user_id):
+    """View for admin to change user role and permissions"""
+    
+    user = get_object_or_404(User, id=user_id)
+    
+    # Prevent admin from changing their own role to avoid lockout
+    if user == request.user and request.method == 'POST':
+        messages.warning(request, "You cannot change your own role to prevent account lockout.")
+        return redirect('user_management')
+    
+    if request.method == 'POST':
+        form = UserRoleChangeForm(request.POST, instance=user)
+        if form.is_valid():
+            old_user_type = user.user_type
+            updated_user = form.save()
+            new_user_type = updated_user.user_type
+            
+            # Log the role change
+            if old_user_type != new_user_type:
+                messages.success(
+                    request, 
+                    f'User "{user.get_full_name() or user.username}" role changed from {old_user_type.title()} to {new_user_type.title()}'
+                )
+            else:
+                messages.success(request, f'User "{user.get_full_name() or user.username}" permissions updated successfully!')
+            
+            return redirect('user_management')
+        else:
+            messages.error(request, 'Please correct the errors below.')
+    else:
+        form = UserRoleChangeForm(instance=user)
+    
+    context = {
+        'form': form,
+        'user_obj': user,
+        'title': f'Change Role: {user.get_full_name() or user.username}',
+        'submit_text': 'Update Role'
+    }
+    
+    return render(request, 'accounts/user_role_form.html', context)
+
+
+@login_required
+@user_passes_test(is_admin)
+def reset_user_password(request, user_id):
+    """View for admin to reset user password"""
+    
+    user = get_object_or_404(User, id=user_id)
+    
+    if request.method == 'POST':
+        form = AdminPasswordResetForm(request.POST)
+        if form.is_valid():
+            new_password = form.cleaned_data['new_password2']
+            user.set_password(new_password)
+            user.save()
+            
+            # If the admin is changing their own password, update the session
+            if user == request.user:
+                update_session_auth_hash(request, user)
+            
+            messages.success(
+                request, 
+                f'Password for "{user.get_full_name() or user.username}" has been reset successfully!'
+            )
+            return redirect('user_management')
+        else:
+            messages.error(request, 'Please correct the errors below.')
+    else:
+        form = AdminPasswordResetForm()
+    
+    context = {
+        'form': form,
+        'user_obj': user,
+        'title': f'Reset Password: {user.get_full_name() or user.username}',
+        'submit_text': 'Reset Password'
+    }
+    
+    return render(request, 'accounts/password_reset_form.html', context)
+
+
+@login_required
+@user_passes_test(is_admin)
+def delete_user(request, user_id):
+    """View for admin to delete a user (with confirmation)"""
+    
+    user = get_object_or_404(User, id=user_id)
+    
+    # Prevent admin from deleting themselves
+    if user == request.user:
+        messages.error(request, "You cannot delete your own account.")
+        return redirect('user_management')
+    
+    if request.method == 'POST':
+        username = user.get_full_name() or user.username
+        user_type = user.get_user_type_display()
+        
+        # Delete the user
+        user.delete()
+        
+        messages.success(request, f'{user_type} "{username}" has been deleted successfully!')
+        return redirect('user_management')
+    
+    context = {
+        'user_obj': user,
+        'title': f'Delete User: {user.get_full_name() or user.username}'
+    }
+    
+    return render(request, 'accounts/delete_user_confirm.html', context)
+
+
+@login_required
+@user_passes_test(is_admin)
+def bulk_user_actions(request):
+    """View for admin to perform bulk actions on users"""
+    
+    if request.method == 'POST':
+        action = request.POST.get('action')
+        user_ids = request.POST.getlist('user_ids')
+        
+        if not user_ids:
+            messages.error(request, 'No users selected.')
+            return redirect('user_management')
+        
+        users = User.objects.filter(id__in=user_ids)
+        count = users.count()
+        
+        if action == 'activate':
+            users.update(is_active=True)
+            messages.success(request, f'{count} user(s) activated successfully!')
+            
+        elif action == 'deactivate':
+            # Prevent admin from deactivating themselves
+            users.exclude(id=request.user.id).update(is_active=False)
+            if str(request.user.id) in user_ids:
+                messages.warning(request, 'Cannot deactivate your own account.')
+            messages.success(request, f'{count} user(s) deactivated successfully!')
+            
+        elif action == 'delete':
+            # Prevent admin from deleting themselves
+            users_to_delete = users.exclude(id=request.user.id)
+            deleted_count = users_to_delete.count()
+            users_to_delete.delete()
+            if str(request.user.id) in user_ids:
+                messages.warning(request, 'Cannot delete your own account.')
+            messages.success(request, f'{deleted_count} user(s) deleted successfully!')
+        
+        else:
+            messages.error(request, 'Invalid action selected.')
+    
+    return redirect('user_management')
+
+# Add these views to your accounts/views.py file
+
+
+
+@login_required
+@require_POST
+def session_heartbeat(request):
+    """
+    Handle session heartbeat requests to keep session alive
+    """
+    try:
+        # Update session activity
+        request.session['last_activity'] = timezone.now().isoformat()
+        request.session.modified = True
+        
+        # Calculate time until session expires
+        timeout = getattr(settings, 'INACTIVE_SESSION_TIMEOUT', 3600)
+        last_activity = request.session.get('last_activity')
+        
+        if last_activity:
+            last_activity_time = timezone.datetime.fromisoformat(last_activity)
+            if timezone.is_naive(last_activity_time):
+                last_activity_time = timezone.make_aware(last_activity_time)
+            
+            time_remaining = timeout - (timezone.now() - last_activity_time).total_seconds()
+        else:
+            time_remaining = timeout
+        
+        return JsonResponse({
+            'status': 'success',
+            'time_remaining': max(0, int(time_remaining)),
+            'session_active': True
+        })
+        
+    except Exception as e:
+        logger.error(f"Session heartbeat error: {e}")
+        return JsonResponse({
+            'status': 'error',
+            'message': 'Failed to update session'
+        }, status=500)
+
+@login_required
+@require_POST
+def extend_session(request):
+    """
+    Extend the user's session
+    """
+    try:
+        # Reset session activity
+        now = timezone.now().isoformat()
+        request.session['last_activity'] = now
+        request.session['session_start_time'] = now  # Reset session start time
+        request.session.modified = True
+        
+        # Log session extension
+        logger.info(f"Session extended for user: {request.user.username}")
+        
+        return JsonResponse({
+            'status': 'success',
+            'message': 'Session extended successfully',
+            'new_timeout': getattr(settings, 'INACTIVE_SESSION_TIMEOUT', 3600)
+        })
+        
+    except Exception as e:
+        logger.error(f"Session extension error: {e}")
+        return JsonResponse({
+            'status': 'error',
+            'message': 'Failed to extend session'
+        }, status=500)
+
+@login_required
+def session_status(request):
+    """
+    Get current session status information
+    """
+    try:
+        last_activity = request.session.get('last_activity')
+        session_start = request.session.get('session_start_time')
+        
+        if last_activity:
+            last_activity_time = timezone.datetime.fromisoformat(last_activity)
+            if timezone.is_naive(last_activity_time):
+                last_activity_time = timezone.make_aware(last_activity_time)
+            
+            timeout = getattr(settings, 'INACTIVE_SESSION_TIMEOUT', 3600)
+            time_remaining = timeout - (timezone.now() - last_activity_time).total_seconds()
+        else:
+            time_remaining = getattr(settings, 'INACTIVE_SESSION_TIMEOUT', 3600)
+        
+        session_info = {
+            'user': request.user.username,
+            'time_remaining': max(0, int(time_remaining)),
+            'session_active': time_remaining > 0,
+            'last_activity': last_activity,
+            'session_start': session_start,
+            'warning_threshold': getattr(settings, 'SESSION_WARNING_TIME', 300)
+        }
+        
+        return JsonResponse(session_info)
+        
+    except Exception as e:
+        logger.error(f"Session status error: {e}")
+        return JsonResponse({
+            'status': 'error',
+            'message': 'Failed to get session status'
+        }, status=500)
+
+def secure_logout(request):
+    """
+    Enhanced logout view with security logging
+    """
+    if request.user.is_authenticated:
+        username = request.user.username
+        logger.info(f"User logout: {username}")
+        
+        # Clear all session data
+        request.session.flush()
+        
+        # Standard Django logout
+        logout(request)
+        
+        messages.success(request, 'You have been logged out successfully.')
+    
+    return redirect('login')
+
+@login_required  
+def force_logout_all_sessions(request):
+    """
+    Force logout from all sessions (useful for password changes)
+    """
+    if request.method == 'POST':
+        # Get all sessions for this user
+        from django.contrib.sessions.models import Session
+        from django.contrib.auth import get_user_model
+        
+        User = get_user_model()
+        
+        # Clear all sessions for this user
+        user_sessions = Session.objects.filter(
+            session_data__contains=f'"_auth_user_id":"{request.user.id}"'
+        )
+        
+        session_count = user_sessions.count()
+        user_sessions.delete()
+        
+        # Log the action
+        logger.info(f"Force logout all sessions for user: {request.user.username}, sessions cleared: {session_count}")
+        
+        # Logout current session
+        logout(request)
+        
+        messages.success(request, f'Logged out from all devices ({session_count} sessions cleared).')
+        return redirect('login')
+    
+    return render(request, 'accounts/force_logout_confirm.html')
+
+# Management command view for admins
+@login_required
+@user_passes_test(is_admin)
+def admin_session_management(request):
+    """
+    Admin view to manage all active sessions
+    """
+    from django.contrib.sessions.models import Session
+    from django.contrib.auth import get_user_model
+    
+    User = get_user_model()
+    
+    # Get all active sessions
+    active_sessions = Session.objects.filter(expire_date__gte=timezone.now())
+    
+    session_data = []
+    for session in active_sessions:
+        try:
+            session_dict = session.get_decoded()
+            user_id = session_dict.get('_auth_user_id')
+            
+            if user_id:
+                try:
+                    user = User.objects.get(id=user_id)
+                    last_activity = session_dict.get('last_activity')
+                    
+                    session_data.append({
+                        'session_key': session.session_key,
+                        'user': user,
+                        'last_activity': last_activity,
+                        'expire_date': session.expire_date,
+                        'session_age': timezone.now() - session.expire_date + timedelta(seconds=settings.SESSION_COOKIE_AGE)
+                    })
+                except User.DoesNotExist:
+                    # Orphaned session, mark for cleanup
+                    session.delete()
+                    
+        except Exception as e:
+            logger.error(f"Error processing session {session.session_key}: {e}")
+    
+    # Handle session termination
+    if request.method == 'POST':
+        session_key = request.POST.get('terminate_session')
+        if session_key:
+            try:
+                Session.objects.filter(session_key=session_key).delete()
+                messages.success(request, 'Session terminated successfully.')
+            except Exception as e:
+                messages.error(request, f'Failed to terminate session: {e}')
+        
+        return redirect('admin_session_management')
+    
+    context = {
+        'active_sessions': session_data,
+        'total_sessions': len(session_data)
+    }
+    
+    return render(request, 'accounts/admin_session_management.html', context)

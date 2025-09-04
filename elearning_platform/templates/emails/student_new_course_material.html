@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>New Course Material Available</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f4f4f4;
+        }
+        .container {
+            background-color: white;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+            position: relative;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 28px;
+        }
+        .header p {
+            margin: 10px 0 0 0;
+            font-size: 16px;
+            opacity: 0.95;
+        }
+        .content {
+            padding: 30px;
+        }
+        .material-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 25px;
+            border-radius: 10px;
+            margin: 25px 0;
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3);
+        }
+        .material-card h2 {
+            margin: 0 0 15px 0;
+            font-size: 24px;
+        }
+        .material-type {
+            display: inline-block;
+            background-color: rgba(255, 255, 255, 0.3);
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            text-transform: uppercase;
+            margin-bottom: 15px;
+        }
+        .material-details {
+            background-color: rgba(255, 255, 255, 0.15);
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+        }
+        .course-info {
+            background-color: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            border-left: 4px solid #667eea;
+        }
+        .course-info h3 {
+            margin-top: 0;
+            color: #667eea;
+        }
+        .description-box {
+            background-color: #fff;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        .description-box h4 {
+            margin-top: 0;
+            color: #495057;
+        }
+        .action-button {
+            display: inline-block;
+            padding: 14px 35px;
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+            color: white;
+            text-decoration: none;
+            border-radius: 30px;
+            font-weight: bold;
+            font-size: 16px;
+            margin: 15px 5px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(40, 167, 69, 0.3);
+        }
+        .action-button:hover {
+            opacity: 0.9;
+        }
+        .secondary-button {
+            display: inline-block;
+            padding: 12px 30px;
+            background: linear-gradient(135deg, #6c757d 0%, #495057 100%);
+            color: white;
+            text-decoration: none;
+            border-radius: 25px;
+            font-weight: bold;
+            margin: 10px 5px;
+            box-shadow: 0 4px 15px rgba(108, 117, 125, 0.3);
+        }
+        .icon-badge {
+            display: inline-block;
+            width: 60px;
+            height: 60px;
+            background-color: rgba(255, 255, 255, 0.2);
+            border-radius: 50%;
+            text-align: center;
+            line-height: 60px;
+            font-size: 30px;
+            margin: 0 auto 15px;
+        }
+        .benefits-section {
+            background-color: #e7f3ff;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        .benefits-section h4 {
+            margin-top: 0;
+            color: #004085;
+        }
+        .benefits-section ul {
+            margin: 10px 0;
+            padding-left: 20px;
+        }
+        .benefits-section li {
+            margin: 8px 0;
+        }
+        .notification-banner {
+            background-color: #d4edda;
+            border: 2px solid #28a745;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 20px 0;
+            text-align: center;
+        }
+        .notification-banner strong {
+            color: #155724;
+        }
+        .footer {
+            text-align: center;
+            padding: 20px;
+            background-color: #f8f9fa;
+            color: #6c757d;
+            font-size: 14px;
+        }
+        .footer a {
+            color: #667eea;
+            text-decoration: none;
+        }
+        .material-icon {
+            font-size: 48px;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="material-icon">📚</div>
+            <h1>New Learning Material Available!</h1>
+            <p>Fresh content has been added to your course</p>
+        </div>
+        
+        <div class="content">
+            <p>Hello <strong>{{ student.first_name|default:student.username }}</strong>,</p>
+            
+            <p>Exciting news! New learning material has been added to help you in your learning journey.</p>
+            
+            <div class="material-card">
+                <div class="icon-badge">
+                    {% if material.material_type == 'document' %}
+                        📄
+                    {% elif material.material_type == 'video' %}
+                        🎥
+                    {% elif material.material_type == 'image' %}
+                        🖼️
+                    {% elif material.material_type == 'link' %}
+                        🔗
+                    {% else %}
+                        📁
+                    {% endif %}
+                </div>
+                <h2>{{ title }}</h2>
+                <span class="material-type">{{ material.material_type|upper }}</span>
+                
+                <div class="material-details">
+                    <p style="margin: 5px 0;"><strong>Added on:</strong> {{ material.created_at|date:"F d, Y" }}</p>
+                    {% if material.order %}
+                    <p style="margin: 5px 0;"><strong>Study Order:</strong> #{{ material.order }}</p>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <div class="course-info">
+                <h3>📖 Course: {{ course.title }}</h3>
+                <p>This material has been added to enhance your learning experience in this course.</p>
+            </div>
+            
+            {% if material.description %}
+            <div class="description-box">
+                <h4>📝 Description</h4>
+                <p>{{ material.description }}</p>
+            </div>
+            {% endif %}
+            
+            <div class="notification-banner">
+                <strong>🎯 Action Required!</strong> Review this new material as soon as possible to stay on track with your learning goals.
+            </div>
+            
+            <div class="benefits-section">
+                <h4>💡 What This Means for You:</h4>
+                <ul>
+                    <li><strong>Fresh Content:</strong> Stay up-to-date with the latest learning resources</li>
+                    <li><strong>Enhanced Learning:</strong> New perspectives and information to deepen your understanding</li>
+                    <li><strong>Better Preparation:</strong> More resources to help you master the subject</li>
+                    {% if material.material_type == 'video' %}
+                    <li><strong>Visual Learning:</strong> Watch and learn at your own pace</li>
+                    {% elif material.material_type == 'document' %}
+                    <li><strong>Detailed Information:</strong> In-depth content for thorough understanding</li>
+                    {% elif material.material_type == 'link' %}
+                    <li><strong>External Resources:</strong> Curated content from trusted sources</li>
+                    {% endif %}
+                </ul>
+            </div>
+            
+            <div style="text-align: center; margin: 30px 0;">
+                <a href="{{ material_url }}" class="action-button">Access Material Now</a>
+                <a href="{{ dashboard_url }}" class="secondary-button">Go to Dashboard</a>
+            </div>
+            
+            <div style="background-color: #fff3cd; border: 1px solid #ffc107; border-radius: 8px; padding: 15px; margin: 20px 0;">
+                <p style="margin: 0;">
+                    <strong>📌 Study Tip:</strong> Review new materials within 24 hours of receiving them to maintain consistent learning progress and better retention.
+                </p>
+            </div>
+            
+            <p style="margin-top: 30px;">
+                Keep up the great work! Your dedication to learning is commendable, and we're here to support you every step of the way.
+            </p>
+            
+            <p>
+                Happy Learning!<br>
+                <strong>The {{ site_name|default:"Learning Spot" }} Team</strong>
+            </p>
+        </div>
+        
+        <div class="footer">
+            <p>© {{ current_year }} {{ site_name|default:"Learning Spot" }}. All rights reserved.</p>
+            <p>This is an automated notification for new course materials.</p>
+            <p>Need help? <a href="{{ dashboard_url }}">Visit your dashboard</a> or contact your teacher.</p>
+        </div>
+    </div>
+</body>
+</html>

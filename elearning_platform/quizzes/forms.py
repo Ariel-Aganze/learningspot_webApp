@@ -3,19 +3,142 @@ from django.forms import inlineformset_factory, BaseInlineFormSet
 from django.core.exceptions import ValidationError
 from .models import Quiz, Question, Choice, QuizAnswer, TextAnswer, FileAnswer, VoiceRecording
 
+from django import forms
+from django.utils import timezone
+from .models import Quiz, Question, Choice
+
 class QuizForm(forms.ModelForm):
-    """Form for creating and editing quizzes"""
+    """Enhanced form for creating and editing quizzes with deadline functionality"""
     
     class Meta:
         model = Quiz
-        fields = ['title', 'description', 'course', 'is_active', 'is_placement_test', 'max_points']
+        fields = [
+            'title', 'description', 'course', 'is_placement_test', 'time_limit', 
+            'passing_score', 'max_points', 'is_active',
+            'available_from', 'available_until', 'late_submission_allowed',
+            'late_penalty_percent', 'grace_period_minutes'
+        ]
         widgets = {
             'title': forms.TextInput(attrs={'class': 'form-control'}),
-            'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 4}),
+            'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
             'course': forms.Select(attrs={'class': 'form-control'}),
-            'max_points': forms.NumberInput(attrs={'class': 'form-control', 'min': 1}),
-            'is_active': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'time_limit': forms.NumberInput(attrs={'class': 'form-control'}),
+            'passing_score': forms.NumberInput(attrs={'class': 'form-control'}),
+            'max_points': forms.NumberInput(attrs={'class': 'form-control'}),
             'is_placement_test': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'is_active': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'available_from': forms.DateTimeInput(attrs={
+                'class': 'form-control', 
+                'type': 'datetime-local'
+            }),
+            'available_until': forms.DateTimeInput(attrs={
+                'class': 'form-control', 
+                'type': 'datetime-local'
+            }),
+            'late_submission_allowed': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'late_penalty_percent': forms.NumberInput(attrs={
+                'class': 'form-control', 
+                'min': '0', 
+                'max': '100'
+            }),
+            'grace_period_minutes': forms.NumberInput(attrs={
+                'class': 'form-control', 
+                'min': '0'
+            }),
+        }
+    
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        
+        # Add help text
+        self.fields['available_from'].help_text = 'When students can start taking this quiz'
+        self.fields['available_until'].help_text = 'Deadline after which students cannot take the quiz'
+        self.fields['late_submission_allowed'].help_text = 'Allow students to take quiz after deadline with penalty'
+        self.fields['late_penalty_percent'].help_text = 'Percentage reduction in score for late submissions (0-100%)'
+        self.fields['grace_period_minutes'].help_text = 'Minutes after deadline before late penalty applies'
+        
+        # Set initial values for new quizzes
+        if not self.instance.pk:
+            # Set default available_from to now
+            self.fields['available_from'].initial = timezone.now().strftime('%Y-%m-%dT%H:%M')
+    
+    def clean(self):
+        cleaned_data = super().clean()
+        available_from = cleaned_data.get('available_from')
+        available_until = cleaned_data.get('available_until')
+        late_submission_allowed = cleaned_data.get('late_submission_allowed')
+        late_penalty_percent = cleaned_data.get('late_penalty_percent')
+        grace_period_minutes = cleaned_data.get('grace_period_minutes')
+        
+        # Validate date range
+        if available_from and available_until:
+            if available_from >= available_until:
+                raise forms.ValidationError(
+                    "The 'Available Until' date must be after the 'Available From' date."
+                )
+        
+        # Validate that available_from is not in the past (for new quizzes)
+        if available_from and not self.instance.pk:
+            if available_from < timezone.now():
+                self.add_error('available_from', 
+                    "The 'Available From' date cannot be in the past."
+                )
+        
+        # Validate late submission settings
+        if late_submission_allowed:
+            if late_penalty_percent is None or late_penalty_percent < 0 or late_penalty_percent > 100:
+                self.add_error('late_penalty_percent',
+                    "Late penalty must be between 0 and 100 percent."
+                )
+        
+        # Validate grace period
+        if grace_period_minutes and grace_period_minutes < 0:
+            self.add_error('grace_period_minutes',
+                "Grace period cannot be negative."
+            )
+        
+        return cleaned_data
+    
+    def save(self, commit=True):
+        quiz = super().save(commit=False)
+        
+        # If late submission is not allowed, reset related fields
+        if not quiz.late_submission_allowed:
+            quiz.late_penalty_percent = 0
+            quiz.grace_period_minutes = 0
+        
+        if commit:
+            quiz.save()
+        
+        return quiz
+
+
+class QuickQuizDeadlineForm(forms.ModelForm):
+    """Quick form for just updating quiz deadline settings"""
+    
+    class Meta:
+        model = Quiz
+        fields = ['available_from', 'available_until', 'late_submission_allowed', 
+                 'late_penalty_percent', 'grace_period_minutes']
+        widgets = {
+            'available_from': forms.DateTimeInput(attrs={
+                'class': 'form-control', 
+                'type': 'datetime-local'
+            }),
+            'available_until': forms.DateTimeInput(attrs={
+                'class': 'form-control', 
+                'type': 'datetime-local'
+            }),
+            'late_submission_allowed': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'late_penalty_percent': forms.NumberInput(attrs={
+                'class': 'form-control', 
+                'min': '0', 
+                'max': '100'
+            }),
+            'grace_period_minutes': forms.NumberInput(attrs={
+                'class': 'form-control', 
+                'min': '0'
+            }),
         }
 
 class QuestionForm(forms.ModelForm):

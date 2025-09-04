@@ -45,7 +45,23 @@ urlpatterns = [
     path('media/delete/', views.delete_media_file, name='delete_media_file'),
     path('media/bulk-delete/', views.bulk_delete_media, name='bulk_delete_media'),
     path('media/cleanup/', views.cleanup_orphaned_files, name='cleanup_orphaned_files'),
+
+    # User Management URLs (admin only)
+    path('user-management/', views.user_management, name='user_management'),
+    path('user/create/', views.create_user, name='create_user'),
+    path('user/<int:user_id>/edit/', views.edit_user, name='edit_user'),
+    path('user/<int:user_id>/change-role/', views.change_user_role, name='change_user_role'),
+    path('user/<int:user_id>/reset-password/', views.reset_user_password, name='reset_user_password'),
+    path('user/<int:user_id>/delete/', views.delete_user, name='delete_user'),
+    path('bulk-user-actions/', views.bulk_user_actions, name='bulk_user_actions'),
     
+    # Session Security URLs
+    path('session/heartbeat/', views.session_heartbeat, name='session_heartbeat'),
+    path('session/extend/', views.extend_session, name='extend_session'),
+    path('session/status/', views.session_status, name='session_status'),
+    path('logout/secure/', views.secure_logout, name='secure_logout'),
+    path('logout/all-sessions/', views.force_logout_all_sessions, name='force_logout_all_sessions'),
+    path('admin/sessions/', views.admin_session_management, name='admin_session_management'),
 
 
 ]

@@ -147,55 +147,58 @@
                     </div>
                     
                     <!-- Quizzes Tab -->
-                    <div class="tab-pane fade" id="quizzes" role="tabpanel">
-                        <div class="d-flex justify-content-between mb-3">
-                            <h4>Course Quizzes</h4>
-                            <a href="{% url 'quiz_create' %}" class="btn btn-primary">Add New Quiz</a>
-                        </div>
-                        
-                        {% if quizzes %}
-                            <div class="table-responsive">
-                                <table class="table">
-                                    <thead>
-                                        <tr>
-                                            <th>Title</th>
-                                            <th>Time Limit</th>
-                                            <th>Passing Score</th>
-                                            <th>Status</th>
-                                            <th>Actions</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {% for quiz in quizzes %}
-                                            <tr>
-                                                <td>{{ quiz.title }}</td>
-                                                <td>{{ quiz.time_limit }} minutes</td>
-                                                <td>{{ quiz.passing_score }}%</td>
-                                                <td>
-                                                    {% if quiz.is_active %}
-                                                        <span class="badge bg-success">Active</span>
-                                                    {% else %}
-                                                        <span class="badge bg-danger">Inactive</span>
-                                                    {% endif %}
-                                                </td>
-                                                <td>
-                                                    <div class="btn-group">
-                                                        <a href="{% url 'quiz_update' quiz.id %}" class="btn btn-sm btn-outline-primary">Edit</a>
-                                                        <a href="{% url 'quiz_questions' quiz.id %}" class="btn btn-sm btn-outline-secondary">Manage Questions</a>
-                                                        <a href="{% url 'quiz_results_admin' quiz.id %}" class="btn btn-sm btn-outline-info">View Results</a>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        {% endfor %}
-                                    </tbody>
-                                </table>
-                            </div>
-                        {% else %}
-                            <div class="alert alert-info">
-                                <p class="mb-0">No quizzes found for this course. <a href="{% url 'quiz_create' %}" class="alert-link">Create your first quiz</a>.</p>
-                            </div>
-                        {% endif %}
-                    </div>
+                    <!-- Replace the Quizzes Tab section in your teacher_course_management.html with this fixed version -->
+
+<!-- Quizzes Tab -->
+<div class="tab-pane fade" id="quizzes" role="tabpanel">
+    <div class="d-flex justify-content-between mb-3">
+        <h4>Course Quizzes</h4>
+        <a href="{% url 'create_quiz' %}" class="btn btn-primary">Add New Quiz</a>
+    </div>
+    
+    {% if quizzes %}
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Title</th>
+                        <th>Time Limit</th>
+                        <th>Passing Score</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for quiz in quizzes %}
+                        <tr>
+                            <td>{{ quiz.title }}</td>
+                            <td>{{ quiz.time_limit }} minutes</td>
+                            <td>{{ quiz.passing_score }}%</td>
+                            <td>
+                                {% if quiz.is_active %}
+                                    <span class="badge bg-success">Active</span>
+                                {% else %}
+                                    <span class="badge bg-danger">Inactive</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div class="btn-group">
+                                    <a href="{% url 'edit_quiz' quiz.id %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                                    <a href="{% url 'edit_quiz_questions' quiz.id %}" class="btn btn-sm btn-outline-secondary">Manage Questions</a>
+                                    <a href="{% url 'quiz_analytics' quiz.id %}" class="btn btn-sm btn-outline-info">View Results</a>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="alert alert-info">
+            <p class="mb-0">No quizzes found for this course. <a href="{% url 'create_quiz' %}" class="alert-link">Create your first quiz</a>.</p>
+        </div>
+    {% endif %}
+</div>
                     
                     <!-- Students Tab -->
                     <!-- Students Tab with Student ID field -->

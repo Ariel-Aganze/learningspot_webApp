@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>New Quiz Available - {{ quiz.title }}</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f4f4f4;
+        }
+        .email-container {
+            background-color: #ffffff;
+            border-radius: 10px;
+            padding: 30px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .header {
+            background: linear-gradient(135deg, #4CAF50 0%, #45a049 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px 10px 0 0;
+            margin: -30px -30px 30px -30px;
+            text-align: center;
+        }
+        h1 {
+            margin: 0;
+            font-size: 24px;
+        }
+        .quiz-card {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+            border-left: 5px solid #4CAF50;
+        }
+        .quiz-details {
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            margin: 10px 0;
+            padding: 8px 0;
+            border-bottom: 1px solid #e5e5e5;
+        }
+        .detail-row:last-child {
+            border-bottom: none;
+        }
+        .label {
+            font-weight: bold;
+            color: #555;
+        }
+        .value {
+            color: #333;
+        }
+        .highlight {
+            background-color: #fff3cd;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-weight: bold;
+        }
+        .btn {
+            display: inline-block;
+            padding: 14px 28px;
+            background: linear-gradient(135deg, #4CAF50 0%, #45a049 100%);
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            margin: 20px 0;
+            font-weight: bold;
+            text-align: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            transition: all 0.3s;
+        }
+        .btn:hover {
+            opacity: 0.9;
+            transform: translateY(-2px);
+        }
+        .tips-section {
+            background-color: #e8f5e9;
+            border: 1px solid #4CAF50;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .tips-title {
+            color: #2e7d32;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        .tips-list {
+            margin: 5px 0;
+            padding-left: 20px;
+        }
+        .tips-list li {
+            margin: 5px 0;
+            color: #555;
+        }
+        .footer {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #e5e5e5;
+            text-align: center;
+            color: #777;
+            font-size: 14px;
+        }
+        .icon {
+            display: inline-block;
+            margin-right: 8px;
+        }
+        .warning {
+            background-color: #fff3cd;
+            border: 1px solid #ffc107;
+            border-radius: 5px;
+            padding: 10px;
+            margin: 15px 0;
+            color: #856404;
+        }
+    </style>
+</head>
+<body>
+    <div class="email-container">
+        <div class="header">
+            <h1>🎯 New Quiz Available!</h1>
+        </div>
+        
+        <p>Dear {{ student.first_name|default:student.username }},</p>
+        
+        <p>Great news! A new quiz has been added to your course <strong>{{ course.title }}</strong>. Test your knowledge and track your progress!</p>
+        
+        <div class="quiz-card">
+            <h2 style="margin-top: 0; color: #333;">{{ quiz.title }}</h2>
+            {% if quiz.description %}
+            <p style="color: #666; margin: 10px 0;">{{ quiz.description }}</p>
+            {% endif %}
+        </div>
+        
+        <div class="quiz-details">
+            <h3 style="color: #4CAF50; margin-top: 0;">📋 Quiz Details</h3>
+            <div class="detail-row">
+                <span class="label">⏱️ Time Limit:</span>
+                <span class="value highlight">{{ quiz.time_limit }} minutes</span>
+            </div>
+            <div class="detail-row">
+                <span class="label">📊 Total Points:</span>
+                <span class="value">{{ quiz.max_points }} points</span>
+            </div>
+            <div class="detail-row">
+                <span class="label">✅ Passing Score:</span>
+                <span class="value">{{ quiz.passing_score }}%</span>
+            </div>
+            <div class="detail-row">
+                <span class="label">📚 Course:</span>
+                <span class="value">{{ course.title }}</span>
+            </div>
+            {% if quiz.is_placement_test %}
+            <div class="detail-row">
+                <span class="label">🎯 Type:</span>
+                <span class="value highlight">Placement Test</span>
+            </div>
+            {% endif %}
+        </div>
+        
+        <div class="tips-section">
+            <div class="tips-title">💡 Tips for Success:</div>
+            <ul class="tips-list">
+                <li>Find a quiet place before starting the quiz</li>
+                <li>Ensure you have a stable internet connection</li>
+                <li>Read each question carefully before answering</li>
+                <li>Keep track of the time - pace yourself!</li>
+                <li>You need {{ quiz.passing_score }}% to pass</li>
+            </ul>
+        </div>
+        
+        {% if quiz.time_limit %}
+        <div class="warning">
+            <strong>⚠️ Important:</strong> Once you start the quiz, you'll have {{ quiz.time_limit }} minutes to complete it. The timer cannot be paused, so make sure you're ready before beginning.
+        </div>
+        {% endif %}
+        
+        <div style="text-align: center;">
+            <a href="{{ quiz_url }}" class="btn">Start Quiz Now</a>
+        </div>
+        
+        <p style="color: #666;">Good luck! We're confident you'll do great. Remember, this quiz is designed to help you learn and improve.</p>
+        
+        <div class="footer">
+            <p>This is an automated message from {{ site_name }}.</p>
+            <p>© {{ current_year }} {{ site_name }}. All rights reserved.</p>
+            <p>
+                <a href="{{ dashboard_url }}" style="color: #4CAF50;">Go to Dashboard</a> | 
+                <a href="{{ dashboard_url }}" style="color: #4CAF50;">View All Quizzes</a>
+            </p>
+        </div>
+    </div>
+</body>
+</html>

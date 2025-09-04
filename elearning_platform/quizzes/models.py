@@ -6,9 +6,11 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.db.models import Q, Sum
 from courses.models import Course
+from datetime import timedelta
+from django.core.validators import MaxValueValidator, MinValueValidator
 
 class Quiz(models.Model):
-    """Model representing a quiz or assessment"""
+    """Model representing a quiz or assessment with deadline functionality"""
     title = models.CharField(max_length=255)
     description = models.TextField(blank=True, null=True)
     course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name='quizzes')
@@ -17,6 +19,32 @@ class Quiz(models.Model):
     is_active = models.BooleanField(default=True)
     is_placement_test = models.BooleanField(default=False)
     max_points = models.PositiveIntegerField(default=100, help_text="Maximum points for the quiz")
+    
+    # Deadline fields
+    available_from = models.DateTimeField(
+        null=True, 
+        blank=True,
+        help_text='When the quiz becomes available to students'
+    )
+    available_until = models.DateTimeField(
+        null=True, 
+        blank=True,
+        help_text='Deadline after which students cannot take the quiz'
+    )
+    late_submission_allowed = models.BooleanField(
+        default=False,
+        help_text='Allow students to take quiz after deadline with penalty'
+    )
+    late_penalty_percent = models.PositiveIntegerField(
+        default=10,
+        help_text='Percentage penalty for late submissions (0-100)',
+        validators=[MaxValueValidator(100), MinValueValidator(0)]
+    )
+    grace_period_minutes = models.PositiveIntegerField(
+        default=0,
+        help_text='Grace period in minutes after deadline before marking as late'
+    )
+    
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -64,16 +92,161 @@ class Quiz(models.Model):
     
     def get_question_count(self):
         """Count the total number of questions in the quiz"""
-    # First count direct questions
+        # First count direct questions
         direct_count = self.questions.count()
     
-    # Then count questions through QuizQuestion relationship if it exists
+        # Then count questions through QuizQuestion relationship if it exists
         through_count = 0
         if hasattr(self, 'quiz_questions'):
             through_count = self.quiz_questions.count()
     
-    # Return the higher count (they might overlap)
+        # Return the higher count (they might overlap)
         return max(direct_count, through_count)
+
+    # New deadline-related methods
+    def is_available_now(self):
+        """Check if the quiz is currently available for students"""
+        now = timezone.now()
+        
+        # Check if quiz is active
+        if not self.is_active:
+            return False
+        
+        # Check availability window
+        if self.available_from and now < self.available_from:
+            return False
+            
+        if self.available_until:
+            # Check if we're within grace period
+            grace_deadline = self.available_until + timedelta(minutes=self.grace_period_minutes)
+            if now > grace_deadline:
+                return False
+                
+        return True
+    
+    def is_past_deadline(self):
+        """Check if the quiz deadline has passed"""
+        if not self.available_until:
+            return False
+        return timezone.now() > self.available_until
+    
+    def is_in_grace_period(self):
+        """Check if the quiz is in the grace period after deadline"""
+        if not self.available_until or not self.grace_period_minutes:
+            return False
+            
+        now = timezone.now()
+        grace_deadline = self.available_until + timedelta(minutes=self.grace_period_minutes)
+        
+        return self.available_until < now <= grace_deadline
+    
+    def is_late_submission_allowed_now(self):
+        """Check if late submissions are allowed right now"""
+        if not self.late_submission_allowed:
+            return False
+            
+        if not self.is_past_deadline():
+            return True  # Not late yet
+            
+        # Check if still within any allowed late period
+        return self.is_in_grace_period()
+    
+    def get_availability_status(self):
+        """Get detailed availability status for display"""
+        now = timezone.now()
+        
+        if not self.is_active:
+            return {
+                'status': 'inactive',
+                'message': 'This quiz is not currently active',
+                'can_attempt': False
+            }
+        
+        if self.available_from and now < self.available_from:
+            return {
+                'status': 'not_yet_available',
+                'message': f'Quiz will be available on {self.available_from.strftime("%B %d, %Y at %I:%M %p")}',
+                'can_attempt': False,
+                'available_from': self.available_from
+            }
+        
+        if not self.available_until:
+            return {
+                'status': 'available',
+                'message': 'Quiz is available (no deadline)',
+                'can_attempt': True
+            }
+        
+        if now <= self.available_until:
+            time_remaining = self.available_until - now
+            return {
+                'status': 'available',
+                'message': f'Quiz is available until {self.available_until.strftime("%B %d, %Y at %I:%M %p")}',
+                'can_attempt': True,
+                'time_remaining': time_remaining,
+                'deadline': self.available_until
+            }
+        
+        if self.is_in_grace_period():
+            grace_deadline = self.available_until + timedelta(minutes=self.grace_period_minutes)
+            return {
+                'status': 'grace_period',
+                'message': f'Deadline passed, but grace period until {grace_deadline.strftime("%I:%M %p")}',
+                'can_attempt': True,
+                'is_late': True,
+                'penalty': self.late_penalty_percent
+            }
+        
+        if self.late_submission_allowed:
+            return {
+                'status': 'late_allowed',
+                'message': f'Deadline passed on {self.available_until.strftime("%B %d, %Y at %I:%M %p")}. Late submission allowed with {self.late_penalty_percent}% penalty.',
+                'can_attempt': True,
+                'is_late': True,
+                'penalty': self.late_penalty_percent
+            }
+        
+        return {
+            'status': 'expired',
+            'message': f'Quiz deadline passed on {self.available_until.strftime("%B %d, %Y at %I:%M %p")}',
+            'can_attempt': False,
+            'deadline_passed': self.available_until
+        }
+    
+    def calculate_final_score_with_penalty(self, raw_score, submission_time=None):
+        """Calculate final score including any late penalties"""
+        if not submission_time:
+            submission_time = timezone.now()
+            
+        # If no deadline or submitted before deadline
+        if not self.available_until or submission_time <= self.available_until:
+            return raw_score
+            
+        # If in grace period, no penalty
+        if self.is_in_grace_period():
+            return raw_score
+            
+        # If late submission with penalty
+        if self.late_submission_allowed and submission_time > self.available_until:
+            penalty_multiplier = (100 - self.late_penalty_percent) / 100
+            return raw_score * penalty_multiplier
+            
+        return raw_score
+    
+    def get_effective_time_limit(self):
+        """Get the effective time limit considering both quiz deadline and question time limits"""
+        question_time_limit = self.get_total_question_time() * 60  # Convert to seconds
+        
+        # If there's a deadline, calculate time until deadline
+        if self.available_until:
+            now = timezone.now()
+            time_until_deadline = (self.available_until - now).total_seconds()
+            
+            # Use the shorter of the two limits
+            if time_until_deadline > 0:
+                return min(question_time_limit, time_until_deadline) if question_time_limit else time_until_deadline
+        
+        return question_time_limit if question_time_limit else None
 
 class Question(models.Model):
     """Model representing a question in a quiz"""

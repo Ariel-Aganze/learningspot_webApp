@@ -50,6 +50,7 @@ class EmailNotification(models.Model):
         ('placement_test_results', 'Placement Test Results'),
         ('subscription_payment_reminder', 'Subscription Payment Reminder'),
         ('level_advancement', 'Level Advancement'),
+        ('new_quiz', 'New Quiz'),
     )
     
     recipient_type = models.CharField(max_length=10, choices=RECIPIENT_TYPES)

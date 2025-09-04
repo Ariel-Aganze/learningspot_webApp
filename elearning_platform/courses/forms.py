@@ -8,18 +8,137 @@ from .models import (
     Assignment, AssignmentSubmission, AssignmentQuestion, 
     AssignmentQuestionChoice, AssignmentQuestionAnswer
 )
+from django.core.exceptions import ValidationError
+import re
 
 class CourseForm(forms.ModelForm):
     class Meta:
         model = Course
         fields = ['title', 'description', 'overview', 'placement_test_price', 'is_active']
         widgets = {
-            'title': forms.TextInput(attrs={'class': 'form-control'}),
-            'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 4}),
-            'overview': forms.Textarea(attrs={'class': 'form-control', 'rows': 4}),
-            'placement_test_price': forms.NumberInput(attrs={'class': 'form-control'}),
-            'is_active': forms.CheckboxInput(attrs={'class': 'form-check-input'})
+            'title': forms.TextInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'Enter course title',
+                'required': True
+            }),
+            'description': forms.Textarea(attrs={
+                'class': 'form-control', 
+                'rows': 4,
+                'placeholder': 'Enter course description',
+                'required': True
+            }),
+            'overview': forms.Textarea(attrs={
+                'class': 'form-control', 
+                'rows': 4,
+                'placeholder': 'Enter course overview (optional)'
+            }),
+            'placement_test_price': forms.NumberInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'Enter placement test price',
+                'min': '0',
+                'step': '0.01',
+                'required': True
+            }),
+            'is_active': forms.CheckboxInput(attrs={
+                'class': 'form-check-input'
+            })
         }
+        labels = {
+            'title': 'Course Title',
+            'description': 'Course Description',
+            'overview': 'Course Overview (Optional)',
+            'placement_test_price': 'Placement Test Price',
+            'is_active': 'Make course active immediately'
+        }
+        help_texts = {
+            'title': 'Enter a unique, descriptive title for the course',
+            'description': 'Provide a detailed description of what the course covers',
+            'overview': 'Optional: Add an overview or introduction to the course',
+            'placement_test_price': 'Set the price for the placement test (in dollars)',
+            'is_active': 'Uncheck to create the course as draft (not visible to students)'
+        }
+    
+    def clean_title(self):
+        """Validate and clean the title field"""
+        title = self.cleaned_data.get('title')
+        
+        if not title:
+            raise ValidationError('Title is required')
+        
+        # Remove extra spaces
+        title = ' '.join(title.split())
+        
+        # Check minimum length
+        if len(title) < 3:
+            raise ValidationError('Title must be at least 3 characters long')
+        
+        # Check maximum length
+        if len(title) > 200:
+            raise ValidationError('Title must be less than 200 characters')
+        
+        # Check for special characters (optional - adjust as needed)
+        if not re.match(r'^[a-zA-Z0-9\s\-&:,\'.]+$', title):
+            raise ValidationError('Title contains invalid characters. Use only letters, numbers, spaces, and basic punctuation.')
+        
+        # Check for duplicate titles (case-insensitive)
+        existing = Course.objects.filter(title__iexact=title)
+        if self.instance.pk:
+            existing = existing.exclude(pk=self.instance.pk)
+        
+        if existing.exists():
+            raise ValidationError(f'A course with the title "{title}" already exists.')
+        
+        return title
+    
+    def clean_description(self):
+        """Validate the description field"""
+        description = self.cleaned_data.get('description')
+        
+        if not description:
+            raise ValidationError('Description is required')
+        
+        # Remove extra spaces
+        description = ' '.join(description.split())
+        
+        # Check minimum length
+        if len(description) < 10:
+            raise ValidationError('Description must be at least 10 characters long')
+        
+        return description
+    
+    def clean_placement_test_price(self):
+        """Validate the placement test price"""
+        price = self.cleaned_data.get('placement_test_price')
+        
+        if price is None:
+            raise ValidationError('Placement test price is required')
+        
+        if price < 0:
+            raise ValidationError('Price cannot be negative')
+        
+        if price > 999999.99:
+            raise ValidationError('Price cannot exceed $999,999.99')
+        
+        return price
+    
+    def clean(self):
+        """Additional validation for the entire form"""
+        cleaned_data = super().clean()
+        
+        # You can add cross-field validation here if needed
+        
+        return cleaned_data
+    
+    def save(self, commit=True):
+        """Override save to handle any additional processing"""
+        course = super().save(commit=False)
+        
+        # Any additional processing before saving
+        
+        if commit:
+            course.save()
+        
+        return course
 
 class CourseLevelForm(forms.ModelForm):
     class Meta:
