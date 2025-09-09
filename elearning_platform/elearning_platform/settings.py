@@ -47,6 +47,7 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'accounts.middleware.CourseAccessMiddleware',
     'accounts.middleware.OrganizationSubscriptionMiddleware',
+    'accounts.middleware.OrganizationAccessMiddleware',
 ]
 
 ROOT_URLCONF = 'elearning_platform.urls'

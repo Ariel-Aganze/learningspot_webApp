@@ -1,69 +1,267 @@
+<!-- templates/accounts/create_student.html - Enhanced version -->
 {% extends 'base.html' %}
+{% load static %}
 
-{% block title %}Create Student Account - E-Learning Platform{% endblock %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .form-section {
+        border: 1px solid #dee2e6;
+        border-radius: 8px;
+        padding: 20px;
+        margin-bottom: 20px;
+        background-color: #f8f9fa;
+    }
+    .course-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+        gap: 10px;
+        max-height: 200px;
+        overflow-y: auto;
+        border: 1px solid #dee2e6;
+        padding: 10px;
+        border-radius: 4px;
+        background-color: white;
+    }
+    .organization-info {
+        background-color: #e8f4f8;
+        border-left: 4px solid #17a2b8;
+        padding: 10px;
+        margin-top: 10px;
+        border-radius: 4px;
+    }
+    .required-field {
+        color: red;
+    }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="container py-5">
-    <div class="row">
-        <div class="col-md-8 offset-md-2">
+<div class="container-fluid">
+    <!-- Breadcrumb -->
+    <nav aria-label="breadcrumb" class="mb-4">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'admin_dashboard' %}">Dashboard</a></li>
+            <li class="breadcrumb-item active">Create Student</li>
+        </ol>
+    </nav>
+
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
             <div class="card shadow">
-                <div class="card-header bg-white">
-                    <h4 class="mb-0">Create New Student Account</h4>
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0">
+                        <i class="fas fa-user-plus"></i> {{ title }}
+                    </h4>
                 </div>
                 <div class="card-body">
-                    <form method="post">
+                    <form method="post" id="createStudentForm">
                         {% csrf_token %}
                         
-                        <div class="row">
-                            <div class="col-md-6">
-                                <div class="mb-3">
-                                    <label for="{{ form.first_name.id_for_label }}" class="form-label">First Name</label>
-                                    {{ form.first_name }}
-                                    {% if form.first_name.errors %}
-                                        <div class="invalid-feedback d-block">{{ form.first_name.errors }}</div>
-                                    {% endif %}
+                        <!-- Basic Information Section -->
+                        <div class="form-section">
+                            <h5 class="mb-3"><i class="fas fa-user"></i> Basic Information</h5>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label for="{{ form.email.id_for_label }}" class="form-label">
+                                            Email Address <span class="required-field">*</span>
+                                        </label>
+                                        {{ form.email }}
+                                        {% if form.email.errors %}
+                                            <div class="text-danger">
+                                                {% for error in form.email.errors %}
+                                                    <small>{{ error }}</small>
+                                                {% endfor %}
+                                            </div>
+                                        {% endif %}
+                                        <small class="form-text text-muted">This will be used as the username</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label for="{{ form.password.id_for_label }}" class="form-label">
+                                            Password <span class="required-field">*</span>
+                                        </label>
+                                        {{ form.password }}
+                                        {% if form.password.errors %}
+                                            <div class="text-danger">
+                                                {% for error in form.password.errors %}
+                                                    <small>{{ error }}</small>
+                                                {% endfor %}
+                                            </div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label for="{{ form.first_name.id_for_label }}" class="form-label">
+                                            First Name <span class="required-field">*</span>
+                                        </label>
+                                        {{ form.first_name }}
+                                        {% if form.first_name.errors %}
+                                            <div class="text-danger">
+                                                {% for error in form.first_name.errors %}
+                                                    <small>{{ error }}</small>
+                                                {% endfor %}
+                                            </div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label for="{{ form.last_name.id_for_label }}" class="form-label">
+                                            Last Name <span class="required-field">*</span>
+                                        </label>
+                                        {{ form.last_name }}
+                                        {% if form.last_name.errors %}
+                                            <div class="text-danger">
+                                                {% for error in form.last_name.errors %}
+                                                    <small>{{ error }}</small>
+                                                {% endfor %}
+                                            </div>
+                                        {% endif %}
+                                    </div>
                                 </div>
                             </div>
-                            <div class="col-md-6">
-                                <div class="mb-3">
-                                    <label for="{{ form.last_name.id_for_label }}" class="form-label">Last Name</label>
-                                    {{ form.last_name }}
-                                    {% if form.last_name.errors %}
-                                        <div class="invalid-feedback d-block">{{ form.last_name.errors }}</div>
-                                    {% endif %}
+                        </div>
+
+                        <!-- Academic Information Section -->
+                        <div class="form-section">
+                            <h5 class="mb-3"><i class="fas fa-graduation-cap"></i> Academic Information</h5>
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <div class="mb-3">
+                                        <label for="{{ form.student_id.id_for_label }}" class="form-label">
+                                            Student ID
+                                        </label>
+                                        {{ form.student_id }}
+                                        {% if form.student_id.errors %}
+                                            <div class="text-danger">
+                                                {% for error in form.student_id.errors %}
+                                                    <small>{{ error }}</small>
+                                                {% endfor %}
+                                            </div>
+                                        {% endif %}
+                                        <small class="form-text text-muted">Optional - Leave blank for auto-generation</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="mb-3">
+                                        <label for="{{ form.proficiency_level.id_for_label }}" class="form-label">
+                                            Proficiency Level
+                                        </label>
+                                        {{ form.proficiency_level }}
+                                        {% if form.proficiency_level.errors %}
+                                            <div class="text-danger">
+                                                {% for error in form.proficiency_level.errors %}
+                                                    <small>{{ error }}</small>
+                                                {% endfor %}
+                                            </div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="mb-3">
+                                        <label for="{{ form.assigned_teacher.id_for_label }}" class="form-label">
+                                            Assigned Teacher
+                                        </label>
+                                        {{ form.assigned_teacher }}
+                                        {% if form.assigned_teacher.errors %}
+                                            <div class="text-danger">
+                                                {% for error in form.assigned_teacher.errors %}
+                                                    <small>{{ error }}</small>
+                                                {% endfor %}
+                                            </div>
+                                        {% endif %}
+                                    </div>
                                 </div>
                             </div>
                         </div>
-                        
-                        <div class="mb-3">
-                            <label for="{{ form.email.id_for_label }}" class="form-label">Email Address</label>
-                            {{ form.email }}
-                            <div class="form-text">This will be used as their username to log in.</div>
-                            {% if form.email.errors %}
-                                <div class="invalid-feedback d-block">{{ form.email.errors }}</div>
-                            {% endif %}
+
+                        <!-- Organization Section -->
+                        <div class="form-section">
+                            <h5 class="mb-3"><i class="fas fa-building"></i> Organization (Optional)</h5>
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <div class="mb-3">
+                                        <label for="{{ form.organization.id_for_label }}" class="form-label">
+                                            Select Organization
+                                        </label>
+                                        {{ form.organization }}
+                                        {% if form.organization.errors %}
+                                            <div class="text-danger">
+                                                {% for error in form.organization.errors %}
+                                                    <small>{{ error }}</small>
+                                                {% endfor %}
+                                            </div>
+                                        {% endif %}
+                                        <small class="form-text text-muted">
+                                            If student belongs to an organization, they will get free access to placement tests and assigned courses
+                                        </small>
+                                    </div>
+                                    
+                                    <!-- Organization Benefits Info -->
+                                    <div id="organizationInfo" class="organization-info" style="display: none;">
+                                        <h6><i class="fas fa-info-circle"></i> Organization Benefits</h6>
+                                        <ul class="mb-0">
+                                            <li>Free access to placement tests</li>
+                                            <li>Free access to assigned courses</li>
+                                            <li>No payment verification required</li>
+                                            <li>Automatic course approvals</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
-                        
-                        <div class="mb-3">
-                            <label for="{{ form.password.id_for_label }}" class="form-label">Password</label>
-                            {{ form.password }}
-                            {% if form.password.errors %}
-                                <div class="invalid-feedback d-block">{{ form.password.errors }}</div>
-                            {% endif %}
+
+                        <!-- Course Assignment Section -->
+                        <div class="form-section" id="courseSection" style="display: none;">
+                            <h5 class="mb-3"><i class="fas fa-book"></i> Course Assignment</h5>
+                            <div class="row">
+                                <div class="col-12">
+                                    <label class="form-label">Select Courses for This Student</label>
+                                    <div class="course-grid">
+                                        {% for course in courses %}
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" name="courses" value="{{ course.id }}" id="course_{{ course.id }}">
+                                            <label class="form-check-label" for="course_{{ course.id }}">
+                                                <strong>{{ course.title }}</strong>
+                                                {% if course.description %}
+                                                    <br><small class="text-muted">{{ course.description|truncatewords:10 }}</small>
+                                                {% endif %}
+                                            </label>
+                                        </div>
+                                        {% empty %}
+                                        <p class="text-muted">No courses available</p>
+                                        {% endfor %}
+                                    </div>
+                                    <small class="form-text text-muted">
+                                        Select courses that this student should have access to. Only available when organization is selected.
+                                    </small>
+                                </div>
+                            </div>
                         </div>
-                        
-                        <div class="mb-3">
-                            <label for="{{ form.organization.id_for_label }}" class="form-label">Affiliated Organization</label>
-                            {{ form.organization }}
-                            <div class="form-text">If the student belongs to an organization with an active subscription, they will be exempt from paying for the placement test.</div>
-                            {% if form.organization.errors %}
-                                <div class="invalid-feedback d-block">{{ form.organization.errors }}</div>
-                            {% endif %}
-                        </div>
-                        
-                        <div class="d-grid gap-2 d-md-flex justify-content-md-end">
-                            <a href="{% url 'admin_dashboard' %}#students" class="btn btn-outline-secondary">Cancel</a>
-                            <button type="submit" class="btn btn-primary">Create Student Account</button>
+
+                        <!-- Submit Section -->
+                        <div class="form-section">
+                            <div class="row">
+                                <div class="col-12">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <div>
+                                            <a href="{% url 'admin_dashboard' %}" class="btn btn-secondary">
+                                                <i class="fas fa-arrow-left"></i> Cancel
+                                            </a>
+                                        </div>
+                                        <div>
+                                            <button type="submit" class="btn btn-primary btn-lg">
+                                                <i class="fas fa-user-plus"></i> Create Student Account
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </form>
                 </div>
@@ -71,4 +269,71 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const organizationSelect = document.getElementById('{{ form.organization.id_for_label }}');
+    const organizationInfo = document.getElementById('organizationInfo');
+    const courseSection = document.getElementById('courseSection');
+    
+    function toggleOrganizationFeatures() {
+        if (organizationSelect.value) {
+            organizationInfo.style.display = 'block';
+            courseSection.style.display = 'block';
+        } else {
+            organizationInfo.style.display = 'none';
+            courseSection.style.display = 'none';
+            // Uncheck all courses when organization is deselected
+            const courseCheckboxes = document.querySelectorAll('input[name="courses"]');
+            courseCheckboxes.forEach(cb => cb.checked = false);
+        }
+    }
+    
+    // Initial check
+    toggleOrganizationFeatures();
+    
+    // Listen for changes
+    organizationSelect.addEventListener('change', toggleOrganizationFeatures);
+    
+    // Form validation
+    document.getElementById('createStudentForm').addEventListener('submit', function(e) {
+        const email = document.getElementById('{{ form.email.id_for_label }}').value;
+        const password = document.getElementById('{{ form.password.id_for_label }}').value;
+        const firstName = document.getElementById('{{ form.first_name.id_for_label }}').value;
+        const lastName = document.getElementById('{{ form.last_name.id_for_label }}').value;
+        
+        if (!email || !password || !firstName || !lastName) {
+            e.preventDefault();
+            alert('Please fill in all required fields (marked with *)');
+            return false;
+        }
+        
+        // Email validation
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(email)) {
+            e.preventDefault();
+            alert('Please enter a valid email address');
+            return false;
+        }
+    });
+    
+    // Auto-generate student ID if needed
+    const firstNameField = document.getElementById('{{ form.first_name.id_for_label }}');
+    const lastNameField = document.getElementById('{{ form.last_name.id_for_label }}');
+    const studentIdField = document.getElementById('{{ form.student_id.id_for_label }}');
+    
+    function generateStudentId() {
+        if (!studentIdField.value && firstNameField.value && lastNameField.value) {
+            const initials = (firstNameField.value.charAt(0) + lastNameField.value.charAt(0)).toUpperCase();
+            const timestamp = Date.now().toString().slice(-4);
+            studentIdField.value = initials + timestamp;
+        }
+    }
+    
+    firstNameField.addEventListener('blur', generateStudentId);
+    lastNameField.addEventListener('blur', generateStudentId);
+});
+</script>
 {% endblock %}

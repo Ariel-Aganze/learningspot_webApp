@@ -1,11 +1,14 @@
 from django import forms
 from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
+from django.contrib.auth import get_user_model
 
 from courses.models import Course
-from .models import CoursePeriod, Organization, TeacherCourse, User, PaymentProof, StudentProfile
+from .models import CoursePeriod, Organization, StudentCourseAssignment, TeacherCourse, User, PaymentProof, StudentProfile
 from django.core.exceptions import ValidationError
 from django.contrib.auth.password_validation import validate_password
+from django.forms import formset_factory
 
+User = get_user_model()
 
 class UserRegisterForm(UserCreationForm):
     email = forms.EmailField(
@@ -366,22 +369,53 @@ class CoursePeriodForm(forms.ModelForm):
 
 class OrganizationForm(forms.ModelForm):
     """Form for creating and updating organizations"""
+    
     class Meta:
         model = Organization
         fields = [
-            'name', 'contact_person', 'contact_email', 
-            'contact_phone', 'contact_position',
-            'start_date', 'end_date'
+            'name', 'contact_person', 'contact_email', 'contact_phone', 
+            'contact_position', 'is_active'
         ]
+        
+        # Add enhanced fields if they exist
+        if hasattr(Organization, 'start_date'):
+            fields.extend(['start_date', 'end_date'])
+        if hasattr(Organization, 'number_of_students'):
+            fields.append('number_of_students')
+        
         widgets = {
-            'name': forms.TextInput(attrs={'class': 'form-control'}),
-            'contact_person': forms.TextInput(attrs={'class': 'form-control'}),
-            'contact_email': forms.EmailInput(attrs={'class': 'form-control'}),
-            'contact_phone': forms.TextInput(attrs={'class': 'form-control'}),
-            'contact_position': forms.TextInput(attrs={'class': 'form-control'}),
-            'start_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
-            'end_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+            'name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Organization Name'}),
+            'contact_person': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Contact Person Name'}),
+            'contact_email': forms.EmailInput(attrs={'class': 'form-control', 'placeholder': 'contact@organization.com'}),
+            'contact_phone': forms.TextInput(attrs={'class': 'form-control', 'placeholder': '+1234567890'}),
+            'contact_position': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Manager, Director, etc.'}),
+            'is_active': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
+        
+        # Add widgets for enhanced fields if they exist
+        if hasattr(Organization, 'start_date'):
+            widgets.update({
+                'start_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+                'end_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+            })
+        if hasattr(Organization, 'number_of_students'):
+            widgets.update({
+                'number_of_students': forms.NumberInput(attrs={'class': 'form-control', 'min': '1', 'placeholder': '10'}),
+            })
+    
+    def clean(self):
+        cleaned_data = super().clean()
+        
+        # Only validate dates if the fields exist
+        if hasattr(Organization, 'start_date'):
+            start_date = cleaned_data.get('start_date')
+            end_date = cleaned_data.get('end_date')
+            
+            if start_date and end_date:
+                if start_date >= end_date:
+                    raise forms.ValidationError("End date must be after start date.")
+        
+        return cleaned_data
 
 # accounts/forms.py
 
@@ -562,3 +596,258 @@ class AdminPasswordResetForm(forms.Form):
             raise ValidationError(error)
         
         return password2
+    
+class EnhancedOrganizationForm(forms.ModelForm):
+    """Enhanced form for creating and updating organizations"""
+    
+    class Meta:
+        model = Organization
+        fields = [
+            'name', 'contact_person', 'contact_email', 'contact_phone', 
+            'contact_position', 'number_of_students', 'start_date', 'end_date', 'is_active'
+        ]
+        widgets = {
+            'name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Organization Name'}),
+            'contact_person': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Contact Person Name'}),
+            'contact_email': forms.EmailInput(attrs={'class': 'form-control', 'placeholder': 'contact@organization.com'}),
+            'contact_phone': forms.TextInput(attrs={'class': 'form-control', 'placeholder': '+1234567890'}),
+            'contact_position': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Manager, Director, etc.'}),
+            'number_of_students': forms.NumberInput(attrs={'class': 'form-control', 'min': '1', 'placeholder': '10'}),
+            'start_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+            'end_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+            'is_active': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+        }
+    
+    def clean(self):
+        cleaned_data = super().clean()
+        start_date = cleaned_data.get('start_date')
+        end_date = cleaned_data.get('end_date')
+        
+        if start_date and end_date:
+            if start_date >= end_date:
+                raise forms.ValidationError("End date must be after start date.")
+        
+        return cleaned_data
+
+
+class OrganizationStudentForm(forms.ModelForm):
+    """Form for creating students within an organization"""
+    
+    email = forms.EmailField(
+        widget=forms.EmailInput(attrs={'class': 'form-control', 'placeholder': 'student@email.com'})
+    )
+    password = forms.CharField(
+        widget=forms.PasswordInput(attrs={'class': 'form-control', 'placeholder': 'Password'})
+    )
+    first_name = forms.CharField(
+        max_length=30,
+        widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'First Name'})
+    )
+    last_name = forms.CharField(
+        max_length=30,
+        widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Last Name'})
+    )
+    courses = forms.ModelMultipleChoiceField(
+        queryset=Course.objects.filter(is_active=True),
+        widget=forms.CheckboxSelectMultiple(attrs={'class': 'form-check-input'}),
+        required=False,
+        help_text="Select courses this student will have access to"
+    )
+    
+    class Meta:
+        model = StudentProfile
+        fields = ['student_id', 'proficiency_level', 'assigned_teacher']
+        widgets = {
+            'student_id': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'STU001'}),
+            'proficiency_level': forms.Select(attrs={'class': 'form-control'}),
+            'assigned_teacher': forms.Select(attrs={'class': 'form-control'}),
+        }
+    
+    def __init__(self, *args, **kwargs):
+        organization = kwargs.pop('organization', None)
+        super().__init__(*args, **kwargs)
+        
+        # Limit teacher choices to active teachers
+        self.fields['assigned_teacher'].queryset = User.objects.filter(
+            user_type='teacher', 
+            is_active=True
+        )
+        self.fields['assigned_teacher'].required = False
+        
+        # Add organization context
+        self.organization = organization
+    
+    def save(self, commit=True):
+        # Create the user first
+        email = self.cleaned_data['email']
+        password = self.cleaned_data['password']
+        first_name = self.cleaned_data['first_name']
+        last_name = self.cleaned_data['last_name']
+        courses = self.cleaned_data['courses']
+        
+        # Create user
+        user = User.objects.create_user(
+            username=email,
+            email=email,
+            password=password,
+            first_name=first_name,
+            last_name=last_name,
+            user_type='student'
+        )
+        
+        # Create student profile
+        student_profile = super().save(commit=False)
+        student_profile.user = user
+        student_profile.organization = self.organization
+        student_profile.has_free_access = True
+        
+        if commit:
+            student_profile.save()
+            
+            # Create course assignments
+            for course in courses:
+                StudentCourseAssignment.objects.create(
+                    student=user,
+                    course=course,
+                    organization=self.organization,
+                    assigned_by=None  # Will be set in the view
+                )
+        
+        return student_profile
+
+
+# Enhanced student creation form for individual student creation
+class EnhancedStudentCreationForm(forms.ModelForm):
+    """Enhanced form for creating students with organization and course assignment"""
+    
+    email = forms.EmailField(
+        widget=forms.EmailInput(attrs={'class': 'form-control', 'placeholder': 'student@email.com'})
+    )
+    password = forms.CharField(
+        widget=forms.PasswordInput(attrs={'class': 'form-control', 'placeholder': 'Password'})
+    )
+    first_name = forms.CharField(
+        max_length=30,
+        widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'First Name'})
+    )
+    last_name = forms.CharField(
+        max_length=30,
+        widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Last Name'})
+    )
+    organization = forms.ModelChoiceField(
+        queryset=Organization.objects.filter(is_active=True),
+        required=False,
+        empty_label="Select Organization (Optional)",
+        widget=forms.Select(attrs={'class': 'form-control'}),
+        help_text="Select organization if this student belongs to one (grants free access)"
+    )
+    courses = forms.ModelMultipleChoiceField(
+        queryset=Course.objects.filter(is_active=True),
+        widget=forms.CheckboxSelectMultiple(),
+        required=False,
+        help_text="Select courses this student should have access to (only for organization students)"
+    )
+    
+    class Meta:
+        model = StudentProfile
+        fields = ['student_id', 'proficiency_level', 'assigned_teacher']
+        widgets = {
+            'student_id': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'STU001 (Optional)'}),
+            'proficiency_level': forms.Select(attrs={'class': 'form-control'}),
+            'assigned_teacher': forms.Select(attrs={'class': 'form-control'}),
+        }
+    
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        
+        # Limit teacher choices to active teachers
+        self.fields['assigned_teacher'].queryset = User.objects.filter(
+            user_type='teacher', 
+            is_active=True
+        )
+        self.fields['assigned_teacher'].empty_label = "Select Teacher (Optional)"
+        self.fields['assigned_teacher'].required = False
+        
+        # Set proficiency level as optional
+        self.fields['proficiency_level'].required = False
+        self.fields['proficiency_level'].empty_label = "Select Level (Optional)"
+        
+        # Set student_id as optional
+        self.fields['student_id'].required = False
+    
+    def clean_email(self):
+        email = self.cleaned_data['email']
+        if User.objects.filter(email=email).exists():
+            raise forms.ValidationError("A user with this email already exists.")
+        return email
+    
+    def clean_student_id(self):
+        student_id = self.cleaned_data.get('student_id')
+        if student_id and StudentProfile.objects.filter(student_id=student_id).exists():
+            raise forms.ValidationError("A student with this ID already exists.")
+        return student_id
+    
+    def clean(self):
+        cleaned_data = super().clean()
+        organization = cleaned_data.get('organization')
+        courses = cleaned_data.get('courses')
+        
+        # If courses are selected but no organization, show warning
+        if courses and not organization:
+            self.add_error('organization', 
+                "Please select an organization to assign courses to the student.")
+        
+        return cleaned_data
+
+
+class StudentCreationForm(forms.ModelForm):
+    """Basic form for creating students (fallback)"""
+    
+    email = forms.EmailField(
+        widget=forms.EmailInput(attrs={'class': 'form-control'})
+    )
+    password = forms.CharField(
+        widget=forms.PasswordInput(attrs={'class': 'form-control'})
+    )
+    first_name = forms.CharField(
+        max_length=30,
+        widget=forms.TextInput(attrs={'class': 'form-control'})
+    )
+    last_name = forms.CharField(
+        max_length=30,
+        widget=forms.TextInput(attrs={'class': 'form-control'})
+    )
+    organization = forms.ModelChoiceField(
+        queryset=Organization.objects.filter(is_active=True),
+        required=False,
+        widget=forms.Select(attrs={'class': 'form-control'}),
+        help_text="Select organization if this student belongs to one"
+    )
+    
+    class Meta:
+        model = StudentProfile
+        fields = ['student_id', 'proficiency_level', 'assigned_teacher']
+        widgets = {
+            'student_id': forms.TextInput(attrs={'class': 'form-control'}),
+            'proficiency_level': forms.Select(attrs={'class': 'form-control'}),
+            'assigned_teacher': forms.Select(attrs={'class': 'form-control'}),
+        }
+    
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['assigned_teacher'].queryset = User.objects.filter(
+            user_type='teacher',
+            is_active=True
+        )
+        self.fields['assigned_teacher'].required = False
+
+
+# Formset for managing multiple students in organization
+
+OrganizationStudentFormSet = formset_factory(
+    OrganizationStudentForm,
+    extra=1,
+    can_delete=True,
+    min_num=0,
+    validate_min=False
+)

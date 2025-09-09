@@ -1,0 +1,362 @@
+<!-- templates/accounts/create_organization_with_students.html -->
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .student-form-row {
+        border: 1px solid #dee2e6;
+        border-radius: 8px;
+        margin-bottom: 15px;
+        padding: 15px;
+        background-color: #f8f9fa;
+    }
+    .student-form-row.to-delete {
+        opacity: 0.5;
+        background-color: #ffe6e6;
+    }
+    .course-checkbox-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+        gap: 10px;
+        max-height: 200px;
+        overflow-y: auto;
+        border: 1px solid #dee2e6;
+        padding: 10px;
+        border-radius: 4px;
+    }
+    .required-field {
+        color: red;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white">
+                    <h3 class="mb-0"><i class="fas fa-building"></i> {{ title }}</h3>
+                </div>
+                <div class="card-body">
+                    <form method="post" id="organizationForm">
+                        {% csrf_token %}
+                        
+                        <!-- Organization Information Section -->
+                        <div class="card mb-4">
+                            <div class="card-header bg-light">
+                                <h5 class="mb-0"><i class="fas fa-info-circle"></i> Organization Information</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label for="{{ organization_form.name.id_for_label }}" class="form-label">
+                                                Organization Name <span class="required-field">*</span>
+                                            </label>
+                                            {{ organization_form.name }}
+                                            {% if organization_form.name.errors %}
+                                                <div class="text-danger">{{ organization_form.name.errors }}</div>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label for="{{ organization_form.contact_person.id_for_label }}" class="form-label">
+                                                Contact Person <span class="required-field">*</span>
+                                            </label>
+                                            {{ organization_form.contact_person }}
+                                            {% if organization_form.contact_person.errors %}
+                                                <div class="text-danger">{{ organization_form.contact_person.errors }}</div>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label for="{{ organization_form.contact_email.id_for_label }}" class="form-label">
+                                                Contact Email <span class="required-field">*</span>
+                                            </label>
+                                            {{ organization_form.contact_email }}
+                                            {% if organization_form.contact_email.errors %}
+                                                <div class="text-danger">{{ organization_form.contact_email.errors }}</div>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label for="{{ organization_form.contact_phone.id_for_label }}" class="form-label">
+                                                Contact Phone
+                                            </label>
+                                            {{ organization_form.contact_phone }}
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label for="{{ organization_form.contact_position.id_for_label }}" class="form-label">
+                                                Contact Position
+                                            </label>
+                                            {{ organization_form.contact_position }}
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label for="{{ organization_form.number_of_students.id_for_label }}" class="form-label">
+                                                Expected Number of Students
+                                            </label>
+                                            {{ organization_form.number_of_students }}
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label for="{{ organization_form.start_date.id_for_label }}" class="form-label">
+                                                Subscription Start Date
+                                            </label>
+                                            {{ organization_form.start_date }}
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label for="{{ organization_form.end_date.id_for_label }}" class="form-label">
+                                                Subscription End Date
+                                            </label>
+                                            {{ organization_form.end_date }}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Students Section -->
+                        <div class="card mb-4">
+                            <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                                <h5 class="mb-0"><i class="fas fa-users"></i> Students</h5>
+                                <button type="button" class="btn btn-success btn-sm" onclick="addStudentForm()">
+                                    <i class="fas fa-plus"></i> Add Student
+                                </button>
+                            </div>
+                            <div class="card-body">
+                                <div id="students-container">
+                                    <!-- Students will be dynamically added here -->
+                                </div>
+                                
+                                <!-- Hidden input to track student count -->
+                                <input type="hidden" id="student_count" name="student_count" value="0">
+                                
+                                <div class="text-muted mt-3">
+                                    <small><i class="fas fa-info-circle"></i> Students added to an organization will have free access to placement tests and assigned courses.</small>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Submit Buttons -->
+                        <div class="row">
+                            <div class="col-12">
+                                <div class="d-flex justify-content-between">
+                                    <a href="{% url 'admin_dashboard' %}" class="btn btn-secondary">
+                                        <i class="fas fa-arrow-left"></i> Cancel
+                                    </a>
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="fas fa-save"></i> Create Organization with Students
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Student Form Template (Hidden) -->
+<div id="student-form-template" style="display: none;">
+    <div class="student-form-row" data-student-index="">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6><i class="fas fa-user"></i> Student <span class="student-number"></span></h6>
+            <button type="button" class="btn btn-danger btn-sm" onclick="removeStudentForm(this)">
+                <i class="fas fa-trash"></i> Remove
+            </button>
+        </div>
+        
+        <div class="row">
+            <div class="col-md-6">
+                <div class="mb-3">
+                    <label class="form-label">Email <span class="required-field">*</span></label>
+                    <input type="email" class="form-control student-email" name="student_EMAIL_email" required>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="mb-3">
+                    <label class="form-label">Password <span class="required-field">*</span></label>
+                    <input type="password" class="form-control" name="student_EMAIL_password" required>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="mb-3">
+                    <label class="form-label">First Name <span class="required-field">*</span></label>
+                    <input type="text" class="form-control" name="student_EMAIL_first_name" required>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="mb-3">
+                    <label class="form-label">Last Name <span class="required-field">*</span></label>
+                    <input type="text" class="form-control" name="student_EMAIL_last_name" required>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="mb-3">
+                    <label class="form-label">Student ID</label>
+                    <input type="text" class="form-control" name="student_EMAIL_student_id" placeholder="STU001">
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="mb-3">
+                    <label class="form-label">Proficiency Level</label>
+                    <select class="form-control" name="student_EMAIL_proficiency_level">
+                        <option value="">Select Level</option>
+                        <option value="beginner">Beginner</option>
+                        <option value="intermediate">Intermediate</option>
+                        <option value="advanced">Advanced</option>
+                    </select>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="mb-3">
+                    <label class="form-label">Assigned Teacher</label>
+                    <select class="form-control" name="student_EMAIL_assigned_teacher">
+                        <option value="">Select Teacher</option>
+                        {% for teacher in teachers %}
+                        <option value="{{ teacher.id }}">{{ teacher.get_full_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="col-12">
+                <div class="mb-3">
+                    <label class="form-label">Assigned Courses</label>
+                    <div class="course-checkbox-grid">
+                        {% for course in courses %}
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="student_EMAIL_courses" value="{{ course.id }}" id="course_EMAIL_{{ course.id }}">
+                            <label class="form-check-label" for="course_EMAIL_{{ course.id }}">
+                                {{ course.title }}
+                            </label>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let studentCount = 0;
+
+function addStudentForm() {
+    const container = document.getElementById('students-container');
+    const template = document.getElementById('student-form-template');
+    const clone = template.cloneNode(true);
+    
+    // Update the clone
+    clone.style.display = 'block';
+    clone.id = '';
+    clone.dataset.studentIndex = studentCount;
+    
+    // Update all placeholders and names
+    const html = clone.innerHTML.replace(/EMAIL/g, studentCount);
+    clone.innerHTML = html;
+    
+    // Update student number
+    clone.querySelector('.student-number').textContent = studentCount + 1;
+    
+    // Add to container
+    container.appendChild(clone);
+    
+    // Update count
+    studentCount++;
+    document.getElementById('student_count').value = studentCount;
+    
+    // Add email validation
+    const emailInput = clone.querySelector('.student-email');
+    emailInput.addEventListener('blur', validateEmail);
+}
+
+function removeStudentForm(button) {
+    const studentRow = button.closest('.student-form-row');
+    studentRow.remove();
+    
+    // Renumber remaining students
+    renumberStudents();
+}
+
+function renumberStudents() {
+    const studentRows = document.querySelectorAll('.student-form-row[data-student-index]');
+    studentCount = studentRows.length;
+    
+    studentRows.forEach((row, index) => {
+        row.dataset.studentIndex = index;
+        row.querySelector('.student-number').textContent = index + 1;
+        
+        // Update all form field names
+        const inputs = row.querySelectorAll('input, select');
+        inputs.forEach(input => {
+            const name = input.name;
+            if (name.includes('student_')) {
+                const newName = name.replace(/student_\d+_/, `student_${index}_`);
+                input.name = newName;
+                
+                if (input.type === 'checkbox') {
+                    const id = input.id.replace(/course_\d+_/, `course_${index}_`);
+                    input.id = id;
+                    const label = row.querySelector(`label[for="${input.id}"]`);
+                    if (label) label.setAttribute('for', id);
+                }
+            }
+        });
+    });
+    
+    document.getElementById('student_count').value = studentCount;
+}
+
+function validateEmail(event) {
+    const email = event.target.value;
+    if (email) {
+        // Add AJAX email validation here if needed
+        // This is a placeholder for email uniqueness validation
+    }
+}
+
+// Add initial student form
+document.addEventListener('DOMContentLoaded', function() {
+    addStudentForm();
+});
+
+// Form validation
+document.getElementById('organizationForm').addEventListener('submit', function(event) {
+    const studentRows = document.querySelectorAll('.student-form-row[data-student-index]');
+    let hasValidStudents = false;
+    
+    studentRows.forEach(row => {
+        const email = row.querySelector('[name*="_email"]').value;
+        const firstName = row.querySelector('[name*="_first_name"]').value;
+        const lastName = row.querySelector('[name*="_last_name"]').value;
+        
+        if (email && firstName && lastName) {
+            hasValidStudents = true;
+        }
+    });
+    
+    if (!hasValidStudents) {
+        event.preventDefault();
+        alert('Please add at least one student with email, first name, and last name.');
+        return false;
+    }
+});
+</script>
+{% endblock %}

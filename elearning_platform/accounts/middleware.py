@@ -10,6 +10,8 @@ from django.utils import timezone
 from django.conf import settings
 from datetime import timedelta
 import logging
+from .models import StudentProfile, Organization, StudentCourseAssignment, CourseApproval
+
 
 logger = logging.getLogger(__name__)
 
@@ -273,3 +275,153 @@ class SessionWarningMiddleware:
                     'show_warning': False,
                     'time_remaining': int(time_until_logout)
                 }
+
+class OrganizationAccessMiddleware:
+    """
+    Middleware to handle organization student access to placement tests and courses
+    """
+    
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        return response
+
+    def process_view(self, request, view_func, view_args, view_kwargs):
+        """
+        Process view to check organization student access
+        """
+        # Skip if user is not authenticated
+        if not request.user.is_authenticated:
+            return None
+
+        # Skip for admin and teacher users
+        if request.user.is_staff or request.user.user_type in ['teacher', 'admin']:
+            return None
+
+        # Check if this is a placement test or course access request
+        if self.is_placement_test_request(request) or self.is_course_access_request(request):
+            return self.check_organization_access(request, view_kwargs)
+
+        return None
+
+    def is_placement_test_request(self, request):
+        """Check if the request is for placement test access"""
+        placement_test_paths = [
+            'take_placement_test',
+            'placement_test_detail',
+            'quiz_attempt',
+        ]
+        return any(path in request.resolver_match.url_name for path in placement_test_paths if request.resolver_match)
+
+    def is_course_access_request(self, request):
+        """Check if the request is for course content access"""
+        course_access_paths = [
+            'course_detail',
+            'course_materials',
+            'student_assignments',
+            'assignment_detail',
+        ]
+        return any(path in request.resolver_match.url_name for path in course_access_paths if request.resolver_match)
+
+    def check_organization_access(self, request, view_kwargs):
+        """Check if organization student has proper access"""
+        try:
+            student_profile = request.user.student_profile
+            
+            # If student is not part of an organization, use normal payment flow
+            if not student_profile.organization:
+                return None
+
+            organization = student_profile.organization
+
+            # Check if organization subscription is active
+            if not organization.is_subscription_active:
+                messages.error(
+                    request, 
+                    "Your organization's subscription has expired. Please contact your administrator."
+                )
+                return redirect('student_dashboard')
+
+            # For placement test access
+            if self.is_placement_test_request(request):
+                return self.handle_placement_test_access(request, student_profile)
+
+            # For course access
+            if self.is_course_access_request(request):
+                return self.handle_course_access(request, student_profile, view_kwargs)
+
+        except StudentProfile.DoesNotExist:
+            # User doesn't have a student profile, proceed normally
+            return None
+
+        return None
+
+    def handle_placement_test_access(self, request, student_profile):
+        """Handle placement test access for organization students"""
+        if not student_profile.has_free_access:
+            messages.error(request, "You don't have access to placement tests. Please contact your administrator.")
+            return redirect('student_dashboard')
+
+        # Ensure placement test approval exists
+        approval, created = CourseApproval.objects.get_or_create(
+            student=request.user,
+            course=None,  # Placement test
+            defaults={
+                'is_placement_test_paid': True,
+                'approved_by': None,
+                'payment_amount': 0.00,
+                'payment_reference': f'ORG_{student_profile.organization.id}_PLACEMENT_FREE',
+                'is_organization_student': True
+            }
+        )
+
+        return None  # Allow access
+
+    def handle_course_access(self, request, student_profile, view_kwargs):
+        """Handle course access for organization students"""
+        # Get course from view kwargs
+        course_id = view_kwargs.get('course_id')
+        course_slug = view_kwargs.get('slug')
+        
+        if not (course_id or course_slug):
+            return None
+
+        # Get the course
+        from courses.models import Course
+        try:
+            if course_id:
+                course = Course.objects.get(id=course_id)
+            else:
+                course = Course.objects.get(slug=course_slug)
+        except Course.DoesNotExist:
+            return None
+
+        # Check if student is assigned to this course through organization
+        if not StudentCourseAssignment.objects.filter(
+            student=request.user,
+            course=course,
+            organization=student_profile.organization,
+            is_active=True
+        ).exists():
+            messages.error(
+                request, 
+                f"You are not assigned to the course '{course.title}'. Please contact your administrator."
+            )
+            return redirect('student_dashboard')
+
+        # Ensure course approval exists for free access
+        approval, created = CourseApproval.objects.get_or_create(
+            student=request.user,
+            course=course,
+            defaults={
+                'is_placement_test_paid': True,
+                'approved_by': None,
+                'payment_amount': 0.00,
+                'payment_reference': f'ORG_{student_profile.organization.id}_COURSE_{course.id}_FREE',
+                'is_organization_student': True
+            }
+        )
+
+        return None 

@@ -1,0 +1,350 @@
+<!-- templates/accounts/organization_list.html -->
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .organization-card {
+        transition: transform 0.2s, box-shadow 0.2s;
+        border-left: 4px solid #007bff;
+    }
+    .organization-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    }
+    .org-header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+    }
+    .search-box {
+        border-radius: 25px;
+        border: 1px solid #dee2e6;
+    }
+    .filter-pill {
+        border-radius: 20px;
+        padding: 5px 15px;
+        border: 1px solid #dee2e6;
+        background: white;
+        color: #333;
+        text-decoration: none;
+        transition: all 0.2s;
+    }
+    .filter-pill:hover, .filter-pill.active {
+        background: #007bff;
+        color: white;
+        text-decoration: none;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow org-header">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-md-8">
+                            <h2 class="mb-0">
+                                <i class="fas fa-building"></i> Organization Management
+                            </h2>
+                            <p class="mb-0 mt-2 opacity-75">Manage corporate clients and their students</p>
+                        </div>
+                        <div class="col-md-4 text-end">
+                            <div class="btn-group">
+                                <a href="{% url 'create_organization' %}" class="btn btn-light">
+                                    <i class="fas fa-plus"></i> Add Organization
+                                </a>
+                                <a href="{% url 'create_organization_with_students' %}" class="btn btn-success">
+                                    <i class="fas fa-users"></i> Create with Students
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Search and Filter -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow">
+                <div class="card-body">
+                    <form method="get" class="row align-items-center">
+                        <div class="col-md-4">
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="fas fa-search"></i></span>
+                                <input type="text" name="search" class="form-control search-box" 
+                                       placeholder="Search organizations..." value="{{ search }}">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="d-flex gap-2">
+                                <a href="?status=" class="filter-pill {% if not status %}active{% endif %}">All</a>
+                                <a href="?status=active" class="filter-pill {% if status == 'active' %}active{% endif %}">Active</a>
+                                <a href="?status=inactive" class="filter-pill {% if status == 'inactive' %}active{% endif %}">Inactive</a>
+                            </div>
+                        </div>
+                        <div class="col-md-4 text-end">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-search"></i> Search
+                            </button>
+                            {% if search %}
+                            <a href="{% url 'organization_list' %}" class="btn btn-outline-secondary">
+                                <i class="fas fa-times"></i> Clear
+                            </a>
+                            {% endif %}
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Organizations Grid -->
+    {% if organizations %}
+    <div class="row">
+        {% for org in organizations %}
+        <div class="col-xl-4 col-lg-6 mb-4">
+            <div class="card organization-card h-100 shadow">
+                <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">{{ org.name }}</h5>
+                    <span class="badge {% if org.is_active %}bg-success{% else %}bg-secondary{% endif %}">
+                        {% if org.is_active %}Active{% else %}Inactive{% endif %}
+                    </span>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <p class="mb-1"><strong><i class="fas fa-user"></i> Contact:</strong> {{ org.contact_person }}</p>
+                        <p class="mb-1"><strong><i class="fas fa-envelope"></i> Email:</strong> {{ org.contact_email }}</p>
+                        {% if org.contact_phone %}
+                        <p class="mb-1"><strong><i class="fas fa-phone"></i> Phone:</strong> {{ org.contact_phone }}</p>
+                        {% endif %}
+                        {% if org.contact_position %}
+                        <p class="mb-1"><strong><i class="fas fa-briefcase"></i> Position:</strong> {{ org.contact_position }}</p>
+                        {% endif %}
+                    </div>
+
+                    <!-- Students Info -->
+                    <div class="mb-3">
+                        <div class="row text-center">
+                            <div class="col-6">
+                                <div class="border-end">
+                                    <h4 class="text-primary mb-0">
+                                        {% if org.get_active_students_count %}
+                                            {{ org.get_active_students_count }}
+                                        {% else %}
+                                            {{ org.students.count|default:0 }}
+                                        {% endif %}
+                                    </h4>
+                                    <small class="text-muted">Students</small>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <h4 class="text-info mb-0">
+                                    {% if org.number_of_students %}
+                                        {{ org.number_of_students }}
+                                    {% else %}
+                                        -
+                                    {% endif %}
+                                </h4>
+                                <small class="text-muted">Expected</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Subscription Info -->
+                    {% if org.start_date and org.end_date %}
+                    <div class="mb-3">
+                        <p class="mb-1"><strong><i class="fas fa-calendar"></i> Period:</strong></p>
+                        <small class="text-muted">
+                            {{ org.start_date|date:"M d, Y" }} - {{ org.end_date|date:"M d, Y" }}
+                        </small>
+                        <br>
+                        {% if org.is_subscription_active %}
+                            <span class="badge bg-success mt-1">Active Subscription</span>
+                        {% else %}
+                            <span class="badge bg-warning mt-1">Expired/Inactive</span>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+
+                    <div class="mb-2">
+                        <small class="text-muted">
+                            <i class="fas fa-clock"></i> Created: {{ org.created_at|date:"M d, Y" }}
+                        </small>
+                    </div>
+                </div>
+                <div class="card-footer bg-white">
+                    <div class="btn-group w-100" role="group">
+                        <a href="{% url 'organization_detail' org.id %}" 
+                           class="btn btn-outline-info btn-sm" title="View Details">
+                            <i class="fas fa-eye"></i>
+                        </a>
+                        <a href="{% url 'update_organization' org.id %}" 
+                           class="btn btn-outline-primary btn-sm" title="Edit">
+                            <i class="fas fa-edit"></i>
+                        </a>
+                        <a href="{% url 'update_organization_with_students' org.id %}" 
+                           class="btn btn-outline-success btn-sm" title="Manage Students">
+                            <i class="fas fa-users"></i>
+                        </a>
+                        <a href="{% url 'set_organization_period' org.id %}" 
+                           class="btn btn-outline-warning btn-sm" title="Set Period">
+                            <i class="fas fa-calendar"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Pagination -->
+    {% if organizations.has_other_pages %}
+    <div class="row">
+        <div class="col-12">
+            <nav aria-label="Organizations pagination">
+                <ul class="pagination justify-content-center">
+                    {% if organizations.has_previous %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ organizations.previous_page_number }}{% if search %}&search={{ search }}{% endif %}{% if status %}&status={{ status }}{% endif %}">
+                            <i class="fas fa-chevron-left"></i> Previous
+                        </a>
+                    </li>
+                    {% endif %}
+                    
+                    {% for i in organizations.paginator.page_range %}
+                    {% if organizations.number == i %}
+                    <li class="page-item active">
+                        <span class="page-link">{{ i }}</span>
+                    </li>
+                    {% else %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ i }}{% if search %}&search={{ search }}{% endif %}{% if status %}&status={{ status }}{% endif %}">{{ i }}</a>
+                    </li>
+                    {% endif %}
+                    {% endfor %}
+                    
+                    {% if organizations.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ organizations.next_page_number }}{% if search %}&search={{ search }}{% endif %}{% if status %}&status={{ status }}{% endif %}">
+                            Next <i class="fas fa-chevron-right"></i>
+                        </a>
+                    </li>
+                    {% endif %}
+                </ul>
+            </nav>
+        </div>
+    </div>
+    {% endif %}
+
+    {% else %}
+    <!-- Empty State -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card shadow">
+                <div class="card-body text-center py-5">
+                    <i class="fas fa-building fa-4x text-muted mb-4"></i>
+                    <h4 class="text-muted">No Organizations Found</h4>
+                    {% if search %}
+                    <p class="text-muted">No organizations match your search criteria.</p>
+                    <a href="{% url 'organization_list' %}" class="btn btn-outline-primary">
+                        <i class="fas fa-list"></i> Show All Organizations
+                    </a>
+                    {% else %}
+                    <p class="text-muted">Start by creating your first organization.</p>
+                    <div class="mt-3">
+                        <a href="{% url 'create_organization' %}" class="btn btn-outline-primary me-2">
+                            <i class="fas fa-plus"></i> Create Organization
+                        </a>
+                        <a href="{% url 'create_organization_with_students' %}" class="btn btn-primary">
+                            <i class="fas fa-users"></i> Create with Students
+                        </a>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Statistics Summary -->
+    {% if organizations %}
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="card shadow">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0"><i class="fas fa-chart-bar"></i> Quick Statistics</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-md-3">
+                            <h4 class="text-primary">{{ organizations|length }}</h4>
+                            <p class="mb-0">Total Organizations</p>
+                        </div>
+                        <div class="col-md-3">
+                            <h4 class="text-success">
+                                {% with active_count=0 %}
+                                    {% for org in organizations %}
+                                        {% if org.is_active %}
+                                            {% with active_count=active_count|add:1 %}{% endwith %}
+                                        {% endif %}
+                                    {% endfor %}
+                                    {{ active_count }}
+                                {% endwith %}
+                            </h4>
+                            <p class="mb-0">Active Organizations</p>
+                        </div>
+                        <div class="col-md-3">
+                            <h4 class="text-info">
+                                {% with total_students=0 %}
+                                    {% for org in organizations %}
+                                        {% with total_students=total_students|add:org.students.count %}{% endwith %}
+                                    {% endfor %}
+                                    {{ total_students }}
+                                {% endwith %}
+                            </h4>
+                            <p class="mb-0">Total Students</p>
+                        </div>
+                        <div class="col-md-3">
+                            <h4 class="text-warning">
+                                {% with active_subs=0 %}
+                                    {% for org in organizations %}
+                                        {% if org.is_subscription_active %}
+                                            {% with active_subs=active_subs|add:1 %}{% endwith %}
+                                        {% endif %}
+                                    {% endfor %}
+                                    {{ active_subs }}
+                                {% endwith %}
+                            </h4>
+                            <p class="mb-0">Active Subscriptions</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Auto-submit search form on enter
+    const searchInput = document.querySelector('input[name="search"]');
+    if (searchInput) {
+        searchInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                this.closest('form').submit();
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

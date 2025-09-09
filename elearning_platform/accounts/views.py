@@ -4,16 +4,18 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib import messages
 from django.urls import reverse
 from django.utils import timezone
-from django.db.models import Q
+from django.db.models import Q, Count
 from django.core.paginator import Paginator, PageNotAnInteger, EmptyPage
 
 from courses.models import Assignment, Course, CourseMaterial, CourseProgress
 from events.forms import EventForm
 from events.models import TimeOption
  
-from .models import CoursePeriod, Organization, User, StudentProfile, PaymentProof
+from .models import CoursePeriod, Organization, StudentCourseAssignment, User, StudentProfile, PaymentProof
 from .forms import (
     CoursePeriodForm,
+    EnhancedOrganizationForm,
+    EnhancedStudentCreationForm,
     PasswordChangeForm,
     StudentCreationForm,
     StudentProfileUpdateForm,
@@ -65,6 +67,10 @@ from django.contrib.auth.decorators import login_required
 from django.utils import timezone
 import json
 import logging
+from django.db import transaction
+from django.views.decorators.http import require_http_methods
+
+
 
 logger = logging.getLogger(__name__)
 
@@ -1037,23 +1043,29 @@ def create_organization(request):
 @login_required
 @user_passes_test(is_admin)
 def update_organization(request, organization_id):
-    """View for admin to update an organization"""
+    """View for updating organization information"""
     organization = get_object_or_404(Organization, id=organization_id)
     
     if request.method == 'POST':
         form = OrganizationForm(request.POST, instance=organization)
         if form.is_valid():
-            form.save()
-            messages.success(request, f"Organization '{organization.name}' updated successfully.")
-            return redirect('admin_dashboard')
+            updated_org = form.save()
+            messages.success(request, f"Organization '{updated_org.name}' updated successfully.")
+            return redirect('admin_dashboard')  # or redirect to organization detail
+        else:
+            messages.error(request, "Please correct the errors below.")
     else:
+        # Pre-populate form with existing organization data
         form = OrganizationForm(instance=organization)
     
-    return render(request, 'accounts/organization_form.html', {
+    context = {
         'form': form,
         'organization': organization,
-        'title': 'Update Organization'
-    })
+        'title': f'Update Organization: {organization.name}',
+        'action': 'update'
+    }
+    
+    return render(request, 'accounts/update_organization_with_students.html', context)
 
 @login_required
 @user_passes_test(is_admin)
@@ -1088,9 +1100,9 @@ def set_organization_period(request, organization_id):
 @login_required
 @user_passes_test(is_admin)
 def create_student(request):
-    """View for admin to create a student account"""
+    """Enhanced view for admin to create a student account with organization features"""
     if request.method == 'POST':
-        form = StudentCreationForm(request.POST)
+        form = EnhancedStudentCreationForm(request.POST)
         if form.is_valid():
             # Get form data
             email = form.cleaned_data.get('email')
@@ -1098,41 +1110,108 @@ def create_student(request):
             first_name = form.cleaned_data.get('first_name')
             last_name = form.cleaned_data.get('last_name')
             organization = form.cleaned_data.get('organization')
+            courses = form.cleaned_data.get('courses', [])
             
-            # Create user with student type
-            user = User.objects.create_user(
-                username=email,
-                email=email,
-                password=password,
-                first_name=first_name,
-                last_name=last_name,
-                user_type='student'
-            )
-            
-            # Create student profile and connect to organization if selected
-            student_profile, created = StudentProfile.objects.get_or_create(user=user)
-            if organization:
-                student_profile.organization = organization
-                student_profile.save()
-                
-                # If student is from an organization, exempt from placement test payment
-                if organization.is_subscription_active:
-                    # Automatically create a placement test approval
-                    CourseApproval.objects.create(
-                        student=user,
-                        is_placement_test_paid=True,
-                        approved_by=request.user,
-                        approval_date=timezone.now()
+            try:
+                with transaction.atomic():
+                    # Create user with student type
+                    user = User.objects.create_user(
+                        username=email,
+                        email=email,
+                        password=password,
+                        first_name=first_name,
+                        last_name=last_name,
+                        user_type='student'
                     )
-            
-            messages.success(request, f"Student account for {user.get_full_name()} created successfully.")
-            return redirect('admin_dashboard')
+                    
+                    # Create student profile
+                    student_profile_data = {
+                        'user': user,
+                        'student_id': form.cleaned_data.get('student_id'),
+                        'proficiency_level': form.cleaned_data.get('proficiency_level'),
+                        'assigned_teacher': form.cleaned_data.get('assigned_teacher'),
+                    }
+                    
+                    # Add enhanced fields if they exist
+                    if organization:
+                        student_profile_data['organization'] = organization
+                        
+                        # Check if enhanced fields exist and set them
+                        if hasattr(StudentProfile, 'has_free_access'):
+                            student_profile_data['has_free_access'] = True
+                        if hasattr(StudentProfile, 'is_active'):
+                            student_profile_data['is_active'] = True
+                    
+                    student_profile = StudentProfile.objects.create(**student_profile_data)
+                    
+                    # Handle organization-specific logic
+                    if organization:
+                        # Create placement test approval for organization students
+                        CourseApproval.objects.create(
+                            student=user,
+                            is_placement_test_paid=True,
+                            approved_by=request.user,
+                            approval_date=timezone.now(),
+                            payment_amount=0.00,
+                            payment_reference=f'ORG_{organization.id}_PLACEMENT_FREE',
+                            is_organization_student=True
+                        )
+                        
+                        # Create course assignments if courses are selected and model exists
+                        try:
+                            from .models import StudentCourseAssignment
+                            for course in courses:
+                                StudentCourseAssignment.objects.create(
+                                    student=user,
+                                    course=course,
+                                    organization=organization,
+                                    assigned_by=request.user
+                                )
+                        except ImportError:
+                            # StudentCourseAssignment model doesn't exist yet
+                            pass
+                    else:
+                        # For non-organization students, create basic approval if needed
+                        if not CourseApproval.objects.filter(student=user, course=None).exists():
+                            CourseApproval.objects.create(
+                                student=user,
+                                is_placement_test_paid=False,  # They need to pay
+                                approved_by=request.user,
+                                approval_date=timezone.now()
+                            )
+                    
+                    # Send notification
+                    try:
+                        from notifications.admin_notifications import new_user_registration_notification
+                        new_user_registration_notification(user)
+                    except ImportError:
+                        pass  # Notifications not set up yet
+                    
+                    messages.success(
+                        request, 
+                        f"Student account for {user.get_full_name()} created successfully."
+                        + (f" Organization: {organization.name}" if organization else "")
+                        + (f" Courses assigned: {len(courses)}" if courses else "")
+                    )
+                    return redirect('admin_dashboard')
+                    
+            except Exception as e:
+                messages.error(request, f"Error creating student: {str(e)}")
+        else:
+            messages.error(request, "Please correct the errors below.")
     else:
-        form = StudentCreationForm()
+        form = EnhancedStudentCreationForm()
     
-    return render(request, 'accounts/create_student.html', {
+    # Get context data
+    context = {
         'form': form,
-    })
+        'organizations': Organization.objects.filter(is_active=True),
+        'courses': Course.objects.filter(is_active=True),
+        'teachers': User.objects.filter(user_type='teacher', is_active=True),
+        'title': 'Create Student Account'
+    }
+    
+    return render(request, 'accounts/create_student.html', context)
 
 @login_required
 @user_passes_test(is_admin)
@@ -1914,3 +1993,700 @@ def admin_session_management(request):
     }
     
     return render(request, 'accounts/admin_session_management.html', context)
+
+
+
+
+@login_required
+@user_passes_test(is_admin)
+def create_organization_with_students(request):
+    """Enhanced view for creating organization with students"""
+    
+    if request.method == 'POST':
+        organization_form = EnhancedOrganizationForm(request.POST)
+        
+        # Get student data from POST
+        students_data = []
+        student_count = int(request.POST.get('student_count', 0))
+        
+        for i in range(student_count):
+            if request.POST.get(f'student_{i}_email'):
+                student_data = {
+                    'email': request.POST.get(f'student_{i}_email'),
+                    'password': request.POST.get(f'student_{i}_password'),
+                    'first_name': request.POST.get(f'student_{i}_first_name'),
+                    'last_name': request.POST.get(f'student_{i}_last_name'),
+                    'student_id': request.POST.get(f'student_{i}_student_id'),
+                    'proficiency_level': request.POST.get(f'student_{i}_proficiency_level'),
+                    'assigned_teacher': request.POST.get(f'student_{i}_assigned_teacher'),
+                    'courses': request.POST.getlist(f'student_{i}_courses'),
+                }
+                students_data.append(student_data)
+        
+        if organization_form.is_valid():
+            try:
+                with transaction.atomic():
+                    # Create organization
+                    organization = organization_form.save()
+                    
+                    # Create students
+                    created_students = []
+                    for student_data in students_data:
+                        if student_data['email']:  # Only create if email is provided
+                            created_student = create_organization_student(
+                                organization, student_data, request.user
+                            )
+                            if created_student:
+                                created_students.append(created_student)
+                    
+                    # Update organization student count
+                    organization.number_of_students = len(created_students)
+                    organization.save()
+                    
+                    messages.success(
+                        request, 
+                        f"Organization '{organization.name}' created successfully with {len(created_students)} students."
+                    )
+                    return redirect('admin_dashboard')
+                    
+            except Exception as e:
+                messages.error(request, f"Error creating organization: {str(e)}")
+        else:
+            messages.error(request, "Please correct the errors in the organization form.")
+    
+    else:
+        organization_form = EnhancedOrganizationForm()
+    
+    # Get available courses and teachers for the form
+    courses = Course.objects.filter(is_active=True)
+    teachers = User.objects.filter(user_type='teacher', is_active=True)
+    
+    context = {
+        'organization_form': organization_form,
+        'courses': courses,
+        'teachers': teachers,
+        'title': 'Create Organization with Students'
+    }
+    
+    return render(request, 'accounts/create_organization_with_students.html', context)
+
+
+# accounts/views.py - Add this missing view
+
+@login_required
+@user_passes_test(is_admin)
+def update_organization_with_students(request, organization_id):
+    """View for updating organization and managing students - simplified version"""
+    
+    organization = get_object_or_404(Organization, id=organization_id)
+    students = StudentProfile.objects.filter(organization=organization).select_related(
+        'user', 'assigned_teacher'
+    )
+    
+    if request.method == 'POST':
+        action = request.POST.get('action')
+        
+        if action == 'update_organization':
+            # Handle organization update
+            org_form = OrganizationForm(request.POST, instance=organization)
+            if org_form.is_valid():
+                org_form.save()
+                messages.success(request, f"Organization '{organization.name}' updated successfully.")
+                return redirect('update_organization_with_students', organization_id=organization.id)
+        
+        elif action == 'add_student':
+            # Handle adding new student
+            try:
+                email = request.POST.get('new_student_email')
+                password = request.POST.get('new_student_password') 
+                first_name = request.POST.get('new_student_first_name')
+                last_name = request.POST.get('new_student_last_name')
+                student_id = request.POST.get('new_student_student_id')
+                proficiency_level = request.POST.get('new_student_proficiency_level')
+                assigned_teacher_id = request.POST.get('new_student_assigned_teacher')
+                
+                if email and password and first_name and last_name:
+                    # Create user
+                    user = User.objects.create_user(
+                        username=email,
+                        email=email,
+                        password=password,
+                        first_name=first_name,
+                        last_name=last_name,
+                        user_type='student'
+                    )
+                    
+                    # Get teacher if provided
+                    teacher = None
+                    if assigned_teacher_id:
+                        try:
+                            teacher = User.objects.get(id=assigned_teacher_id, user_type='teacher')
+                        except User.DoesNotExist:
+                            pass
+                    
+                    # Create student profile
+                    student_profile_data = {
+                        'user': user,
+                        'organization': organization,
+                        'student_id': student_id,
+                        'proficiency_level': proficiency_level,
+                        'assigned_teacher': teacher,
+                    }
+                    
+                    # Add enhanced fields if they exist
+                    if hasattr(StudentProfile, 'has_free_access'):
+                        student_profile_data['has_free_access'] = True
+                    if hasattr(StudentProfile, 'is_active'):
+                        student_profile_data['is_active'] = True
+                    
+                    StudentProfile.objects.create(**student_profile_data)
+                    
+                    # Create placement test approval
+                    CourseApproval.objects.create(
+                        student=user,
+                        is_placement_test_paid=True,
+                        approved_by=request.user,
+                        approval_date=timezone.now(),
+                        payment_amount=0.00,
+                        payment_reference=f'ORG_{organization.id}_PLACEMENT_FREE'
+                    )
+                    
+                    messages.success(request, f"Student '{user.get_full_name()}' added successfully.")
+                else:
+                    messages.error(request, "Please fill in all required fields.")
+                    
+            except Exception as e:
+                messages.error(request, f"Error adding student: {str(e)}")
+        
+        elif action == 'update_student':
+            # Handle updating existing student
+            student_profile_id = request.POST.get('student_id')
+            try:
+                student_profile = StudentProfile.objects.get(id=student_profile_id, organization=organization)
+                
+                # Update user info
+                student_profile.user.first_name = request.POST.get('first_name', student_profile.user.first_name)
+                student_profile.user.last_name = request.POST.get('last_name', student_profile.user.last_name)
+                student_profile.user.save()
+                
+                # Update profile info
+                student_profile.student_id = request.POST.get('student_id_field', student_profile.student_id)
+                student_profile.proficiency_level = request.POST.get('proficiency_level', student_profile.proficiency_level)
+                
+                # Update teacher assignment
+                teacher_id = request.POST.get('assigned_teacher')
+                if teacher_id:
+                    try:
+                        teacher = User.objects.get(id=teacher_id, user_type='teacher')
+                        student_profile.assigned_teacher = teacher
+                    except User.DoesNotExist:
+                        pass
+                else:
+                    student_profile.assigned_teacher = None
+                
+                student_profile.save()
+                messages.success(request, f"Student '{student_profile.user.get_full_name()}' updated successfully.")
+                
+            except StudentProfile.DoesNotExist:
+                messages.error(request, "Student not found.")
+            except Exception as e:
+                messages.error(request, f"Error updating student: {str(e)}")
+        
+        elif action == 'delete_student':
+            # Handle deleting student
+            student_profile_id = request.POST.get('student_id')
+            try:
+                student_profile = StudentProfile.objects.get(id=student_profile_id, organization=organization)
+                student_name = student_profile.user.get_full_name()
+                
+                # Delete the user account (this will cascade to StudentProfile)
+                student_profile.user.delete()
+                
+                messages.success(request, f"Student '{student_name}' deleted successfully.")
+            except StudentProfile.DoesNotExist:
+                messages.error(request, "Student not found.")
+            except Exception as e:
+                messages.error(request, f"Error deleting student: {str(e)}")
+        
+        return redirect('update_organization_with_students', organization_id=organization.id)
+    
+    else:
+        # GET request - show the form
+        org_form = OrganizationForm(instance=organization)
+    
+    # Get available courses and teachers
+    courses = Course.objects.filter(is_active=True)
+    teachers = User.objects.filter(user_type='teacher', is_active=True)
+    
+    context = {
+        'organization': organization,
+        'organization_form': org_form,
+        'students': students,
+        'courses': courses,
+        'teachers': teachers,
+        'title': f'Manage Organization: {organization.name}'
+    }
+    
+    return render(request, 'accounts/update_organization_with_students.html', context)
+
+
+def create_organization_student(organization, student_data, created_by):
+    """Helper function to create a student for an organization"""
+    
+    # Check if email already exists
+    if User.objects.filter(email=student_data['email']).exists():
+        raise ValueError(f"Email {student_data['email']} already exists")
+    
+    # Create user
+    user = User.objects.create_user(
+        username=student_data['email'],
+        email=student_data['email'],
+        password=student_data['password'],
+        first_name=student_data['first_name'],
+        last_name=student_data['last_name'],
+        user_type='student'
+    )
+    
+    # Create student profile
+    teacher = None
+    if student_data.get('assigned_teacher'):
+        try:
+            teacher = User.objects.get(id=student_data['assigned_teacher'], user_type='teacher')
+        except User.DoesNotExist:
+            pass
+    
+    student_profile = StudentProfile.objects.create(
+        user=user,
+        student_id=student_data.get('student_id'),
+        proficiency_level=student_data.get('proficiency_level'),
+        assigned_teacher=teacher,
+        organization=organization,
+        has_free_access=True
+    )
+    
+    # Create course assignments
+    course_ids = student_data.get('courses', [])
+    for course_id in course_ids:
+        try:
+            course = Course.objects.get(id=course_id)
+            assignment = StudentCourseAssignment.objects.create(
+                student=user,
+                course=course,
+                organization=organization,
+                assigned_by=created_by
+            )
+        except Course.DoesNotExist:
+            continue
+    
+    # Create placement test approval for organization students
+    CourseApproval.objects.create(
+        student=user,
+        is_placement_test_paid=True,
+        approved_by=created_by,
+        approval_date=timezone.now(),
+        payment_amount=0.00,
+        payment_reference=f'ORG_{organization.id}_PLACEMENT_FREE',
+        is_organization_student=True
+    )
+    
+    return student_profile
+
+
+def update_organization_student(student_profile, post_data, updated_by):
+    """Helper function to update a student's information"""
+    
+    # Update basic info
+    student_profile.user.first_name = post_data.get('first_name', student_profile.user.first_name)
+    student_profile.user.last_name = post_data.get('last_name', student_profile.user.last_name)
+    student_profile.user.save()
+    
+    # Update profile
+    student_profile.student_id = post_data.get('student_id', student_profile.student_id)
+    student_profile.proficiency_level = post_data.get('proficiency_level', student_profile.proficiency_level)
+    
+    # Update teacher assignment
+    teacher_id = post_data.get('assigned_teacher')
+    if teacher_id:
+        try:
+            teacher = User.objects.get(id=teacher_id, user_type='teacher')
+            student_profile.assigned_teacher = teacher
+        except User.DoesNotExist:
+            pass
+    else:
+        student_profile.assigned_teacher = None
+    
+    student_profile.save()
+    
+    # Update course assignments
+    course_ids = post_data.getlist('courses')
+    
+    # Remove existing assignments
+    StudentCourseAssignment.objects.filter(student=student_profile.user).delete()
+    
+    # Add new assignments
+    for course_id in course_ids:
+        try:
+            course = Course.objects.get(id=course_id)
+            StudentCourseAssignment.objects.create(
+                student=student_profile.user,
+                course=course,
+                organization=student_profile.organization,
+                assigned_by=updated_by
+            )
+        except Course.DoesNotExist:
+            continue
+
+@login_required
+@user_passes_test(is_admin)
+def organization_list(request):
+    """View to list all organizations with student counts"""
+    
+    search = request.GET.get('search', '')
+    status = request.GET.get('status', '')
+    
+    organizations = Organization.objects.annotate(
+        student_count=Count('students')
+    ).order_by('-created_at')
+    
+    if search:
+        organizations = organizations.filter(
+            Q(name__icontains=search) |
+            Q(contact_person__icontains=search) |
+            Q(contact_email__icontains=search)
+        )
+    
+    if status == 'active':
+        organizations = organizations.filter(is_active=True)
+    elif status == 'inactive':
+        organizations = organizations.filter(is_active=False)
+    
+    # Paginate results
+    paginator = Paginator(organizations, 25)
+    page = request.GET.get('page')
+    organizations = paginator.get_page(page)
+    
+    context = {
+        'organizations': organizations,
+        'search': search,
+        'status': status,
+        'title': 'Organizations'
+    }
+    
+    return render(request, 'accounts/organization_list.html', context)
+
+
+@login_required
+@user_passes_test(is_admin)
+def organization_detail(request, organization_id):
+    """View to show detailed organization information with student management"""
+    
+    organization = get_object_or_404(Organization, id=organization_id)
+    
+    # Get students safely - remove prefetch for non-existent relationship
+    students = StudentProfile.objects.filter(organization=organization).select_related(
+        'user', 'assigned_teacher'
+    )
+    
+    # Get statistics - only use fields that exist
+    stats = {
+        'total_students': students.count(),
+        'students_with_teachers': students.exclude(assigned_teacher=None).count(),
+    }
+    
+    # Add enhanced statistics only if fields exist
+    try:
+        stats['active_students'] = students.filter(is_active=True).count()
+    except:
+        stats['active_students'] = students.count()  # Fallback if is_active doesn't exist
+    
+    # Only add course assignment stats if StudentCourseAssignment model exists
+    try:
+        from .models import StudentCourseAssignment
+        stats['total_course_assignments'] = StudentCourseAssignment.objects.filter(
+            organization=organization, is_active=True
+        ).count()
+        stats['unique_courses'] = StudentCourseAssignment.objects.filter(
+            organization=organization, is_active=True
+        ).values('course').distinct().count()
+    except (ImportError, AttributeError):
+        # StudentCourseAssignment model doesn't exist yet
+        stats['total_course_assignments'] = 0
+        stats['unique_courses'] = 0
+    
+    context = {
+        'organization': organization,
+        'students': students,
+        'stats': stats,
+        'title': f'Organization: {organization.name}'
+    }
+    
+    return render(request, 'accounts/organization_detail.html', context)
+
+@login_required
+@user_passes_test(is_admin)
+@require_http_methods(["POST"])
+def bulk_assign_courses(request, organization_id):
+    """View to bulk assign courses to multiple students in an organization"""
+    
+    organization = get_object_or_404(Organization, id=organization_id)
+    
+    student_ids = request.POST.getlist('student_ids')
+    course_ids = request.POST.getlist('course_ids')
+    
+    if not student_ids or not course_ids:
+        messages.error(request, "Please select both students and courses.")
+        return redirect('organization_detail', organization_id=organization.id)
+    
+    try:
+        with transaction.atomic():
+            success_count = 0
+            
+            for student_id in student_ids:
+                try:
+                    student = User.objects.get(id=student_id, user_type='student')
+                    
+                    for course_id in course_ids:
+                        try:
+                            course = Course.objects.get(id=course_id)
+                            
+                            # Create assignment if it doesn't exist
+                            assignment, created = StudentCourseAssignment.objects.get_or_create(
+                                student=student,
+                                course=course,
+                                defaults={
+                                    'organization': organization,
+                                    'assigned_by': request.user,
+                                    'is_active': True
+                                }
+                            )
+                            
+                            if created:
+                                success_count += 1
+                                
+                        except Course.DoesNotExist:
+                            continue
+                            
+                except User.DoesNotExist:
+                    continue
+            
+            messages.success(
+                request, 
+                f"Successfully created {success_count} course assignments."
+            )
+            
+    except Exception as e:
+        messages.error(request, f"Error during bulk assignment: {str(e)}")
+    
+    return redirect('organization_detail', organization_id=organization.id)
+
+
+@login_required
+@user_passes_test(is_admin)
+def toggle_organization_status(request, organization_id):
+    """View to toggle organization active status"""
+    
+    organization = get_object_or_404(Organization, id=organization_id)
+    organization.is_active = not organization.is_active
+    organization.save()
+    
+    status = "activated" if organization.is_active else "deactivated"
+    messages.success(request, f"Organization '{organization.name}' has been {status}.")
+    
+    return redirect('organization_list')
+
+
+# AJAX Views for dynamic form management
+
+@login_required
+@user_passes_test(is_admin)
+def get_student_courses_ajax(request, student_id):
+    """AJAX view to get courses assigned to a specific student"""
+    
+    try:
+        student = User.objects.get(id=student_id, user_type='student')
+        assignments = StudentCourseAssignment.objects.filter(
+            student=student, is_active=True
+        ).select_related('course')
+        
+        courses_data = [
+            {
+                'id': assignment.course.id,
+                'title': assignment.course.title,
+                'assigned_date': assignment.assigned_date.strftime('%Y-%m-%d')
+            }
+            for assignment in assignments
+        ]
+        
+        return JsonResponse({'courses': courses_data})
+        
+    except User.DoesNotExist:
+        return JsonResponse({'error': 'Student not found'}, status=404)
+
+
+@login_required
+@user_passes_test(is_admin)
+def validate_student_email_ajax(request):
+    """AJAX view to validate if student email is available"""
+    
+    email = request.GET.get('email', '')
+    student_id = request.GET.get('student_id', '')  # For updates
+    
+    if not email:
+        return JsonResponse({'available': False, 'message': 'Email is required'})
+    
+    # Check if email exists for a different user
+    existing_user = User.objects.filter(email=email)
+    if student_id:
+        existing_user = existing_user.exclude(id=student_id)
+    
+    if existing_user.exists():
+        return JsonResponse({
+            'available': False, 
+            'message': 'This email is already registered'
+        })
+    
+    return JsonResponse({'available': True, 'message': 'Email is available'})
+
+
+# Enhanced middleware to check organization student access
+
+def check_organization_student_access(user, course=None, placement_test=False):
+    """Helper function to check if organization student has free access"""
+    
+    if not hasattr(user, 'student_profile') or not user.student_profile.organization:
+        return False
+    
+    organization = user.student_profile.organization
+    
+    # Check if organization subscription is active
+    if not organization.is_subscription_active:
+        return False
+    
+    # For placement test access
+    if placement_test:
+        return user.student_profile.has_free_access
+    
+    # For course access
+    if course:
+        return StudentCourseAssignment.objects.filter(
+            student=user,
+            course=course,
+            organization=organization,
+            is_active=True
+        ).exists()
+    
+    return user.student_profile.has_free_access
+
+
+# Views for students to access their organization benefits
+
+@login_required
+def student_organization_dashboard(request):
+    """Dashboard view for organization students to see their benefits"""
+    
+    if not hasattr(request.user, 'student_profile') or not request.user.student_profile.organization:
+        messages.error(request, "You are not part of an organization.")
+        return redirect('student_dashboard')
+    
+    student_profile = request.user.student_profile
+    organization = student_profile.organization
+    
+    # Get assigned courses
+    course_assignments = StudentCourseAssignment.objects.filter(
+        student=request.user,
+        organization=organization,
+        is_active=True
+    ).select_related('course')
+    
+    # Check placement test access
+    placement_test_access = CourseApproval.objects.filter(
+        student=request.user,
+        is_placement_test_paid=True
+    ).exists()
+    
+    # Get course progress if any
+    from courses.models import CourseProgress
+    course_progress = CourseProgress.objects.filter(
+        user=request.user
+    ).select_related('course')
+    
+    context = {
+        'organization': organization,
+        'student_profile': student_profile,
+        'course_assignments': course_assignments,
+        'placement_test_access': placement_test_access,
+        'course_progress': course_progress,
+        'has_free_access': student_profile.has_free_access,
+        'title': f'My Organization: {organization.name}'
+    }
+    
+    return render(request, 'accounts/student_organization_dashboard.html', context)
+
+@login_required
+@user_passes_test(is_admin)
+def get_student_data_ajax(request, student_id):
+    """AJAX view to get student data for editing - handles both User ID and StudentProfile ID"""
+    try:
+        # First try to get by StudentProfile ID
+        try:
+            student_profile = StudentProfile.objects.get(id=student_id)
+        except StudentProfile.DoesNotExist:
+            # If not found, try to get by User ID (in case student_id is actually user.id)
+            try:
+                user = User.objects.get(id=student_id, user_type='student')
+                student_profile = user.student_profile
+            except (User.DoesNotExist, AttributeError):
+                return JsonResponse({'error': 'Student not found'}, status=404)
+        
+        # Build response data with safe field access
+        data = {
+            'id': student_profile.id,
+            'user_id': student_profile.user.id,
+            'first_name': student_profile.user.first_name,
+            'last_name': student_profile.user.last_name,
+            'email': student_profile.user.email,
+            'student_id': student_profile.student_id or '',
+            'proficiency_level': student_profile.proficiency_level or '',
+            'assigned_teacher': student_profile.assigned_teacher.id if student_profile.assigned_teacher else None,
+            'organization': student_profile.organization.id if hasattr(student_profile, 'organization') and student_profile.organization else None,
+            'courses': [],  # Will be populated below
+        }
+        
+        # Add enhanced fields if they exist
+        if hasattr(student_profile, 'has_free_access'):
+            data['has_free_access'] = student_profile.has_free_access
+        if hasattr(student_profile, 'is_active'):
+            data['is_active'] = student_profile.is_active
+        if hasattr(student_profile, 'enrollment_date'):
+            data['enrollment_date'] = student_profile.enrollment_date.isoformat() if student_profile.enrollment_date else None
+            
+        # Get course assignments if StudentCourseAssignment model exists
+        try:
+            from .models import StudentCourseAssignment
+            course_assignments = StudentCourseAssignment.objects.filter(
+                student=student_profile.user, is_active=True
+            ).select_related('course')
+            data['courses'] = [
+                {
+                    'id': assignment.course.id,
+                    'title': assignment.course.title,
+                    'assigned_date': assignment.assigned_date.isoformat()
+                }
+                for assignment in course_assignments
+            ]
+        except (ImportError, AttributeError):
+            # StudentCourseAssignment model doesn't exist yet
+            data['courses'] = []
+        
+        return JsonResponse(data)
+        
+    except Exception as e:
+        # Log the error for debugging
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.error(f"Error in get_student_data_ajax: {str(e)}")
+        
+        return JsonResponse({
+            'error': 'Error loading student data',
+            'details': str(e) if request.user.is_superuser else 'Please try again'
+        }, status=500)

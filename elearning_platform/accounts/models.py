@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 from django.contrib.auth.models import AbstractUser
 from django.utils import timezone
@@ -114,7 +115,6 @@ class CoursePeriod(models.Model):
 
 
 class Organization(models.Model):
-    """Model for organizations purchasing courses for their employees"""
     name = models.CharField(max_length=255)
     contact_person = models.CharField(max_length=255)
     contact_email = models.EmailField()
@@ -123,43 +123,54 @@ class Organization(models.Model):
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    start_date = models.DateField(blank=True, null=True)
+    end_date = models.DateField(blank=True, null=True)
     
-    # New fields for period management
-    start_date = models.DateField(null=True, blank=True)
-    end_date = models.DateField(null=True, blank=True)
+    # New fields for enhanced functionality
+    number_of_students = models.PositiveIntegerField(default=0, help_text="Total number of students in this organization")
+    
+    class Meta:
+        verbose_name = "Organization"
+        verbose_name_plural = "Organizations"
+        ordering = ['-created_at']
     
     def __str__(self):
         return self.name
     
     @property
     def is_subscription_active(self):
-        """Check if the organization's subscription is active"""
+        """Check if organization subscription is active"""
         if not self.start_date or not self.end_date:
             return False
-    
-        from django.utils import timezone
         today = timezone.now().date()
+        return self.start_date <= today <= self.end_date
     
-        # A subscription is active if today is between start_date and end_date (inclusive)
-        return self.is_active and self.start_date <= today <= self.end_date
+    def get_active_students_count(self):
+        """Get count of active students in this organization"""
+        return self.students.filter(is_active=True).count()
     
+    def get_total_students_count(self):
+        """Get total count of students in this organization"""
+        return self.students.count()
     
 
 class StudentProfile(models.Model):
-    """
-    Extended profile model for student users
-    Stores additional information about students beyond the base User model
-    """
-    PROFICIENCY_LEVELS = (
+    PROFICIENCY_LEVELS = [
         ('beginner', 'Beginner'),
         ('intermediate', 'Intermediate'),
         ('advanced', 'Advanced'),
-    )
+    ]
     
-    user = models.OneToOneField(
-        User, 
-        on_delete=models.CASCADE, 
-        related_name='student_profile'
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='student_profile')
+    student_id = models.CharField(max_length=20, unique=True, null=True, blank=True)
+    proficiency_level = models.CharField(max_length=20, choices=PROFICIENCY_LEVELS, null=True, blank=True)
+    assigned_teacher = models.ForeignKey(
+        settings.AUTH_USER_MODEL, 
+        on_delete=models.SET_NULL, 
+        null=True, 
+        blank=True, 
+        related_name='assigned_students',
+        limit_choices_to={'user_type': 'teacher'}
     )
     organization = models.ForeignKey(
         Organization, 
@@ -168,61 +179,63 @@ class StudentProfile(models.Model):
         blank=True, 
         related_name='students'
     )
-    proficiency_level = models.CharField(
-        max_length=20,
-        choices=PROFICIENCY_LEVELS,
-        blank=True, 
-        null=True
-    )
-    assigned_teacher = models.ForeignKey(
-        User,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name='assigned_students',
-        limit_choices_to={'user_type': 'teacher'}
-    )
-    student_id = models.CharField(
-        max_length=20, 
-        blank=True, 
-        null=True,
-        unique=True
-    )
     
-    def __str__(self):
-        """String representation of the student profile"""
-        return f"{self.user.get_full_name()}'s Profile"
+    # New fields for enhanced organization integration
+    has_free_access = models.BooleanField(default=False, help_text="Student has free access to placement test and assigned courses")
+    enrollment_date = models.DateTimeField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
     
     class Meta:
-        """Meta options for the StudentProfile model"""
         verbose_name = "Student Profile"
         verbose_name_plural = "Student Profiles"
         ordering = ['user__first_name', 'user__last_name']
     
-    def get_full_name(self):
-        """Returns the student's full name"""
-        return self.user.get_full_name()
+    def __str__(self):
+        return f"{self.user.get_full_name()} ({self.student_id or 'No ID'})"
     
-    def get_courses(self):
+    def save(self, *args, **kwargs):
+        # If student belongs to an active organization, grant free access
+        if self.organization and self.organization.is_subscription_active:
+            self.has_free_access = True
+        super().save(*args, **kwargs)
+    
+    def get_enrolled_courses(self):
         """Returns a queryset of courses this student is enrolled in"""
         return self.user.course_periods.all().values_list('course', flat=True)
+    
+    def get_assigned_courses(self):
+        """Get courses assigned to this student through organization"""
+        return self.assigned_courses.all()
     
 
 class CourseApproval(models.Model):
     """Model for course and placement test approvals"""
-    student = models.ForeignKey(User, on_delete=models.CASCADE, related_name='course_approvals')
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='course_approvals')
     course = models.ForeignKey('courses.Course', on_delete=models.CASCADE, null=True, blank=True)
     is_placement_test_paid = models.BooleanField(default=False)
-    approved_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='approvals_given')
+    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='approvals_given')
     approval_date = models.DateTimeField(auto_now_add=True)
     payment_amount = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     payment_reference = models.CharField(max_length=100, blank=True, null=True)
+    
+    # New field for organization-based approvals
+    is_organization_student = models.BooleanField(default=False, help_text="Student has free access through organization")
     
     def __str__(self):
         if self.course:
             return f"{self.student} - {self.course}"
         else:
             return f"{self.student} - Placement Test"
+    
+    def save(self, *args, **kwargs):
+        # Check if student belongs to an organization
+        if hasattr(self.student, 'student_profile') and self.student.student_profile.organization:
+            self.is_organization_student = True
+            if self.student.student_profile.organization.is_subscription_active:
+                self.is_placement_test_paid = True
+                if self.payment_amount is None:
+                    self.payment_amount = 0.00
+        super().save(*args, **kwargs)
             
     class Meta:
         verbose_name = "Course Approval"
@@ -242,3 +255,58 @@ class TeacherCourse(models.Model):
         
     def __str__(self):
         return f"{self.teacher.get_full_name()} - {self.course.title}"
+    
+class StudentCourseAssignment(models.Model):
+    """Model to track which courses are assigned to students in organizations"""
+    student = models.ForeignKey(
+        settings.AUTH_USER_MODEL, 
+        on_delete=models.CASCADE, 
+        related_name='assigned_courses'
+    )
+    course = models.ForeignKey(
+        'courses.Course', 
+        on_delete=models.CASCADE, 
+        related_name='assigned_students'
+    )
+    organization = models.ForeignKey(
+        Organization, 
+        on_delete=models.CASCADE, 
+        related_name='course_assignments'
+    )
+    assigned_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, 
+        on_delete=models.SET_NULL, 
+        null=True, 
+        related_name='course_assignments_made'
+    )
+    assigned_date = models.DateTimeField(auto_now_add=True)
+    is_active = models.BooleanField(default=True)
+    
+    class Meta:
+        unique_together = ['student', 'course']
+        verbose_name = "Student Course Assignment"
+        verbose_name_plural = "Student Course Assignments"
+    
+    def __str__(self):
+        return f"{self.student.get_full_name()} - {self.course.title}"
+    
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        # Automatically create course approval for organization students
+        self.create_course_approval()
+    
+    def create_course_approval(self):
+        """Create CourseApproval for free access"""
+        from .models import CourseApproval
+        approval, created = CourseApproval.objects.get_or_create(
+            student=self.student,
+            course=self.course,
+            defaults={
+                'is_placement_test_paid': True,
+                'approved_by': self.assigned_by,
+                'approval_date': timezone.now(),
+                'payment_amount': 0.00,
+                'payment_reference': f'ORG_{self.organization.id}_FREE_ACCESS'
+            }
+        )
+        return approval
