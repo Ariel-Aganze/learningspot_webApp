@@ -10,9 +10,26 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = config('SECRET_KEY')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = False
 
-ALLOWED_HOSTS = ['*']
+ALLOWED_HOSTS = [
+    '127.0.0.1',
+    'localhost',
+    'yourdomain.com',  # Add your actual domain
+    'www.yourdomain.com',  # Add your www domain
+]
+
+# For 404 errors
+handler404 = 'elearning_platform.views.custom_404_view'
+
+# For 500 errors  
+handler500 = 'elearning_platform.views.custom_500_view'
+
+# For 403 errors
+handler403 = 'elearning_platform.views.custom_403_view'
+
+# For 400 errors
+handler400 = 'elearning_platform.views.custom_400_view'
 
 # Application definition
 INSTALLED_APPS = [
@@ -67,6 +84,49 @@ TEMPLATES = [
         },
     },
 ]
+
+
+# Logging configuration to capture errors
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'verbose': {
+            'format': '{levelname} {asctime} {module} {process:d} {thread:d} {message}',
+            'style': '{',
+        },
+        'simple': {
+            'format': '{levelname} {message}',
+            'style': '{',
+        },
+    },
+    'handlers': {
+        'file': {
+            'level': 'ERROR',
+            'class': 'logging.FileHandler',
+            'filename': BASE_DIR / 'logs' / 'django_errors.log',
+            'formatter': 'verbose',
+        },
+        'console': {
+            'level': 'ERROR',
+            'class': 'logging.StreamHandler',
+            'formatter': 'simple',
+        },
+    },
+    'root': {
+        'handlers': ['file', 'console'],
+        'level': 'ERROR',
+    },
+    'loggers': {
+        'django': {
+            'handlers': ['file', 'console'],
+            'level': 'ERROR',
+            'propagate': False,
+        },
+    },
+}
+
+
 
 WSGI_APPLICATION = 'elearning_platform.wsgi.application'
 
@@ -159,13 +219,13 @@ SESSION_SAVE_EVERY_REQUEST = True  # Refresh session on every request
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True  # Session expires when browser closes
 
 # Session Cookie Security
-SESSION_COOKIE_SECURE = False  # Set to True when using HTTPS in production
+SESSION_COOKIE_SECURE = True  # Set to True when using HTTPS in production
 SESSION_COOKIE_HTTPONLY = True  # Prevent JavaScript access to session cookies
 SESSION_COOKIE_SAMESITE = 'Lax'  # CSRF protection
 SESSION_COOKIE_NAME = 'elearning_sessionid'  # Custom session cookie name
 
 # CSRF Cookie Security
-CSRF_COOKIE_SECURE = False  # Set to True when using HTTPS in production
+CSRF_COOKIE_SECURE = True  # Set to True when using HTTPS in production
 CSRF_COOKIE_HTTPONLY = True  # Prevent JavaScript access to CSRF cookies
 CSRF_COOKIE_SAMESITE = 'Lax'  # CSRF protection
 CSRF_COOKIE_AGE = 7200  # Match session age

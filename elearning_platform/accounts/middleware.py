@@ -10,6 +10,8 @@ from django.utils import timezone
 from django.conf import settings
 from datetime import timedelta
 import logging
+
+from courses.views import HAS_ORGANIZATION_MODELS
 from .models import StudentProfile, Organization, StudentCourseAssignment, CourseApproval
 
 
@@ -279,6 +281,7 @@ class SessionWarningMiddleware:
 class OrganizationAccessMiddleware:
     """
     Middleware to handle organization student access to placement tests and courses
+    This middleware ensures organization students bypass payment requirements
     """
     
     def __init__(self, get_response):
@@ -290,47 +293,58 @@ class OrganizationAccessMiddleware:
 
     def process_view(self, request, view_func, view_args, view_kwargs):
         """
-        Process view to check organization student access
+        Process view to check organization student access before the view is called
         """
+        # Skip if organization models are not available
+        if not HAS_ORGANIZATION_MODELS:
+            return None
+            
         # Skip if user is not authenticated
         if not request.user.is_authenticated:
             return None
 
         # Skip for admin and teacher users
-        if request.user.is_staff or request.user.user_type in ['teacher', 'admin']:
+        if request.user.is_staff or getattr(request.user, 'user_type', '') in ['teacher', 'admin']:
             return None
 
-        # Check if this is a placement test or course access request
-        if self.is_placement_test_request(request) or self.is_course_access_request(request):
-            return self.check_organization_access(request, view_kwargs)
+        # Only process for students
+        if not hasattr(request.user, 'student_profile'):
+            return None
+
+        # Check if this is a course-related request that needs organization handling
+        if self.is_course_related_request(request):
+            return self.handle_organization_access(request, view_kwargs)
 
         return None
 
-    def is_placement_test_request(self, request):
-        """Check if the request is for placement test access"""
-        placement_test_paths = [
+    def is_course_related_request(self, request):
+        """Check if the request is for course-related content"""
+        if not request.resolver_match:
+            return False
+            
+        url_name = request.resolver_match.url_name
+        
+        # Define URL patterns that require course access checking
+        course_related_patterns = [
+            'course_enroll',
+            'course_payment', 
+            'student_course_dashboard',
             'take_placement_test',
-            'placement_test_detail',
-            'quiz_attempt',
-        ]
-        return any(path in request.resolver_match.url_name for path in placement_test_paths if request.resolver_match)
-
-    def is_course_access_request(self, request):
-        """Check if the request is for course content access"""
-        course_access_paths = [
-            'course_detail',
-            'course_materials',
+            'start_quiz',
+            'take_quiz',
             'student_assignments',
             'assignment_detail',
+            'course_materials',
         ]
-        return any(path in request.resolver_match.url_name for path in course_access_paths if request.resolver_match)
+        
+        return url_name in course_related_patterns
 
-    def check_organization_access(self, request, view_kwargs):
-        """Check if organization student has proper access"""
+    def handle_organization_access(self, request, view_kwargs):
+        """Handle access for organization students"""
         try:
             student_profile = request.user.student_profile
             
-            # If student is not part of an organization, use normal payment flow
+            # If student is not part of an organization, proceed normally
             if not student_profile.organization:
                 return None
 
@@ -344,84 +358,106 @@ class OrganizationAccessMiddleware:
                 )
                 return redirect('student_dashboard')
 
-            # For placement test access
-            if self.is_placement_test_request(request):
-                return self.handle_placement_test_access(request, student_profile)
+            # Handle specific course access
+            return self.check_course_access(request, student_profile, view_kwargs)
 
-            # For course access
-            if self.is_course_access_request(request):
-                return self.handle_course_access(request, student_profile, view_kwargs)
-
-        except StudentProfile.DoesNotExist:
-            # User doesn't have a student profile, proceed normally
+        except Exception as e:
+            # Log error but don't break the request
+            logger.error(f"Error in organization access middleware: {str(e)}")
             return None
+
+    def check_course_access(self, request, student_profile, view_kwargs):
+        """Check and ensure proper course access for organization students"""
+        
+        # Get course from view kwargs
+        course = self.get_course_from_kwargs(view_kwargs)
+        if not course:
+            return None
+
+        organization = student_profile.organization
+        url_name = request.resolver_match.url_name
+
+        # Check if student is assigned to this course through organization
+        has_assignment = StudentCourseAssignment.objects.filter(
+            student=request.user,
+            course=course,
+            organization=organization,
+            is_active=True
+        ).exists()
+
+        if not has_assignment:
+            # Student is not assigned to this course
+            if url_name in ['course_enroll', 'course_payment']:
+                messages.error(
+                    request, 
+                    f"You are not assigned to the course '{course.title}'. Please contact your administrator."
+                )
+                return redirect('student_dashboard')
+            return None
+
+        # Student has assignment - ensure proper access
+        self.ensure_course_approval(request.user, course, organization)
+
+        # Redirect enrollment/payment requests directly to course dashboard
+        if url_name in ['course_enroll', 'course_payment']:
+            messages.success(
+                request, 
+                f'You have access to {course.title} through your organization.'
+            )
+            return redirect('student_course_dashboard', slug=course.slug)
 
         return None
 
-    def handle_placement_test_access(self, request, student_profile):
-        """Handle placement test access for organization students"""
-        if not student_profile.has_free_access:
-            messages.error(request, "You don't have access to placement tests. Please contact your administrator.")
-            return redirect('student_dashboard')
+    def get_course_from_kwargs(self, view_kwargs):
+        """Extract course from view kwargs"""
+        from courses.models import Course
+        
+        try:
+            # Try different ways to get the course
+            if 'course_id' in view_kwargs:
+                return Course.objects.get(id=view_kwargs['course_id'])
+            elif 'slug' in view_kwargs:
+                return Course.objects.get(slug=view_kwargs['slug'])
+            elif 'quiz_id' in view_kwargs:
+                # For quiz-related views, get course through quiz
+                from quizzes.models import Quiz
+                quiz = Quiz.objects.get(id=view_kwargs['quiz_id'])
+                return quiz.course
+            elif 'assignment_id' in view_kwargs:
+                # For assignment-related views, get course through assignment
+                from courses.models import Assignment
+                assignment = Assignment.objects.get(id=view_kwargs['assignment_id'])
+                return assignment.course
+        except Exception:
+            pass
+        
+        return None
 
-        # Ensure placement test approval exists
+    def ensure_course_approval(self, user, course, organization):
+        """Ensure CourseApproval exists for organization students"""
+        
+        # Create or get course approval for organization students
         approval, created = CourseApproval.objects.get_or_create(
-            student=request.user,
+            student=user,
+            course=course,
+            defaults={
+                'is_placement_test_paid': True,
+                'approved_by': None,
+                'payment_amount': 0.00,
+                'payment_reference': f'ORG_{organization.id}_COURSE_{course.id}_FREE',
+                'is_organization_student': True
+            }
+        )
+        
+        # Also ensure placement test approval exists
+        placement_approval, created = CourseApproval.objects.get_or_create(
+            student=user,
             course=None,  # Placement test
             defaults={
                 'is_placement_test_paid': True,
                 'approved_by': None,
                 'payment_amount': 0.00,
-                'payment_reference': f'ORG_{student_profile.organization.id}_PLACEMENT_FREE',
+                'payment_reference': f'ORG_{organization.id}_PLACEMENT_FREE',
                 'is_organization_student': True
             }
         )
-
-        return None  # Allow access
-
-    def handle_course_access(self, request, student_profile, view_kwargs):
-        """Handle course access for organization students"""
-        # Get course from view kwargs
-        course_id = view_kwargs.get('course_id')
-        course_slug = view_kwargs.get('slug')
-        
-        if not (course_id or course_slug):
-            return None
-
-        # Get the course
-        from courses.models import Course
-        try:
-            if course_id:
-                course = Course.objects.get(id=course_id)
-            else:
-                course = Course.objects.get(slug=course_slug)
-        except Course.DoesNotExist:
-            return None
-
-        # Check if student is assigned to this course through organization
-        if not StudentCourseAssignment.objects.filter(
-            student=request.user,
-            course=course,
-            organization=student_profile.organization,
-            is_active=True
-        ).exists():
-            messages.error(
-                request, 
-                f"You are not assigned to the course '{course.title}'. Please contact your administrator."
-            )
-            return redirect('student_dashboard')
-
-        # Ensure course approval exists for free access
-        approval, created = CourseApproval.objects.get_or_create(
-            student=request.user,
-            course=course,
-            defaults={
-                'is_placement_test_paid': True,
-                'approved_by': None,
-                'payment_amount': 0.00,
-                'payment_reference': f'ORG_{student_profile.organization.id}_COURSE_{course.id}_FREE',
-                'is_organization_student': True
-            }
-        )
-
-        return None 

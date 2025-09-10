@@ -159,64 +159,196 @@ def login_view(request):
     
     return render(request, 'accounts/login.html', {'form': form})
 
+
 @login_required
 def student_dashboard(request):
-    if not request.user.is_student():
-        messages.error(request, "You don't have permission to access this page.")
+    """
+    Enhanced student dashboard that handles both organization and regular students
+    """
+    from django.utils import timezone
+    from courses.models import CourseProgress
+    
+    if request.user.user_type != 'student':
+        messages.error(request, "Access denied. This page is for students only.")
         return redirect('home')
     
     student_profile = StudentProfile.objects.get(user=request.user)
-    payment_proofs = PaymentProof.objects.filter(user=request.user)
     
-    # Get course periods for this student
+    # Import organization models with error handling
+    try:
+        from accounts.models import StudentCourseAssignment, CourseApproval
+        HAS_ORGANIZATION_MODELS = True
+    except ImportError:
+        HAS_ORGANIZATION_MODELS = False
+    
+    # Initialize variables
+    all_courses = []
+    total_courses = 0
+    active_courses = 0
+    completed_courses = 0
+    avg_progress = 0
+    has_pending_placement_test = False
+    
+    # Get course periods for regular students
     course_periods = CoursePeriod.objects.filter(student=request.user)
-    
-    # Create a dictionary to map courses to their periods
     course_period_dict = {period.course_id: period for period in course_periods}
-    
-    # Get courses ending soon (within 3 days)
     ending_soon_periods = [period for period in course_periods if period.is_ending_soon()]
     
-    # Add course progress and period data to payment proofs
-    for payment in payment_proofs:
-        if payment.status == 'approved':
-            try:
-                # Try to get the associated course progress
-                progress = CourseProgress.objects.filter(
-                    user=request.user,
-                    course=payment.course
-                ).first()
-                
-                payment.progress = progress
-            except:
-                payment.progress = None
+    # Method 1: Handle Organization Students
+    if HAS_ORGANIZATION_MODELS and student_profile.organization:
+        # Get courses assigned through organization
+        course_assignments = StudentCourseAssignment.objects.filter(
+            student=request.user,
+            organization=student_profile.organization,
+            is_active=True
+        ).select_related('course')
+        
+        for assignment in course_assignments:
+            course = assignment.course
             
-            # Add course period if it exists
-            payment.course_period = course_period_dict.get(payment.course.id)
+            # Get course progress
+            progress = CourseProgress.objects.filter(
+                user=request.user,
+                course=course
+            ).first()
+            
+            # Check for placement tests
+            placement_test = course.quizzes.filter(
+                is_placement_test=True,
+                is_active=True
+            ).first()
+            
+            has_placement_test = bool(placement_test)
+            if has_placement_test and not student_profile.proficiency_level:
+                has_pending_placement_test = True
+            
+            # Check if access is expired (for organization students, check subscription)
+            access_expired = not assignment.organization.is_subscription_active
+            can_access = assignment.is_active and not access_expired
+            
+            course_data = {
+                'course': course,
+                'access_type': 'organization',
+                'assignment': assignment,
+                'payment': None,
+                'course_period': None,
+                'progress': progress,
+                'can_access': can_access,
+                'access_expired': access_expired,
+                'has_placement_test': has_placement_test,
+                'placement_test': placement_test,
+            }
+            all_courses.append(course_data)
+            
+            # Update counters
+            total_courses += 1
+            if can_access:
+                active_courses += 1
+            if progress and progress.status == 'completed':
+                completed_courses += 1
     
-    # Check for pending placement tests
-    has_pending_placement_test = False
+    # Method 2: Handle Regular Students (Payment-based)
+    payment_proofs = PaymentProof.objects.filter(user=request.user)
+    
     for payment in payment_proofs:
-        if payment.status == 'approved':
+        course = payment.course
+        
+        # Skip if already added as organization course
+        if any(cd['course'].id == course.id for cd in all_courses):
+            continue
+        
+        # Get course progress
+        try:
+            progress = CourseProgress.objects.filter(
+                user=request.user,
+                course=payment.course
+            ).first()
+            payment.progress = progress
+        except:
+            payment.progress = None
+        
+        # Add course period if it exists
+        course_period = course_period_dict.get(payment.course.id)
+        
+        # Check for placement tests
+        placement_test = course.quizzes.filter(
+            is_placement_test=True,
+            is_active=True
+        ).first()
+        
+        has_placement_test = bool(placement_test)
+        if (has_placement_test and 
+            payment.status == 'approved' and 
+            not student_profile.proficiency_level):
             # Only consider courses that are within their access period or don't have a period set
-            course_period = course_period_dict.get(payment.course.id)
             if not course_period or (course_period and course_period.is_active()):
-                # Check if there's a placement test for this course
-                has_placement_test = payment.course.quizzes.filter(
-                    is_placement_test=True,
-                    is_active=True
-                ).exists()
-                
-                if has_placement_test and not student_profile.proficiency_level:
-                    has_pending_placement_test = True
-                    break
+                has_pending_placement_test = True
+        
+        # Check access status
+        can_access = payment.status == 'approved'
+        access_expired = False
+        if can_access and course_period:
+            access_expired = course_period.is_expired()
+            can_access = can_access and not access_expired
+        
+        course_data = {
+            'course': course,
+            'access_type': 'payment',
+            'assignment': None,
+            'payment': payment,
+            'course_period': course_period,
+            'progress': payment.progress,
+            'can_access': can_access,
+            'access_expired': access_expired,
+            'has_placement_test': has_placement_test,
+            'placement_test': placement_test,
+        }
+        all_courses.append(course_data)
+        
+        # Update counters
+        total_courses += 1
+        if can_access:
+            active_courses += 1
+        if payment.progress and payment.progress.status == 'completed':
+            completed_courses += 1
+    
+    # Calculate average progress
+    if all_courses:
+        total_progress = 0
+        courses_with_progress = 0
+        for course_data in all_courses:
+            if course_data['progress'] and course_data['can_access']:
+                total_progress += course_data['progress'].progress_percentage
+                courses_with_progress += 1
+        
+        if courses_with_progress > 0:
+            avg_progress = int(total_progress / courses_with_progress)
+    
+    # Get upcoming events (if events app is available)
+    upcoming_events = []
+    try:
+        from events.models import Event
+        upcoming_events = Event.objects.filter(
+            students=request.user,
+            start_datetime__gte=timezone.now()
+        ).order_by('start_datetime')[:5]
+    except ImportError:
+        pass
     
     context = {
         'student_profile': student_profile,
-        'payment_proofs': payment_proofs,
+        'all_courses': all_courses,
+        'total_courses': total_courses,
+        'active_courses': active_courses,
+        'completed_courses': completed_courses,
+        'avg_progress': avg_progress,
         'has_pending_placement_test': has_pending_placement_test,
         'course_periods': course_periods,
-        'ending_soon_periods': ending_soon_periods
+        'ending_soon_periods': ending_soon_periods,
+        'upcoming_events': upcoming_events,
+        
+        # Legacy support for existing templates that might still reference these
+        'payment_proofs': payment_proofs if not student_profile.organization else [],
     }
     
     return render(request, 'accounts/student_dashboard.html', context)

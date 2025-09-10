@@ -60,3 +60,75 @@ This message was sent from the Learning Spot contact form.
     
     # GET request - just show the page
     return render(request, 'home.html')
+
+# elearning_platform/views.py - Custom error view handlers
+
+from django.shortcuts import render
+from django.http import HttpResponseNotFound, HttpResponseServerError, HttpResponseForbidden, HttpResponseBadRequest
+import logging
+
+logger = logging.getLogger(__name__)
+
+def custom_404_view(request, exception=None):
+    """
+    Custom 404 error handler
+    """
+    # Log the 404 error for monitoring
+    logger.warning(f'404 Error: {request.path} - User: {request.user if request.user.is_authenticated else "Anonymous"}')
+    
+    context = {
+        'request_path': request.path,
+        'user': request.user if request.user.is_authenticated else None,
+    }
+    
+    response = render(request, '404.html', context)
+    response.status_code = 404
+    return response
+
+def custom_500_view(request):
+    """
+    Custom 500 error handler
+    """
+    # Log the 500 error for monitoring
+    logger.error(f'500 Error: {request.path} - User: {request.user if request.user.is_authenticated else "Anonymous"}')
+    
+    context = {
+        'request_path': request.path,
+        'user': request.user if request.user.is_authenticated else None,
+    }
+    
+    response = render(request, '500.html', context)
+    response.status_code = 500
+    return response
+
+def custom_403_view(request, exception=None):
+    """
+    Custom 403 error handler (Permission Denied)
+    """
+    logger.warning(f'403 Error: {request.path} - User: {request.user if request.user.is_authenticated else "Anonymous"}')
+    
+    context = {
+        'request_path': request.path,
+        'user': request.user if request.user.is_authenticated else None,
+        'exception': str(exception) if exception else None,
+    }
+    
+    response = render(request, '403.html', context)
+    response.status_code = 403
+    return response
+
+def custom_400_view(request, exception=None):
+    """
+    Custom 400 error handler (Bad Request)
+    """
+    logger.warning(f'400 Error: {request.path} - User: {request.user if request.user.is_authenticated else "Anonymous"}')
+    
+    context = {
+        'request_path': request.path,
+        'user': request.user if request.user.is_authenticated else None,
+        'exception': str(exception) if exception else None,
+    }
+    
+    response = render(request, '400.html', context)
+    response.status_code = 400
+    return response

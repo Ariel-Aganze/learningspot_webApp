@@ -1,0 +1,704 @@
+ERROR 2025-09-10 02:08:27,883 log 34260 28420 Internal Server Error: /accounts/dashboard/teacher/
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\accounts\views.py", line 503, in teacher_dashboard
+    return render(request, 'accounts/teacher_dashboard.html', context)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\shortcuts.py", line 25, in render
+    content = loader.render_to_string(template_name, context, request, using=using)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader.py", line 61, in render_to_string
+    template = get_template(template_name, using=using)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader.py", line 15, in get_template
+    return engine.get_template(template_name)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\backends\django.py", line 79, in get_template
+    return Template(self.engine.get_template(template_name), self)
+                    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\engine.py", line 177, in get_template
+    template, origin = self.find_template(template_name)
+                       ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\engine.py", line 159, in find_template
+    template = loader.get_template(name, skip=skip)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loaders\cached.py", line 57, in get_template
+    template = super().get_template(template_name, skip)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loaders\base.py", line 28, in get_template
+    return Template(
+        contents,
+    ...<2 lines>...
+        self.engine,
+    )
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 154, in __init__
+    self.nodelist = self.compile_nodelist()
+                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 196, in compile_nodelist
+    nodelist = parser.parse()
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 299, in do_extends
+    nodelist = parser.parse()
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 234, in do_block
+    nodelist = parser.parse(("endblock",))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 962, in do_if
+    nodelist = parser.parse(("elif", "else", "endif"))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 962, in do_if
+    nodelist = parser.parse(("elif", "else", "endif"))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 1540, in do_with
+    nodelist = parser.parse(("endwith",))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 962, in do_if
+    nodelist = parser.parse(("elif", "else", "endif"))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 489, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 487, in parse
+    filter_expression = self.compile_filter(token.contents)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 609, in compile_filter
+    return FilterExpression(token, self)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 705, in __init__
+    filter_func = parser.find_filter(filter_name)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 615, in find_filter
+    raise TemplateSyntaxError("Invalid filter: '%s'" % filter_name)
+django.template.exceptions.TemplateSyntaxError: Invalid filter: 'divide_by'
+ERROR 2025-09-10 02:08:28,118 basehttp 34260 28420 "GET /accounts/dashboard/teacher/ HTTP/1.1" 500 10296
+ERROR 2025-09-10 02:08:47,577 log 34260 10220 Internal Server Error: /accounts/dashboard/teacher/
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\accounts\views.py", line 503, in teacher_dashboard
+    return render(request, 'accounts/teacher_dashboard.html', context)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\shortcuts.py", line 25, in render
+    content = loader.render_to_string(template_name, context, request, using=using)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader.py", line 61, in render_to_string
+    template = get_template(template_name, using=using)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader.py", line 15, in get_template
+    return engine.get_template(template_name)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\backends\django.py", line 79, in get_template
+    return Template(self.engine.get_template(template_name), self)
+                    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\engine.py", line 177, in get_template
+    template, origin = self.find_template(template_name)
+                       ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\engine.py", line 159, in find_template
+    template = loader.get_template(name, skip=skip)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loaders\cached.py", line 57, in get_template
+    template = super().get_template(template_name, skip)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loaders\base.py", line 28, in get_template
+    return Template(
+        contents,
+    ...<2 lines>...
+        self.engine,
+    )
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 154, in __init__
+    self.nodelist = self.compile_nodelist()
+                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 196, in compile_nodelist
+    nodelist = parser.parse()
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 299, in do_extends
+    nodelist = parser.parse()
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 234, in do_block
+    nodelist = parser.parse(("endblock",))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 962, in do_if
+    nodelist = parser.parse(("elif", "else", "endif"))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 962, in do_if
+    nodelist = parser.parse(("elif", "else", "endif"))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 1540, in do_with
+    nodelist = parser.parse(("endwith",))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 962, in do_if
+    nodelist = parser.parse(("elif", "else", "endif"))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 489, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 487, in parse
+    filter_expression = self.compile_filter(token.contents)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 609, in compile_filter
+    return FilterExpression(token, self)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 705, in __init__
+    filter_func = parser.find_filter(filter_name)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 615, in find_filter
+    raise TemplateSyntaxError("Invalid filter: '%s'" % filter_name)
+django.template.exceptions.TemplateSyntaxError: Invalid filter: 'divide_by'
+ERROR 2025-09-10 02:08:47,593 basehttp 34260 10220 "GET /accounts/dashboard/teacher/ HTTP/1.1" 500 10296
+ERROR 2025-09-10 02:08:49,958 log 34260 10220 Internal Server Error: /accounts/dashboard/teacher/
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\accounts\views.py", line 503, in teacher_dashboard
+    return render(request, 'accounts/teacher_dashboard.html', context)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\shortcuts.py", line 25, in render
+    content = loader.render_to_string(template_name, context, request, using=using)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader.py", line 61, in render_to_string
+    template = get_template(template_name, using=using)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader.py", line 15, in get_template
+    return engine.get_template(template_name)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\backends\django.py", line 79, in get_template
+    return Template(self.engine.get_template(template_name), self)
+                    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\engine.py", line 177, in get_template
+    template, origin = self.find_template(template_name)
+                       ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\engine.py", line 159, in find_template
+    template = loader.get_template(name, skip=skip)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loaders\cached.py", line 57, in get_template
+    template = super().get_template(template_name, skip)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loaders\base.py", line 28, in get_template
+    return Template(
+        contents,
+    ...<2 lines>...
+        self.engine,
+    )
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 154, in __init__
+    self.nodelist = self.compile_nodelist()
+                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 196, in compile_nodelist
+    nodelist = parser.parse()
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 299, in do_extends
+    nodelist = parser.parse()
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 234, in do_block
+    nodelist = parser.parse(("endblock",))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 962, in do_if
+    nodelist = parser.parse(("elif", "else", "endif"))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 962, in do_if
+    nodelist = parser.parse(("elif", "else", "endif"))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 1540, in do_with
+    nodelist = parser.parse(("endwith",))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 962, in do_if
+    nodelist = parser.parse(("elif", "else", "endif"))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 489, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 487, in parse
+    filter_expression = self.compile_filter(token.contents)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 609, in compile_filter
+    return FilterExpression(token, self)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 705, in __init__
+    filter_func = parser.find_filter(filter_name)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 615, in find_filter
+    raise TemplateSyntaxError("Invalid filter: '%s'" % filter_name)
+django.template.exceptions.TemplateSyntaxError: Invalid filter: 'divide_by'
+ERROR 2025-09-10 02:08:49,975 basehttp 34260 10220 "GET /accounts/dashboard/teacher/ HTTP/1.1" 500 10296
+ERROR 2025-09-10 02:08:53,859 log 34260 10220 Internal Server Error: /accounts/dashboard/teacher/
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\accounts\views.py", line 503, in teacher_dashboard
+    return render(request, 'accounts/teacher_dashboard.html', context)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\shortcuts.py", line 25, in render
+    content = loader.render_to_string(template_name, context, request, using=using)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader.py", line 61, in render_to_string
+    template = get_template(template_name, using=using)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader.py", line 15, in get_template
+    return engine.get_template(template_name)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\backends\django.py", line 79, in get_template
+    return Template(self.engine.get_template(template_name), self)
+                    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\engine.py", line 177, in get_template
+    template, origin = self.find_template(template_name)
+                       ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\engine.py", line 159, in find_template
+    template = loader.get_template(name, skip=skip)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loaders\cached.py", line 57, in get_template
+    template = super().get_template(template_name, skip)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loaders\base.py", line 28, in get_template
+    return Template(
+        contents,
+    ...<2 lines>...
+        self.engine,
+    )
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 154, in __init__
+    self.nodelist = self.compile_nodelist()
+                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 196, in compile_nodelist
+    nodelist = parser.parse()
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 299, in do_extends
+    nodelist = parser.parse()
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 234, in do_block
+    nodelist = parser.parse(("endblock",))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 962, in do_if
+    nodelist = parser.parse(("elif", "else", "endif"))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 962, in do_if
+    nodelist = parser.parse(("elif", "else", "endif"))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 1540, in do_with
+    nodelist = parser.parse(("endwith",))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 962, in do_if
+    nodelist = parser.parse(("elif", "else", "endif"))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 489, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 487, in parse
+    filter_expression = self.compile_filter(token.contents)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 609, in compile_filter
+    return FilterExpression(token, self)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 705, in __init__
+    filter_func = parser.find_filter(filter_name)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 615, in find_filter
+    raise TemplateSyntaxError("Invalid filter: '%s'" % filter_name)
+django.template.exceptions.TemplateSyntaxError: Invalid filter: 'divide_by'
+ERROR 2025-09-10 02:08:53,876 basehttp 34260 10220 "GET /accounts/dashboard/teacher/ HTTP/1.1" 500 10296
+ERROR 2025-09-10 02:10:04,135 log 30128 13840 Internal Server Error: /accounts/dashboard/teacher/
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\accounts\views.py", line 503, in teacher_dashboard
+    return render(request, 'accounts/teacher_dashboard.html', context)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\shortcuts.py", line 25, in render
+    content = loader.render_to_string(template_name, context, request, using=using)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader.py", line 61, in render_to_string
+    template = get_template(template_name, using=using)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader.py", line 15, in get_template
+    return engine.get_template(template_name)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\backends\django.py", line 79, in get_template
+    return Template(self.engine.get_template(template_name), self)
+                    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\engine.py", line 177, in get_template
+    template, origin = self.find_template(template_name)
+                       ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\engine.py", line 159, in find_template
+    template = loader.get_template(name, skip=skip)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loaders\cached.py", line 57, in get_template
+    template = super().get_template(template_name, skip)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loaders\base.py", line 28, in get_template
+    return Template(
+        contents,
+    ...<2 lines>...
+        self.engine,
+    )
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 154, in __init__
+    self.nodelist = self.compile_nodelist()
+                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 196, in compile_nodelist
+    nodelist = parser.parse()
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 299, in do_extends
+    nodelist = parser.parse()
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 234, in do_block
+    nodelist = parser.parse(("endblock",))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 962, in do_if
+    nodelist = parser.parse(("elif", "else", "endif"))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 962, in do_if
+    nodelist = parser.parse(("elif", "else", "endif"))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 1540, in do_with
+    nodelist = parser.parse(("endwith",))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 962, in do_if
+    nodelist = parser.parse(("elif", "else", "endif"))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 489, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 487, in parse
+    filter_expression = self.compile_filter(token.contents)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 609, in compile_filter
+    return FilterExpression(token, self)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 705, in __init__
+    filter_func = parser.find_filter(filter_name)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 615, in find_filter
+    raise TemplateSyntaxError("Invalid filter: '%s'" % filter_name)
+django.template.exceptions.TemplateSyntaxError: Invalid filter: 'divide_by'
+ERROR 2025-09-10 02:10:04,162 basehttp 30128 13840 "GET /accounts/dashboard/teacher/ HTTP/1.1" 500 10296
+ERROR 2025-09-10 02:13:29,296 log 30128 25968 Internal Server Error: /accounts/dashboard/teacher/
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 1035, in find_library
+    return parser.libraries[name]
+           ~~~~~~~~~~~~~~~~^^^^^^
+KeyError: 'math_filters'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\accounts\views.py", line 503, in teacher_dashboard
+    return render(request, 'accounts/teacher_dashboard.html', context)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\shortcuts.py", line 25, in render
+    content = loader.render_to_string(template_name, context, request, using=using)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader.py", line 61, in render_to_string
+    template = get_template(template_name, using=using)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader.py", line 15, in get_template
+    return engine.get_template(template_name)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\backends\django.py", line 79, in get_template
+    return Template(self.engine.get_template(template_name), self)
+                    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\engine.py", line 177, in get_template
+    template, origin = self.find_template(template_name)
+                       ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\engine.py", line 159, in find_template
+    template = loader.get_template(name, skip=skip)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loaders\cached.py", line 57, in get_template
+    template = super().get_template(template_name, skip)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loaders\base.py", line 28, in get_template
+    return Template(
+        contents,
+    ...<2 lines>...
+        self.engine,
+    )
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 154, in __init__
+    self.nodelist = self.compile_nodelist()
+                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 196, in compile_nodelist
+    nodelist = parser.parse()
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 299, in do_extends
+    nodelist = parser.parse()
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 1097, in load
+    lib = find_library(parser, name)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 1037, in find_library
+    raise TemplateSyntaxError(
+    ...<5 lines>...
+    )
+django.template.exceptions.TemplateSyntaxError: 'math_filters' is not a registered tag library. Must be one of:
+accounts_filters
+admin_list
+admin_modify
+admin_urls
+cache
+course_tags
+crispy_forms_field
+crispy_forms_filters
+crispy_forms_tags
+crispy_forms_utils
+custom_filters
+debugger_tags
+highlighting
+i18n
+indent_text
+l10n
+log
+quiz_tags
+static
+syntax_color
+tz
+widont
+ERROR 2025-09-10 02:13:29,312 basehttp 30128 25968 "GET /accounts/dashboard/teacher/ HTTP/1.1" 500 10296
+ERROR 2025-09-10 02:13:53,205 log 19124 21580 Internal Server Error: /accounts/dashboard/teacher/
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\accounts\views.py", line 503, in teacher_dashboard
+    return render(request, 'accounts/teacher_dashboard.html', context)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\shortcuts.py", line 25, in render
+    content = loader.render_to_string(template_name, context, request, using=using)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader.py", line 61, in render_to_string
+    template = get_template(template_name, using=using)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader.py", line 15, in get_template
+    return engine.get_template(template_name)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\backends\django.py", line 79, in get_template
+    return Template(self.engine.get_template(template_name), self)
+                    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\engine.py", line 177, in get_template
+    template, origin = self.find_template(template_name)
+                       ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\engine.py", line 159, in find_template
+    template = loader.get_template(name, skip=skip)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loaders\cached.py", line 57, in get_template
+    template = super().get_template(template_name, skip)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loaders\base.py", line 28, in get_template
+    return Template(
+        contents,
+    ...<2 lines>...
+        self.engine,
+    )
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 154, in __init__
+    self.nodelist = self.compile_nodelist()
+                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 196, in compile_nodelist
+    nodelist = parser.parse()
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 299, in do_extends
+    nodelist = parser.parse()
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 234, in do_block
+    nodelist = parser.parse(("endblock",))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 962, in do_if
+    nodelist = parser.parse(("elif", "else", "endif"))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 962, in do_if
+    nodelist = parser.parse(("elif", "else", "endif"))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 1540, in do_with
+    nodelist = parser.parse(("endwith",))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 976, in do_if
+    nodelist = parser.parse(("endif",))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 489, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 487, in parse
+    filter_expression = self.compile_filter(token.contents)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 609, in compile_filter
+    return FilterExpression(token, self)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 705, in __init__
+    filter_func = parser.find_filter(filter_name)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 615, in find_filter
+    raise TemplateSyntaxError("Invalid filter: '%s'" % filter_name)
+django.template.exceptions.TemplateSyntaxError: Invalid filter: 'divide_by_ceil'
+ERROR 2025-09-10 02:13:53,226 basehttp 19124 21580 "GET /accounts/dashboard/teacher/ HTTP/1.1" 500 10296
+ERROR 2025-09-11 00:18:29,791 log 10108 3684 Internal Server Error: /accounts/dashboard/teacher/
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\accounts\views.py", line 503, in teacher_dashboard
+    return render(request, 'accounts/teacher_dashboard.html', context)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\shortcuts.py", line 25, in render
+    content = loader.render_to_string(template_name, context, request, using=using)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader.py", line 61, in render_to_string
+    template = get_template(template_name, using=using)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader.py", line 15, in get_template
+    return engine.get_template(template_name)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\backends\django.py", line 79, in get_template
+    return Template(self.engine.get_template(template_name), self)
+                    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\engine.py", line 177, in get_template
+    template, origin = self.find_template(template_name)
+                       ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\engine.py", line 159, in find_template
+    template = loader.get_template(name, skip=skip)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loaders\cached.py", line 57, in get_template
+    template = super().get_template(template_name, skip)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loaders\base.py", line 28, in get_template
+    return Template(
+        contents,
+    ...<2 lines>...
+        self.engine,
+    )
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 154, in __init__
+    self.nodelist = self.compile_nodelist()
+                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 196, in compile_nodelist
+    nodelist = parser.parse()
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 299, in do_extends
+    nodelist = parser.parse()
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 234, in do_block
+    nodelist = parser.parse(("endblock",))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 962, in do_if
+    nodelist = parser.parse(("elif", "else", "endif"))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 962, in do_if
+    nodelist = parser.parse(("elif", "else", "endif"))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 1540, in do_with
+    nodelist = parser.parse(("endwith",))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 976, in do_if
+    nodelist = parser.parse(("endif",))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 489, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 487, in parse
+    filter_expression = self.compile_filter(token.contents)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 609, in compile_filter
+    return FilterExpression(token, self)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 705, in __init__
+    filter_func = parser.find_filter(filter_name)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 615, in find_filter
+    raise TemplateSyntaxError("Invalid filter: '%s'" % filter_name)
+django.template.exceptions.TemplateSyntaxError: Invalid filter: 'divide_by_ceil'
+ERROR 2025-09-11 00:18:30,157 basehttp 10108 3684 "GET /accounts/dashboard/teacher/ HTTP/1.1" 500 10296

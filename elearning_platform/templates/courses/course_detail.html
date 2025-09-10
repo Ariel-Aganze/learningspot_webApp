@@ -3,90 +3,113 @@
 {% block title %}{{ course.title }} - E-Learning Platform{% endblock %}
 
 {% block content %}
-<div class="row mb-4">
-    <div class="col-md-8">
-        <h1>{{ course.title }}</h1>
-        <p class="lead">{{ course.description }}</p>
-    </div>
-    <div class="col-md-4 text-end">
-        {% if user.is_staff or user.is_superuser %}
-            <a href="{% url 'course_update' course.id %}" class="btn btn-outline-primary me-2">Edit Course</a>
-            <a href="{% url 'course_level_create' course.id %}" class="btn btn-outline-primary">Add Level</a>
-        {% elif user.is_authenticated %}
-            <a href="{% url 'course_enroll' course.id %}" class="btn btn-primary">Enroll Now</a>
-        {% else %}
-            <a href="{% url 'login' %}?next={% url 'course_detail' course.slug %}" class="btn btn-primary">Login to Enroll</a>
-        {% endif %}
-    </div>
-</div>
-
 <div class="row">
-    <!-- Course Information -->
-    <div class="col-md-8 mb-4">
-        <div class="card shadow-sm">
-            <div class="card-header bg-white">
-                <h5 class="mb-0">Course Overview</h5>
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h2>{{ course.title }}</h2>
+                {% if not course.is_active %}
+                    <span class="badge badge-warning">Inactive Course</span>
+                {% endif %}
             </div>
             <div class="card-body">
-                {% if course.overview %}
-                    <p>{{ course.overview|linebreaks }}</p>
-                {% else %}
-                    <p>{{ course.description|linebreaks }}</p>
+                <p class="card-text">{{ course.description }}</p>
+                
+                {% if course.placement_test_price %}
+                <div class="alert alert-info">
+                    <strong>Placement Test Required:</strong> RWF{{ course.placement_test_price }}
+                </div>
                 {% endif %}
                 
-                <div class="mt-4">
-                    <h6>Registration Process:</h6>
-                    <ol>
-                        <li>Enroll in the course</li>
-                        <li>Pay for the placement test (RWF{{ course.placement_test_price }})</li>
-                        <li>Upload payment proof</li>
-                        <li>Wait for admin approval</li>
-                        <li>Take the placement test</li>
-                        <li>Get assigned to a teacher</li>
-                        <li>Schedule your classes</li>
-                    </ol>
-                </div>
+                <h5>Course Levels:</h5>
+                {% if levels %}
+                    <ul class="list-group">
+                        {% for level in levels %}
+                        <li class="list-group-item">
+                            <strong>{{ level.name }}</strong>
+                            {% if level.description %}
+                                <br><small class="text-muted">{{ level.description }}</small>
+                            {% endif %}
+                        </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="text-muted">No levels defined for this course yet.</p>
+                {% endif %}
             </div>
         </div>
     </div>
     
-    <!-- Course Levels -->
-    <div class="col-md-4 mb-4">
-        <div class="card shadow-sm">
-            <div class="card-header bg-white">
-                <h5 class="mb-0">Available Levels</h5>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5>Course Actions</h5>
             </div>
             <div class="card-body">
-                {% if levels %}
-                    <div class="list-group">
-                        {% for level in levels %}
-                            <div class="list-group-item list-group-item-action">
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <h6 class="mb-1">{{ level.get_level_display }}</h6>
-                                    <span class="badge bg-primary rounded-pill">RWF{{ level.price }}</span>
-                                </div>
-                                <p class="mb-1 small">{{ level.description|truncatewords:15 }}</p>
-                                {% if user.is_staff or user.is_superuser %}
-                                    <div class="mt-2 text-end">
-                                        <a href="{% url 'course_level_update' level.id %}" class="btn btn-sm btn-outline-primary">Edit</a>
-                                    </div>
-                                {% endif %}
+                {% if user.is_authenticated %}
+                    {% if user.is_staff or user.is_superuser %}
+                        <!-- Admin actions -->
+                        <a href="{% url 'course_admin_detail' course.slug %}" class="btn btn-primary btn-block mb-2">
+                            <i class="fas fa-cog"></i> Manage Course
+                        </a>
+                        <a href="{% url 'course_update' course.id %}" class="btn btn-outline-primary btn-block mb-2">
+                            <i class="fas fa-edit"></i> Edit Course
+                        </a>
+                    {% elif user.user_type == 'teacher' %}
+                        <!-- Teacher actions -->
+                        <a href="{% url 'teacher_course_management' course.slug %}" class="btn btn-primary btn-block mb-2">
+                            <i class="fas fa-chalkboard-teacher"></i> Manage Course
+                        </a>
+                    {% elif user.user_type == 'student' %}
+                        <!-- Student actions -->
+                        {% if can_access_directly %}
+                            <!-- Organization student with direct access -->
+                            <div class="alert alert-success mb-3">
+                                <i class="fas fa-building"></i> 
+                                <strong>Organization Access</strong><br>
+                                <small>You have access through your organization</small>
                             </div>
-                        {% endfor %}
-                    </div>
-                {% else %}
-                    <div class="text-center py-3">
-                        <p>No levels defined for this course yet.</p>
-                        {% if user.is_staff or user.is_superuser %}
-                            <a href="{% url 'course_level_create' course.id %}" class="btn btn-sm btn-primary">Add Level</a>
+                            <a href="{% url 'student_course_dashboard' course.slug %}" class="btn btn-success btn-block mb-2">
+                                <i class="fas fa-play"></i> Start Learning
+                            </a>
+                        {% else %}
+                            <!-- Regular student enrollment flow -->
+                            <a href="{% url 'course_enroll' course.id %}" class="btn btn-primary btn-block mb-2">
+                                <i class="fas fa-plus"></i> Enroll in Course
+                            </a>
+                            {% if course.placement_test_price %}
+                            <small class="text-muted">
+                                Enrollment requires payment of RWF{{ course.placement_test_price }} for placement test.
+                            </small>
+                            {% endif %}
                         {% endif %}
-                    </div>
+                    {% endif %}
+                {% else %}
+                    <!-- Not authenticated -->
+                    <p class="text-muted">Please log in to enroll in this course.</p>
+                    <a href="{% url 'login' %}" class="btn btn-primary btn-block">
+                        <i class="fas fa-sign-in-alt"></i> Log In
+                    </a>
                 {% endif %}
-            </div>
-            <div class="card-footer bg-white">
-                <p class="mb-0 text-center">
-                    <small class="text-muted">Placement test fee: RWF{{ course.placement_test_price }}</small>
-                </p>
+                
+                <!-- Course information -->
+                <hr>
+                <div class="course-info">
+                    <h6>Course Information</h6>
+                    {% if course.created_at %}
+                    <p><small><strong>Created:</strong> {{ course.created_at|date:"M d, Y" }}</small></p>
+                    {% endif %}
+                    {% if course.updated_at %}
+                    <p><small><strong>Updated:</strong> {{ course.updated_at|date:"M d, Y" }}</small></p>
+                    {% endif %}
+                    <p><small><strong>Status:</strong> 
+                        {% if course.is_active %}
+                            <span class="text-success">Active</span>
+                        {% else %}
+                            <span class="text-warning">Inactive</span>
+                        {% endif %}
+                    </small></p>
+                </div>
             </div>
         </div>
     </div>
