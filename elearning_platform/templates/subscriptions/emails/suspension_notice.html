@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Subscription Suspended - {{ course.title }}</title>
+    <style>
+        body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+        .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+        .header { background: #dc3545; color: white; padding: 20px; text-align: center; border-radius: 5px; }
+        .content { background: white; padding: 20px; border: 1px solid #ddd; }
+        .amount { font-size: 24px; font-weight: bold; color: #dc3545; }
+        .button { background: #dc3545; color: white; padding: 12px 25px; text-decoration: none; border-radius: 5px; display: inline-block; }
+        .suspension-info { background: #f8d7da; border: 1px solid #dc3545; padding: 15px; border-radius: 5px; margin: 20px 0; }
+        .footer { text-align: center; margin-top: 20px; color: #666; font-size: 12px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Subscription Suspended</h1>
+            <h3>{{ course.title }}</h3>
+        </div>
+        <div class="content">
+            <p>Dear {{ student.get_full_name|default:student.username }},</p>
+            
+            <p>Your subscription to {{ course.title }} has been suspended due to non-payment.</p>
+            
+            <div class="suspension-info">
+                <h4>Suspension Details:</h4>
+                <p><strong>Course:</strong> {{ course.title }}</p>
+                <p><strong>Outstanding Amount:</strong> RWF{{ amount }}</p>
+                <p><strong>Access Status:</strong> Suspended</p>
+            </div>
+            
+            <p>To reactivate your subscription and restore access to course content, please make your payment immediately.</p>
+            
+            <div style="text-align: center; margin: 30px 0;">
+                <a href="{{ payment_url }}" class="button">Pay Now to Reactivate</a>
+            </div>
+            
+            <p>If you believe this suspension is in error, please contact our support team at {{ contact_email }}.</p>
+            
+            <p>Best regards,<br>The Learning Spot Team</p>
+        </div>
+        <div class="footer">
+            <p>© 2025 Learning Spot. All rights reserved.</p>
+        </div>
+    </div>
+</body>
+</html>

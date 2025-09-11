@@ -52,6 +52,7 @@ INSTALLED_APPS = [
 
     'django_extensions',
     'notifications',
+    'subscriptions',
 ]
 
 MIDDLEWARE = [
@@ -80,6 +81,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'subscriptions.context_processors.subscription_context',
             ],
         },
     },

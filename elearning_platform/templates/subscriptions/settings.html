@@ -1,0 +1,430 @@
+{% extends 'base.html' %}
+{% load subscription_filters %}
+{% load crispy_forms_tags %}
+
+{% block title %}Subscription Settings - Admin Dashboard{% endblock %}
+
+{% block extra_css %}
+<style>
+    .settings-header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border-radius: 10px;
+        padding: 2rem;
+        margin-bottom: 2rem;
+    }
+    
+    .settings-card {
+        background: white;
+        border-radius: 8px;
+        overflow: hidden;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        margin-bottom: 2rem;
+    }
+    
+    .settings-card .card-header {
+        background: #f8f9fa;
+        border-bottom: 1px solid #e9ecef;
+        padding: 1.5rem;
+    }
+    
+    .settings-card .card-body {
+        padding: 2rem;
+    }
+    
+    .setting-group {
+        margin-bottom: 2rem;
+        padding-bottom: 2rem;
+        border-bottom: 1px solid #e9ecef;
+    }
+    
+    .setting-group:last-child {
+        border-bottom: none;
+        margin-bottom: 0;
+        padding-bottom: 0;
+    }
+    
+    .setting-label {
+        font-weight: 600;
+        color: #495057;
+        margin-bottom: 0.5rem;
+    }
+    
+    .setting-description {
+        color: #6c757d;
+        font-size: 0.9rem;
+        margin-bottom: 1rem;
+    }
+    
+    .preview-card {
+        background: #f8f9fa;
+        border: 1px solid #e9ecef;
+        border-radius: 6px;
+        padding: 1rem;
+        margin-top: 1rem;
+    }
+    
+    .form-control:focus {
+        border-color: #667eea;
+        box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+    }
+    
+    .btn-primary {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border: none;
+        padding: 0.75rem 2rem;
+    }
+    
+    .btn-primary:hover {
+        background: linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%);
+        transform: translateY(-1px);
+    }
+    
+    .current-settings {
+        background: #e8f5e8;
+        border: 1px solid #c3e6c3;
+        border-radius: 6px;
+        padding: 1rem;
+        margin-bottom: 1rem;
+    }
+    
+    .icon-preview {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: #667eea;
+        color: white;
+        margin-right: 1rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Header Section -->
+<div class="settings-header">
+    <div class="d-flex justify-content-between align-items-center">
+        <div>
+            <h1 class="mb-2">Subscription Settings</h1>
+            <p class="mb-0 opacity-75">Configure subscription pricing, billing cycles, and system behavior</p>
+        </div>
+        <div class="text-end">
+            <a href="{% url 'subscriptions:admin_dashboard' %}" class="btn btn-light">
+                <i class="bi bi-arrow-left me-2"></i>Back to Dashboard
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <!-- Settings Form -->
+        <div class="settings-card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="bi bi-gear me-2"></i>General Settings
+                </h5>
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    
+                    <!-- Default Pricing Settings -->
+                    <div class="setting-group">
+                        <div class="setting-label">Default Subscription Pricing</div>
+                        <div class="setting-description">
+                            Set default monthly prices for different proficiency levels
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-4">
+                                <label class="form-label">Beginner Level (RWF)</label>
+                                <input type="number" class="form-control" name="beginner_price" 
+                                       value="{{ settings.beginner_price|default:5000 }}" 
+                                       step="100" min="0">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Intermediate Level (RWF)</label>
+                                <input type="number" class="form-control" name="intermediate_price" 
+                                       value="{{ settings.intermediate_price|default:7500 }}" 
+                                       step="100" min="0">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Advanced Level (RWF)</label>
+                                <input type="number" class="form-control" name="advanced_price" 
+                                       value="{{ settings.advanced_price|default:10000 }}" 
+                                       step="100" min="0">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Billing Cycle Settings -->
+                    <div class="setting-group">
+                        <div class="setting-label">Billing Cycle Configuration</div>
+                        <div class="setting-description">
+                            Configure how often students are billed and payment deadlines
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <label class="form-label">Default Billing Cycle</label>
+                                <select class="form-select" name="billing_cycle">
+                                    <option value="monthly" {% if settings.billing_cycle == 'monthly' %}selected{% endif %}>
+                                        Monthly
+                                    </option>
+                                    <option value="quarterly" {% if settings.billing_cycle == 'quarterly' %}selected{% endif %}>
+                                        Quarterly (3 months)
+                                    </option>
+                                    <option value="semi_annual" {% if settings.billing_cycle == 'semi_annual' %}selected{% endif %}>
+                                        Semi-Annual (6 months)
+                                    </option>
+                                    <option value="annual" {% if settings.billing_cycle == 'annual' %}selected{% endif %}>
+                                        Annual (12 months)
+                                    </option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Payment Due Days</label>
+                                <input type="number" class="form-control" name="payment_due_days" 
+                                       value="{{ settings.payment_due_days|default:7 }}" 
+                                       min="1" max="30">
+                                <small class="text-muted">Days after billing date when payment is due</small>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Grace Period Settings -->
+                    <div class="setting-group">
+                        <div class="setting-label">Grace Period & Suspension</div>
+                        <div class="setting-description">
+                            Configure grace periods and automatic suspension rules
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <label class="form-label">Grace Period (Days)</label>
+                                <input type="number" class="form-control" name="grace_period_days" 
+                                       value="{{ settings.grace_period_days|default:3 }}" 
+                                       min="0" max="15">
+                                <small class="text-muted">Days after due date before suspension</small>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Auto-suspend after (Days)</label>
+                                <input type="number" class="form-control" name="auto_suspend_days" 
+                                       value="{{ settings.auto_suspend_days|default:10 }}" 
+                                       min="1" max="30">
+                                <small class="text-muted">Automatically suspend overdue subscriptions</small>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Reminder Settings -->
+                    <div class="setting-group">
+                        <div class="setting-label">Payment Reminders</div>
+                        <div class="setting-description">
+                            Configure when and how often to send payment reminders
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="send_reminders" 
+                                           id="send_reminders" {% if settings.send_reminders %}checked{% endif %}>
+                                    <label class="form-check-label" for="send_reminders">
+                                        Enable automatic reminders
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">First Reminder (Days)</label>
+                                <input type="number" class="form-control" name="first_reminder_days" 
+                                       value="{{ settings.first_reminder_days|default:3 }}" 
+                                       min="1" max="10">
+                                <small class="text-muted">Days before due date</small>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Second Reminder (Days)</label>
+                                <input type="number" class="form-control" name="second_reminder_days" 
+                                       value="{{ settings.second_reminder_days|default:1 }}" 
+                                       min="0" max="5">
+                                <small class="text-muted">Days before due date</small>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- System Settings -->
+                    <div class="setting-group">
+                        <div class="setting-label">System Behavior</div>
+                        <div class="setting-description">
+                            Configure system-wide subscription behavior
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-check mb-3">
+                                    <input class="form-check-input" type="checkbox" name="allow_multiple_subscriptions" 
+                                           id="allow_multiple" {% if settings.allow_multiple_subscriptions %}checked{% endif %}>
+                                    <label class="form-check-label" for="allow_multiple">
+                                        Allow multiple course subscriptions per student
+                                    </label>
+                                </div>
+                                
+                                <div class="form-check mb-3">
+                                    <input class="form-check-input" type="checkbox" name="auto_renew_subscriptions" 
+                                           id="auto_renew" {% if settings.auto_renew_subscriptions %}checked{% endif %}>
+                                    <label class="form-check-label" for="auto_renew">
+                                        Auto-renew subscriptions when paid
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Default Subscription Length</label>
+                                <select class="form-select" name="default_subscription_length">
+                                    <option value="30" {% if settings.default_subscription_length == 30 %}selected{% endif %}>
+                                        30 Days
+                                    </option>
+                                    <option value="60" {% if settings.default_subscription_length == 60 %}selected{% endif %}>
+                                        60 Days
+                                    </option>
+                                    <option value="90" {% if settings.default_subscription_length == 90 %}selected{% endif %}>
+                                        90 Days
+                                    </option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Save Button -->
+                    <div class="d-flex justify-content-end">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-check-lg me-2"></i>Save Settings
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-4">
+        <!-- Current Settings Preview -->
+        <div class="settings-card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="bi bi-eye me-2"></i>Current Settings
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="current-settings">
+                    <h6 class="mb-3">Pricing Structure</h6>
+                    <div class="d-flex align-items-center mb-2">
+                        <div class="icon-preview">
+                            <i class="bi bi-mortarboard"></i>
+                        </div>
+                        <div>
+                            <div class="fw-bold">Beginner: {{ settings.beginner_price|default:5000|currency_format }}</div>
+                            <small class="text-muted">Monthly subscription</small>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center mb-2">
+                        <div class="icon-preview">
+                            <i class="bi bi-award"></i>
+                        </div>
+                        <div>
+                            <div class="fw-bold">Intermediate: {{ settings.intermediate_price|default:7500|currency_format }}</div>
+                            <small class="text-muted">Monthly subscription</small>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center">
+                        <div class="icon-preview">
+                            <i class="bi bi-trophy"></i>
+                        </div>
+                        <div>
+                            <div class="fw-bold">Advanced: {{ settings.advanced_price|default:10000|currency_format }}</div>
+                            <small class="text-muted">Monthly subscription</small>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="preview-card">
+                    <h6 class="mb-2">Billing Configuration</h6>
+                    <ul class="list-unstyled mb-0">
+                        <li><strong>Cycle:</strong> {{ settings.billing_cycle|default:"Monthly"|title }}</li>
+                        <li><strong>Due in:</strong> {{ settings.payment_due_days|default:7 }} days</li>
+                        <li><strong>Grace period:</strong> {{ settings.grace_period_days|default:3 }} days</li>
+                        <li><strong>Auto-suspend:</strong> {{ settings.auto_suspend_days|default:10 }} days</li>
+                    </ul>
+                </div>
+                
+                <div class="preview-card">
+                    <h6 class="mb-2">System Features</h6>
+                    <ul class="list-unstyled mb-0">
+                        <li>
+                            <i class="bi bi-{{ settings.send_reminders|yesno:'check,x' }} me-2 text-{{ settings.send_reminders|yesno:'success,danger' }}"></i>
+                            Payment reminders
+                        </li>
+                        <li>
+                            <i class="bi bi-{{ settings.allow_multiple_subscriptions|yesno:'check,x' }} me-2 text-{{ settings.allow_multiple_subscriptions|yesno:'success,danger' }}"></i>
+                            Multiple subscriptions
+                        </li>
+                        <li>
+                            <i class="bi bi-{{ settings.auto_renew_subscriptions|yesno:'check,x' }} me-2 text-{{ settings.auto_renew_subscriptions|yesno:'success,danger' }}"></i>
+                            Auto-renewal
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Quick Actions -->
+        <div class="settings-card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="bi bi-lightning me-2"></i>Quick Actions
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a href="{% url 'subscriptions:subscription_management' %}" class="btn btn-outline-primary">
+                        <i class="bi bi-people me-2"></i>Manage Subscriptions
+                    </a>
+                    <a href="{% url 'subscriptions:verification_queue' %}" class="btn btn-outline-warning">
+                        <i class="bi bi-credit-card me-2"></i>Payment Queue
+                    </a>
+                    <button type="button" class="btn btn-outline-info" onclick="testReminders()">
+                        <i class="bi bi-envelope me-2"></i>Test Reminders
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function testReminders() {
+    if (confirm('Send test reminder emails to all active subscribers?')) {
+        // Implement test reminder functionality
+        alert('Test reminders would be sent here (feature not yet implemented)');
+    }
+}
+
+// Real-time price preview updates
+document.querySelectorAll('input[name$="_price"]').forEach(input => {
+    input.addEventListener('input', function() {
+        updatePricePreview();
+    });
+});
+
+function updatePricePreview() {
+    // Update preview values when prices change
+    const beginner = document.querySelector('input[name="beginner_price"]').value;
+    const intermediate = document.querySelector('input[name="intermediate_price"]').value;
+    const advanced = document.querySelector('input[name="advanced_price"]').value;
+    
+    // You could update the preview section here if needed
+}
+</script>
+{% endblock %}

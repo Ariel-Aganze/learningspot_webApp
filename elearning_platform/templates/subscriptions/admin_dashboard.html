@@ -1,0 +1,324 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load subscription_filters %}
+
+{% block title %}Subscription Management - Admin Dashboard{% endblock %}
+
+{% block extra_css %}
+<style>
+    .stats-card {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border-radius: 10px;
+        padding: 20px;
+        text-align: center;
+        margin-bottom: 20px;
+    }
+    
+    .revenue-card {
+        background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        color: white;
+        border-radius: 10px;
+        padding: 20px;
+        text-align: center;
+        margin-bottom: 20px;
+    }
+    
+    .pending-card {
+        background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
+        color: #333;
+        border-radius: 10px;
+        padding: 20px;
+        text-align: center;
+        margin-bottom: 20px;
+    }
+    
+    .overdue-card {
+        background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%);
+        color: white;
+        border-radius: 10px;
+        padding: 20px;
+        text-align: center;
+        margin-bottom: 20px;
+    }
+    
+    .activity-item {
+        border-left: 3px solid #e9ecef;
+        padding-left: 15px;
+        margin-bottom: 15px;
+        padding-bottom: 10px;
+    }
+    
+    .activity-payment { border-left-color: #28a745; }
+    .activity-subscription { border-left-color: #007bff; }
+    .activity-overdue { border-left-color: #dc3545; }
+    
+    .quick-action-card {
+        border: none;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        border-radius: 10px;
+        transition: transform 0.2s;
+    }
+    
+    .quick-action-card:hover {
+        transform: translateY(-2px);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <!-- Page Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <h1>Subscription Management</h1>
+            <p class="lead">Monitor and manage monthly subscriptions, payments, and revenue</p>
+        </div>
+    </div>
+
+    <!-- Statistics Overview -->
+    <div class="row mb-4">
+        <div class="col-lg-3 col-md-6">
+            <div class="stats-card">
+                <h3>{{ total_subscriptions }}</h3>
+                <p class="mb-1">Total Subscriptions</p>
+                <small>{{ active_subscriptions }} active, {{ suspended_subscriptions }} suspended</small>
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6">
+            <div class="revenue-card">
+                <h3>RWF {{ monthly_revenue }}</h3>
+                <p class="mb-1">{{ current_month_name }} Revenue</p>
+                <small>From verified payments</small>
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6">
+            <div class="pending-card">
+                <h3>{{ pending_payments }}</h3>
+                <p class="mb-1">Pending Payments</p>
+                <small>Awaiting verification</small>
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6">
+            <div class="overdue-card">
+                <h3>{{ overdue_subscriptions }}</h3>
+                <p class="mb-1">Overdue Subscriptions</p>
+                <small>Require immediate attention</small>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Quick Actions -->
+        <div class="col-lg-8">
+            <div class="row mb-4">
+                <div class="col-md-4">
+                    <div class="quick-action-card card">
+                        <div class="card-body text-center">
+                            <i class="fas fa-check-circle fa-2x text-success mb-2"></i>
+                            <h6>Payment Verification</h6>
+                            <p class="small text-muted">Review and approve pending payments</p>
+                            <a href="{% url 'subscriptions:verification_queue' %}" class="btn btn-success btn-sm">
+                                Verify Payments
+                                {% if pending_payments > 0 %}
+                                    <span class="badge bg-light text-dark">{{ pending_payments }}</span>
+                                {% endif %}
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="quick-action-card card">
+                        <div class="card-body text-center">
+                            <i class="fas fa-users fa-2x text-primary mb-2"></i>
+                            <h6>Manage Subscriptions</h6>
+                            <p class="small text-muted">View and manage all student subscriptions</p>
+                            <a href="{% url 'subscriptions:subscription_management' %}" class="btn btn-primary btn-sm">
+                                Manage All
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="quick-action-card card">
+                        <div class="card-body text-center">
+                            <i class="fas fa-cog fa-2x text-secondary mb-2"></i>
+                            <h6>Settings</h6>
+                            <p class="small text-muted">Configure grace periods and reminders</p>
+                            <a href="{% url 'subscriptions:settings' %}" class="btn btn-secondary btn-sm">
+                                Settings
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Payments Table -->
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">Recent Payment Submissions</h5>
+                    <a href="{% url 'subscriptions:verification_queue' %}" class="btn btn-outline-primary btn-sm">
+                        View All
+                    </a>
+                </div>
+                <div class="card-body">
+                    {% if recent_payments %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Student</th>
+                                        <th>Course</th>
+                                        <th>Amount</th>
+                                        <th>Month</th>
+                                        <th>Status</th>
+                                        <th>Submitted</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for payment in recent_payments %}
+                                    <tr>
+                                        <td>
+                                            <div>
+                                                <strong>{{ payment.subscription.student.get_full_name|default:payment.subscription.student.username }}</strong>
+                                                <br><small class="text-muted">{{ payment.subscription.student.email }}</small>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <div>
+                                                <strong>{{ payment.subscription.course.title }}</strong>
+                                                <br><small class="text-muted">{{ payment.subscription.get_proficiency_level_display }} Level</small>
+                                            </div>
+                                        </td>
+                                        <td><strong>RWF{{ payment.amount_due }}</strong></td>
+                                        <td>{{ payment.payment_month|date:"M Y" }}</td>
+                                        <td>
+                                            <span class="badge {{ payment.status|payment_status_badge }}">
+                                                {{ payment.get_status_display }}
+                                            </span>
+                                        </td>
+                                        <td>{{ payment.submitted_at|date:"M d, g:i A" }}</td>
+                                        <td>
+                                            {% if payment.status == 'pending' %}
+                                                <a href="{% url 'subscriptions:verify_payment' payment.id %}" 
+                                                   class="btn btn-success btn-sm">Verify</a>
+                                            {% elif payment.payment_proof %}
+                                                <a href="{{ payment.payment_proof.url }}" target="_blank" 
+                                                   class="btn btn-outline-info btn-sm">View Proof</a>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-4">
+                            <i class="fas fa-receipt fa-2x text-muted mb-2"></i>
+                            <p class="text-muted">No recent payment submissions</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Sidebar -->
+        <div class="col-lg-4">
+            <!-- Recent Subscriptions -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0">Recent Subscriptions</h5>
+                </div>
+                <div class="card-body">
+                    {% if recent_subscriptions %}
+                        {% for subscription in recent_subscriptions %}
+                        <div class="activity-item activity-subscription">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <h6 class="mb-1">{{ subscription.student.get_full_name|default:subscription.student.username }}</h6>
+                                    <p class="mb-1 text-muted small">{{ subscription.course.title }}</p>
+                                    <span class="badge {{ subscription.status|subscription_status_badge }}">
+                                        {{ subscription.get_status_display }}
+                                    </span>
+                                </div>
+                                <div class="text-end">
+                                    <strong>RWF{{ subscription.monthly_price }}</strong>
+                                    <br><small class="text-muted">{{ subscription.created_at|date:"M d" }}</small>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="text-center py-3">
+                            <i class="fas fa-user-plus fa-2x text-muted mb-2"></i>
+                            <p class="text-muted mb-0">No recent subscriptions</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Quick Stats -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0">Today's Activity</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-6">
+                            <h4 class="text-primary">{{ recent_payments.count }}</h4>
+                            <small class="text-muted">New Payments</small>
+                        </div>
+                        <div class="col-6">
+                            <h4 class="text-success">{{ recent_subscriptions.count }}</h4>
+                            <small class="text-muted">New Subscriptions</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- System Status -->
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">System Status</h5>
+                </div>
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>Payment Processing</span>
+                        <span class="badge bg-success">Online</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>Email Notifications</span>
+                        <span class="badge bg-success">Active</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>Auto Reminders</span>
+                        <span class="badge bg-success">Running</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span>Grace Period</span>
+                        <span class="badge bg-info">Enabled</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(document).ready(function() {
+    // Auto-refresh dashboard every 2 minutes
+    setTimeout(function() {
+        location.reload();
+    }, 120000);
+    
+    // Add hover effects to stats cards
+    $('.stats-card, .revenue-card, .pending-card, .overdue-card').hover(
+        function() { $(this).css('transform', 'translateY(-2px)'); },
+        function() { $(this).css('transform', 'translateY(0)'); }
+    );
+});
+</script>
+{% endblock %}

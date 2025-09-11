@@ -13,6 +13,7 @@ urlpatterns = [
     path('courses/', include('courses.urls')),
     path('quizzes/', include('quizzes.urls')),
     path('events/', include('events.urls')),
+    path('subscriptions/', include('subscriptions.urls')),
 ]
 
 

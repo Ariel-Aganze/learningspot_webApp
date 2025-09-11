@@ -1,0 +1,279 @@
+{% extends 'base.html' %}
+{% load subscription_tags %}
+{% load static %}
+{% load subscription_filters %}
+
+{% block title %}My Subscriptions - E-Learning Platform{% endblock %}
+
+{% block extra_css %}
+<style>
+    .subscription-card {
+        border: none;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        border-radius: 10px;
+        transition: transform 0.2s;
+    }
+    .subscription-card:hover {
+        transform: translateY(-2px);
+    }
+    .status-active { border-left: 4px solid #28a745; }
+    .status-grace-period { border-left: 4px solid #ffc107; }
+    .status-suspended { border-left: 4px solid #dc3545; }
+    .status-pending-payment { border-left: 4px solid #17a2b8; }
+    
+    .stats-card {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border-radius: 10px;
+        padding: 20px;
+        margin-bottom: 20px;
+    }
+    
+    .payment-history-item {
+        border-left: 3px solid #e9ecef;
+        padding-left: 15px;
+        margin-bottom: 15px;
+    }
+    
+    .payment-verified { border-left-color: #28a745; }
+    .payment-pending { border-left-color: #ffc107; }
+    .payment-rejected { border-left-color: #dc3545; }
+    
+    .overdue-alert {
+        background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%);
+        color: white;
+        border-radius: 10px;
+        padding: 20px;
+        margin-bottom: 20px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <!-- Page Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <h1>My Subscriptions</h1>
+            <p class="lead">Manage your monthly course subscriptions and payment history</p>
+        </div>
+    </div>
+
+    <!-- Overdue Payments Alert -->
+    {% if overdue_count > 0 %}
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="overdue-alert">
+                <h5><i class="fas fa-exclamation-triangle"></i> Payment Overdue</h5>
+                <p class="mb-2">You have {{ overdue_count }} overdue payment{{ overdue_count|pluralize }} totaling <strong>RWF{{ overdue_amount }}</strong></p>
+                <p class="mb-0">Please make payment immediately to avoid suspension of your access.</p>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Statistics Overview -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="stats-card text-center">
+                <h3>{{ subscriptions.count }}</h3>
+                <small>Total Subscriptions</small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stats-card text-center">
+                <h3>{{ active_subscriptions.count }}</h3>
+                <small>Active Subscriptions</small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stats-card text-center">
+                <h3>RWF{{ total_monthly }}</h3>
+                <small>Monthly Total</small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stats-card text-center">
+                <h3>{{ recent_payments.count }}</h3>
+                <small>Recent Payments</small>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Active Subscriptions -->
+        <div class="col-lg-8">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">Your Subscriptions</h5>
+                    <a href="{% url 'subscriptions:payment_history' %}" class="btn btn-outline-primary btn-sm">
+                        View All History
+                    </a>
+                </div>
+                <div class="card-body">
+                    {% if subscriptions %}
+                        {% for subscription in subscriptions %}
+                        <div class="subscription-card card mb-3 status-{{ subscription.status|slugify }}">
+                            <div class="card-body">
+                                <div class="row align-items-center">
+                                    <div class="col-md-6">
+                                        <h6 class="card-title mb-1">{{ subscription.course.title }}</h6>
+                                        <p class="text-muted mb-1">{{ subscription.get_proficiency_level_display }} Level</p>
+                                        <span class="badge {{ subscription.status|subscription_status_badge }}">
+                                            {{ subscription|subscription_access_status }}
+                                        </span>
+                                    </div>
+                                    <div class="col-md-3 text-center">
+                                        <h5 class="text-primary mb-0">RWF{{ subscription.monthly_price }}</h5>
+                                        <small class="text-muted">per month</small>
+                                    </div>
+                                    <div class="col-md-3 text-end">
+                                        {% if subscription.next_billing_date %}
+                                            <p class="mb-1">
+                                                <small class="text-muted">Next Payment:</small><br>
+                                                <strong>{{ subscription.next_billing_date|date:"M d, Y" }}</strong>
+                                                {% if subscription.next_billing_date|days_until_due < 0 %}
+                                                    <br><small class="text-danger">{{ subscription.days_overdue }} days overdue</small>
+                                                {% elif subscription.next_billing_date|days_until_due <= 3 %}
+                                                    <br><small class="text-warning">Due in {{ subscription.next_billing_date|days_until_due }} days</small>
+                                                {% endif %}
+                                            </p>
+                                        {% endif %}
+                                        
+                                        <div class="btn-group" role="group">
+                                            <a href="{% url 'subscriptions:detail' subscription.id %}" 
+                                               class="btn btn-outline-primary btn-sm">Details</a>
+                                            
+                                            {% if subscription.status in 'pending_payment,grace_period,active' %}
+                                                <a href="{% url 'subscriptions:make_payment' subscription.id %}" 
+                                                   class="btn btn-primary btn-sm">Pay Now</a>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="text-center py-5">
+                            <i class="fas fa-graduation-cap fa-3x text-muted mb-3"></i>
+                            <h5>No Subscriptions Yet</h5>
+                            <p class="text-muted">Complete a placement test to start your learning journey</p>
+                            <a href="{% url 'course_list' %}" class="btn btn-primary">Browse Courses</a>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Upcoming Payments -->
+            {% if upcoming_subscriptions %}
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h5 class="mb-0">Upcoming Payments (Next 30 Days)</h5>
+                </div>
+                <div class="card-body">
+                    {% for subscription in upcoming_subscriptions %}
+                    <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                        <div>
+                            <strong>{{ subscription.course.title }}</strong>
+                            <br><small class="text-muted">{{ subscription.get_proficiency_level_display }} Level</small>
+                        </div>
+                        <div class="text-end">
+                            <strong>RWF{{ subscription.monthly_price }}</strong>
+                            <br><small class="text-muted">Due: {{ subscription.next_billing_date|date:"M d" }}</small>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Recent Payments Sidebar -->
+        <div class="col-lg-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Recent Payments</h5>
+                </div>
+                <div class="card-body">
+                    {% if recent_payments %}
+                        {% for payment in recent_payments %}
+                        <div class="payment-history-item payment-{{ payment.status }}">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <h6 class="mb-1">{{ payment.subscription.course.title }}</h6>
+                                    <p class="mb-1 text-muted small">{{ payment.payment_month|format_month_year }}</p>
+                                    <span class="badge {{ payment.status|payment_status_badge }}">
+                                        {{ payment.get_status_display }}
+                                    </span>
+                                </div>
+                                <div class="text-end">
+                                    <strong>RWF{{ payment.amount_due }}</strong>
+                                    <br><small class="text-muted">{{ payment.submitted_at|date:"M d" }}</small>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                        
+                        <div class="text-center mt-3">
+                            <a href="{% url 'subscriptions:payment_history' %}" class="btn btn-outline-primary btn-sm">
+                                View All Payments
+                            </a>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-3">
+                            <i class="fas fa-receipt fa-2x text-muted mb-2"></i>
+                            <p class="text-muted mb-0">No payment history yet</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Quick Actions -->
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h5 class="mb-0">Quick Actions</h5>
+                </div>
+                <div class="card-body">
+                    <div class="d-grid gap-2">
+                        {% if overdue_payments %}
+                            {% for payment in overdue_payments %}
+                                <a href="{% url 'subscriptions:make_payment' payment.subscription.id %}" 
+                                   class="btn btn-danger btn-sm">
+                                    Pay {{ payment.subscription.course.title }} (Overdue)
+                                </a>
+                            {% endfor %}
+                        {% endif %}
+                        
+                        <a href="{% url 'subscriptions:payment_history' %}" class="btn btn-outline-primary btn-sm">
+                            <i class="fas fa-history"></i> Payment History
+                        </a>
+                        
+                        <a href="{% url 'student_dashboard' %}" class="btn btn-outline-secondary btn-sm">
+                            <i class="fas fa-arrow-left"></i> Back to Dashboard
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(document).ready(function() {
+    // Auto-refresh if there are pending payments
+    {% if overdue_count > 0 %}
+        setTimeout(function() {
+            location.reload();
+        }, 300000); // Refresh every 5 minutes
+    {% endif %}
+    
+    // Highlight overdue items
+    $('.payment-history-item.payment-pending').each(function() {
+        $(this).addClass('border-warning');
+    });
+});
+</script>
+{% endblock %}

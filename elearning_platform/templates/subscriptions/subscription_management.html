@@ -1,0 +1,528 @@
+{% extends 'base.html' %}
+{% load subscription_filters %}
+{% load static %}
+
+{% block title %}Subscription Management - Admin Dashboard{% endblock %}
+
+{% block extra_css %}
+<style>
+    .management-header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border-radius: 10px;
+        padding: 2rem;
+        margin-bottom: 2rem;
+    }
+    
+    .filter-card {
+        background: #f8f9fa;
+        border-radius: 8px;
+        padding: 1.5rem;
+        margin-bottom: 1.5rem;
+        border: 1px solid #e9ecef;
+    }
+    
+    .subscription-table {
+        background: white;
+        border-radius: 8px;
+        overflow: hidden;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    
+    .subscription-table thead {
+        background: #495057;
+        color: white;
+    }
+    
+    .subscription-table th {
+        font-weight: 600;
+        text-transform: uppercase;
+        font-size: 0.85rem;
+        letter-spacing: 0.5px;
+        padding: 1rem 0.75rem;
+        border: none;
+    }
+    
+    .subscription-table td {
+        padding: 1rem 0.75rem;
+        vertical-align: middle;
+        border-top: 1px solid #e9ecef;
+    }
+    
+    .subscription-row:hover {
+        background-color: #f8f9fa;
+    }
+    
+    .student-info {
+        display: flex;
+        align-items: center;
+    }
+    
+    .student-avatar {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: linear-gradient(45deg, #667eea, #764ba2);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-weight: bold;
+        margin-right: 0.75rem;
+        font-size: 0.9rem;
+    }
+    
+    .student-details h6 {
+        margin: 0;
+        font-size: 0.9rem;
+        font-weight: 600;
+    }
+    
+    .student-details small {
+        color: #6c757d;
+        font-size: 0.8rem;
+    }
+    
+    .course-info {
+        max-width: 200px;
+    }
+    
+    .course-title {
+        font-weight: 600;
+        color: #495057;
+        margin: 0;
+        font-size: 0.9rem;
+    }
+    
+    .subscription-meta {
+        font-size: 0.8rem;
+        color: #6c757d;
+    }
+    
+    .price-display {
+        font-size: 1.1rem;
+        font-weight: 600;
+        color: #198754;
+    }
+    
+    .action-buttons .btn {
+        margin: 0 0.2rem;
+        padding: 0.4rem 0.8rem;
+        font-size: 0.8rem;
+    }
+    
+    .bulk-actions {
+        background: white;
+        padding: 1rem;
+        border-radius: 8px;
+        margin-bottom: 1rem;
+        border: 1px solid #e9ecef;
+    }
+    
+    .search-box {
+        position: relative;
+    }
+    
+    .search-box i {
+        position: absolute;
+        left: 0.75rem;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #6c757d;
+    }
+    
+    .search-box input {
+        padding-left: 2.5rem;
+    }
+    
+    .filter-badge {
+        background: #e3f2fd;
+        color: #1976d2;
+        padding: 0.25rem 0.5rem;
+        border-radius: 4px;
+        font-size: 0.8rem;
+        margin-right: 0.5rem;
+    }
+    
+    .status-indicator {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        display: inline-block;
+        margin-right: 0.5rem;
+    }
+    
+    .status-active { background-color: #28a745; }
+    .status-pending { background-color: #ffc107; }
+    .status-suspended { background-color: #dc3545; }
+    .status-expired { background-color: #6c757d; }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Header Section -->
+<div class="management-header">
+    <div class="d-flex justify-content-between align-items-center">
+        <div>
+            <h1 class="mb-2">Subscription Management</h1>
+            <p class="mb-0 opacity-75">Manage and monitor all student subscriptions</p>
+        </div>
+        <div class="text-end">
+            <div class="text-white-50 small">Total Subscriptions</div>
+            <div class="h2 mb-0">{{ subscriptions.paginator.count|default:0 }}</div>
+        </div>
+    </div>
+</div>
+
+<!-- Filters Section -->
+<div class="filter-card">
+    <form method="get" class="row g-3">
+        <div class="col-md-3">
+            <div class="search-box">
+                <i class="bi bi-search"></i>
+                <input type="text" class="form-control" name="search" value="{{ search }}" 
+                       placeholder="Search students...">
+            </div>
+        </div>
+        <div class="col-md-2">
+            <select name="status" class="form-select">
+                <option value="">All Status</option>
+                {% for value, label in status_choices %}
+                    <option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>
+                        {{ label }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <select name="course" class="form-select">
+                <option value="">All Courses</option>
+                {% for course in available_courses %}
+                    <option value="{{ course.course__id }}" {% if course_filter == course.course__id|stringformat:"s" %}selected{% endif %}>
+                        {{ course.course__title }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <select name="level" class="form-select">
+                <option value="">All Levels</option>
+                {% for value, label in level_choices %}
+                    <option value="{{ value }}" {% if level_filter == value %}selected{% endif %}>
+                        {{ label }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-funnel me-1"></i>Filter
+                </button>
+                <a href="{% url 'subscriptions:subscription_management' %}" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-clockwise me-1"></i>Reset
+                </a>
+            </div>
+        </div>
+    </form>
+    
+    <!-- Active Filters Display -->
+    {% if status_filter or course_filter or level_filter or search %}
+    <div class="mt-3">
+        <small class="text-muted">Active filters:</small>
+        {% if search %}
+            <span class="filter-badge">
+                <i class="bi bi-search me-1"></i>Search: "{{ search }}"
+            </span>
+        {% endif %}
+        {% if status_filter %}
+            <span class="filter-badge">
+                <i class="bi bi-check-circle me-1"></i>Status: {{ status_filter|title }}
+            </span>
+        {% endif %}
+        {% if course_filter %}
+            <span class="filter-badge">
+                <i class="bi bi-book me-1"></i>Course Filter Active
+            </span>
+        {% endif %}
+        {% if level_filter %}
+            <span class="filter-badge">
+                <i class="bi bi-mortarboard me-1"></i>Level: {{ level_filter|title }}
+            </span>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+
+<!-- Bulk Actions -->
+<div class="bulk-actions">
+    <form method="post" action="{% url 'subscriptions:bulk_subscription_action' %}" id="bulkForm">
+        {% csrf_token %}
+        <div class="row align-items-center">
+            <div class="col-md-6">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="selectAll">
+                    <label class="form-check-label" for="selectAll">
+                        Select All Visible
+                    </label>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="d-flex gap-2 justify-content-end">
+                    <select name="action" class="form-select" style="width: auto;" required>
+                        <option value="">Choose Action...</option>
+                        <option value="extend_30">Extend 30 Days</option>
+                        <option value="extend_60">Extend 60 Days</option>
+                        <option value="send_reminders">Send Payment Reminders</option>
+                        <option value="suspend">Suspend Subscriptions</option>
+                    </select>
+                    <button type="submit" class="btn btn-warning" onclick="return confirmBulkAction()">
+                        <i class="bi bi-lightning me-1"></i>Apply
+                    </button>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- Subscriptions Table -->
+<div class="subscription-table">
+    <table class="table table-hover mb-0">
+        <thead>
+            <tr>
+                <th style="width: 40px;">
+                    <input type="checkbox" id="selectAllTable" class="form-check-input">
+                </th>
+                <th>Student</th>
+                <th>Course</th>
+                <th>Level</th>
+                <th>Monthly Price</th>
+                <th>Next Billing</th>
+                <th>Status</th>
+                <th style="width: 150px;">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for subscription in subscriptions %}
+            <tr class="subscription-row">
+                <td>
+                    <input type="checkbox" name="subscription_ids" value="{{ subscription.id }}" 
+                           class="form-check-input subscription-checkbox">
+                </td>
+                <td>
+                    <div class="student-info">
+                        <div class="student-avatar">
+                            {{ subscription.student.first_name.0|default:subscription.student.username.0|upper }}{{ subscription.student.last_name.0|default:""|upper }}
+                        </div>
+                        <div class="student-details">
+                            <h6>{{ subscription.student.get_full_name|default:subscription.student.username }}</h6>
+                            <small>{{ subscription.student.email }}</small>
+                        </div>
+                    </div>
+                </td>
+                <td>
+                    <div class="course-info">
+                        <div class="course-title">{{ subscription.course.title }}</div>
+                        <div class="subscription-meta">
+                            Created: {{ subscription.created_at|date:"M d, Y" }}
+                        </div>
+                    </div>
+                </td>
+                <td>
+                    {{ subscription.proficiency_level|course_level_badge }}
+                </td>
+                <td>
+                    <div class="price-display">
+                        {{ subscription.monthly_price|currency_format }}
+                    </div>
+                </td>
+                <td>
+                    {% if subscription.next_billing_date %}
+                        <div>{{ subscription.next_billing_date|date:"M d, Y" }}</div>
+                        <small class="text-muted">
+                            ({{ subscription.next_billing_date|days_until_expiry }} days)
+                        </small>
+                    {% else %}
+                        <span class="text-muted">Not scheduled</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <div class="d-flex align-items-center">
+                        <span class="status-indicator status-{{ subscription.status }}"></span>
+                        {{ subscription.status|subscription_status_badge }}
+                    </div>
+                </td>
+                <td>
+                    <div class="action-buttons">
+                        <div class="btn-group" role="group">
+                            <button type="button" class="btn btn-outline-primary btn-sm dropdown-toggle" 
+                                    data-bs-toggle="dropdown">
+                                Actions
+                            </button>
+                            <ul class="dropdown-menu">
+                                <li>
+                                    <a class="dropdown-item" href="#" onclick="editSubscription({{ subscription.id }})">
+                                        <i class="bi bi-pencil me-2"></i>Edit
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item" href="#" onclick="extendSubscription({{ subscription.id }})">
+                                        <i class="bi bi-calendar-plus me-2"></i>Extend
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item" href="#" onclick="sendReminder({{ subscription.id }})">
+                                        <i class="bi bi-envelope me-2"></i>Send Reminder
+                                    </a>
+                                </li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li>
+                                    <a class="dropdown-item text-warning" href="#" onclick="suspendSubscription({{ subscription.id }})">
+                                        <i class="bi bi-pause-circle me-2"></i>Suspend
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item text-danger" href="#" onclick="cancelSubscription({{ subscription.id }})">
+                                        <i class="bi bi-x-circle me-2"></i>Cancel
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="8" class="text-center py-5">
+                    <div class="text-muted">
+                        <i class="bi bi-inbox display-4 mb-3"></i>
+                        <h5>No subscriptions found</h5>
+                        {% if search or status_filter or course_filter or level_filter %}
+                            <p>Try adjusting your filters to see more results.</p>
+                            <a href="{% url 'subscriptions:subscription_management' %}" class="btn btn-outline-primary">
+                                Clear Filters
+                            </a>
+                        {% else %}
+                            <p>Subscriptions will appear here once students start subscribing.</p>
+                        {% endif %}
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Pagination -->
+{% if subscriptions.has_other_pages %}
+<nav aria-label="Subscription pagination" class="mt-4">
+    <ul class="pagination justify-content-center">
+        {% if subscriptions.has_previous %}
+            <li class="page-item">
+                <a class="page-link" href="?{% if search %}search={{ search }}&{% endif %}{% if status_filter %}status={{ status_filter }}&{% endif %}{% if course_filter %}course={{ course_filter }}&{% endif %}{% if level_filter %}level={{ level_filter }}&{% endif %}page={{ subscriptions.previous_page_number }}">
+                    <i class="bi bi-chevron-left"></i> Previous
+                </a>
+            </li>
+        {% endif %}
+        
+        {% for i in subscriptions.paginator.page_range %}
+            {% if subscriptions.number == i %}
+                <li class="page-item active">
+                    <span class="page-link">{{ i }}</span>
+                </li>
+            {% else %}
+                <li class="page-item">
+                    <a class="page-link" href="?{% if search %}search={{ search }}&{% endif %}{% if status_filter %}status={{ status_filter }}&{% endif %}{% if course_filter %}course={{ course_filter }}&{% endif %}{% if level_filter %}level={{ level_filter }}&{% endif %}page={{ i }}">{{ i }}</a>
+                </li>
+            {% endif %}
+        {% endfor %}
+        
+        {% if subscriptions.has_next %}
+            <li class="page-item">
+                <a class="page-link" href="?{% if search %}search={{ search }}&{% endif %}{% if status_filter %}status={{ status_filter }}&{% endif %}{% if course_filter %}course={{ course_filter }}&{% endif %}{% if level_filter %}level={{ level_filter }}&{% endif %}page={{ subscriptions.next_page_number }}">
+                    Next <i class="bi bi-chevron-right"></i>
+                </a>
+            </li>
+        {% endif %}
+    </ul>
+</nav>
+
+<!-- Pagination Info -->
+<div class="text-center mt-3">
+    <small class="text-muted">
+        Showing {{ subscriptions.start_index }} to {{ subscriptions.end_index }} 
+        of {{ subscriptions.paginator.count }} subscriptions
+    </small>
+</div>
+{% endif %}
+
+<!-- Action Modals would go here -->
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Select All functionality
+document.getElementById('selectAll').addEventListener('change', function() {
+    const checkboxes = document.querySelectorAll('.subscription-checkbox');
+    checkboxes.forEach(checkbox => {
+        checkbox.checked = this.checked;
+    });
+});
+
+document.getElementById('selectAllTable').addEventListener('change', function() {
+    const checkboxes = document.querySelectorAll('.subscription-checkbox');
+    checkboxes.forEach(checkbox => {
+        checkbox.checked = this.checked;
+    });
+});
+
+// Bulk action confirmation
+function confirmBulkAction() {
+    const selectedCount = document.querySelectorAll('.subscription-checkbox:checked').length;
+    if (selectedCount === 0) {
+        alert('Please select at least one subscription.');
+        return false;
+    }
+    
+    const action = document.querySelector('select[name="action"]').value;
+    if (!action) {
+        alert('Please select an action.');
+        return false;
+    }
+    
+    return confirm(`Are you sure you want to apply this action to ${selectedCount} subscription(s)?`);
+}
+
+// Individual action functions
+function editSubscription(id) {
+    // Implement edit functionality
+    console.log('Edit subscription:', id);
+}
+
+function extendSubscription(id) {
+    // Implement extend functionality
+    console.log('Extend subscription:', id);
+}
+
+function sendReminder(id) {
+    if (confirm('Send payment reminder to this student?')) {
+        // Implement reminder functionality
+        console.log('Send reminder for subscription:', id);
+    }
+}
+
+function suspendSubscription(id) {
+    if (confirm('Are you sure you want to suspend this subscription?')) {
+        // Implement suspend functionality
+        console.log('Suspend subscription:', id);
+    }
+}
+
+function cancelSubscription(id) {
+    if (confirm('Are you sure you want to cancel this subscription? This action cannot be undone.')) {
+        // Implement cancel functionality
+        console.log('Cancel subscription:', id);
+    }
+}
+</script>
+{% endblock %}

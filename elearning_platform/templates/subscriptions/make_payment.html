@@ -1,0 +1,314 @@
+{% extends 'base.html' %}
+{% load crispy_forms_tags %}
+{% load static %}
+{% load subscription_filters %}
+
+{% block title %}Monthly Payment - {{ subscription.course.title }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .payment-header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border-radius: 10px;
+        padding: 30px;
+        margin-bottom: 30px;
+    }
+    
+    .payment-amount {
+        font-size: 2.5rem;
+        font-weight: bold;
+        margin: 10px 0;
+    }
+    
+    .mtn-payment-card {
+        background: linear-gradient(135deg, #ffcc02 0%, #ff6600 100%);
+        color: white;
+        border-radius: 10px;
+        padding: 25px;
+        margin-bottom: 25px;
+    }
+    
+    .payment-form-card {
+        border: none;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        border-radius: 10px;
+    }
+    
+    .step-indicator {
+        background: #f8f9fa;
+        border-radius: 10px;
+        padding: 20px;
+        margin-bottom: 20px;
+    }
+    
+    .step {
+        display: flex;
+        align-items: center;
+        margin-bottom: 15px;
+    }
+    
+    .step-number {
+        background: #007bff;
+        color: white;
+        border-radius: 50%;
+        width: 30px;
+        height: 30px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-right: 15px;
+        font-weight: bold;
+    }
+    
+    .subscription-info {
+        background: #e7f3ff;
+        border-left: 4px solid #007bff;
+        padding: 20px;
+        border-radius: 5px;
+        margin-bottom: 25px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <!-- Payment Header -->
+            <div class="payment-header text-center">
+                <h1>Monthly Payment</h1>
+                <h3>{{ subscription.course.title }}</h3>
+                <p class="mb-2">{{ subscription.get_proficiency_level_display }} Level Subscription</p>
+                <div class="payment-amount">RWF{{ subscription.monthly_price }}</div>
+                <p class="mb-0">Payment for {{ current_month_name }} {{ current_year }}</p>
+            </div>
+
+            <!-- Subscription Information -->
+            <div class="subscription-info">
+                <h6><i class="fas fa-info-circle"></i> Subscription Details</h6>
+                <div class="row">
+                    <div class="col-md-6">
+                        <p class="mb-1"><strong>Course:</strong> {{ subscription.course.title }}</p>
+                        <p class="mb-1"><strong>Level:</strong> {{ subscription.get_proficiency_level_display }}</p>
+                        <p class="mb-1"><strong>Status:</strong> 
+                            <span class="badge {{ subscription.status|subscription_status_badge }}">
+                                {{ subscription.get_status_display }}
+                            </span>
+                        </p>
+                    </div>
+                    <div class="col-md-6">
+                        <p class="mb-1"><strong>Monthly Fee:</strong> RWF{{ subscription.monthly_price }}</p>
+                        {% if subscription.next_billing_date %}
+                        <p class="mb-1"><strong>Due Date:</strong> {{ subscription.next_billing_date|date:"F d, Y" }}</p>
+                        {% endif %}
+                        {% if subscription.is_payment_overdue %}
+                        <p class="mb-1"><strong>Days Overdue:</strong> 
+                            <span class="text-danger">{{ subscription.days_overdue }} days</span>
+                        </p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- MTN Mobile Money Payment Instructions -->
+            <div class="mtn-payment-card">
+                <div class="row align-items-center">
+                    <div class="col-md-2 text-center">
+                        <i class="fas fa-mobile-alt fa-3x"></i>
+                    </div>
+                    <div class="col-md-10">
+                        <h5><i class="fas fa-phone"></i> MTN Mobile Money Payment</h5>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <p class="mb-1"><strong>Code/Number:</strong> {{ payment_settings.mtn_momo_code }}</p>
+                                <p class="mb-1"><strong>Account Name:</strong> {{ payment_settings.mtn_momo_name }}</p>
+                            </div>
+                            <div class="col-md-6">
+                                <p class="mb-1"><strong>Amount:</strong> RWF{{ subscription.monthly_price }}</p>
+                                <p class="mb-1"><strong>Reference:</strong> {{ payment_settings.reference_format }}</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Payment Steps -->
+            <div class="step-indicator">
+                <h6>Payment Instructions</h6>
+                <div class="step">
+                    <div class="step-number">1</div>
+                    <div>
+                        <strong>Make Payment</strong><br>
+                        Use MTN Mobile Money to send RWF{{ subscription.monthly_price }} to {{ payment_settings.mtn_momo_code }}
+                    </div>
+                </div>
+                <div class="step">
+                    <div class="step-number">2</div>
+                    <div>
+                        <strong>Take Screenshot</strong><br>
+                        Capture a clear photo of your transaction receipt showing the reference number
+                    </div>
+                </div>
+                <div class="step">
+                    <div class="step-number">3</div>
+                    <div>
+                        <strong>Upload Proof</strong><br>
+                        Upload the screenshot and enter the transaction reference below
+                    </div>
+                </div>
+                <div class="step">
+                    <div class="step-number">4</div>
+                    <div>
+                        <strong>Wait for Verification</strong><br>
+                        Your payment will be verified within 24 hours and access will be restored
+                    </div>
+                </div>
+            </div>
+
+            <!-- Payment Proof Upload Form -->
+            <div class="payment-form-card card">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0"><i class="fas fa-upload"></i> Upload Payment Proof</h5>
+                </div>
+                <div class="card-body">
+                    {% if payment.payment_proof %}
+                        <div class="alert alert-info">
+                            <h6 class="alert-heading">Payment Already Submitted</h6>
+                            <p class="mb-2">You have already submitted payment proof for {{ current_month_name }} {{ current_year }}.</p>
+                            <p class="mb-2"><strong>Status:</strong> 
+                                <span class="badge {{ payment.status|payment_status_badge }}">
+                                    {{ payment.get_status_display }}
+                                </span>
+                            </p>
+                            {% if payment.status == 'pending' %}
+                                <p class="mb-0">Your payment is under review and will be verified within 24 hours.</p>
+                            {% elif payment.status == 'rejected' %}
+                                <p class="mb-2 text-danger">Your payment was rejected. Reason: {{ payment.rejection_reason|default:"Please contact support for details." }}</p>
+                                <p class="mb-0">Please submit a new payment proof below.</p>
+                            {% endif %}
+                        </div>
+                    {% endif %}
+
+                    {% if payment.status == 'pending' and payment.payment_proof %}
+                        <!-- Show submitted payment details -->
+                        <div class="row">
+                            <div class="col-md-6">
+                                <h6>Submitted Payment Proof</h6>
+                                <img src="{{ payment.payment_proof.url }}" class="img-fluid rounded" alt="Payment Proof">
+                            </div>
+                            <div class="col-md-6">
+                                <h6>Payment Details</h6>
+                                <p><strong>Reference:</strong> {{ payment.payment_reference }}</p>
+                                <p><strong>Amount:</strong> RWF{{ payment.amount_due }}</p>
+                                <p><strong>Submitted:</strong> {{ payment.submitted_at|date:"F d, Y g:i A" }}</p>
+                                <p><strong>Status:</strong> 
+                                    <span class="badge {{ payment.status|payment_status_badge }}">
+                                        {{ payment.get_status_display }}
+                                    </span>
+                                </p>
+                            </div>
+                        </div>
+                    {% else %}
+                        <!-- Payment upload form -->
+                        <form method="post" enctype="multipart/form-data">
+                            {% csrf_token %}
+                            
+                            <div class="alert alert-warning">
+                                <h6 class="alert-heading">Upload Requirements:</h6>
+                                <ul class="mb-0">
+                                    <li>Take a clear screenshot or photo of your MTN Mobile Money receipt</li>
+                                    <li>Ensure the transaction details (amount, reference, date) are clearly visible</li>
+                                    <li>Supported formats: JPG, PNG (Max 5MB)</li>
+                                    <li>Make sure the amount matches: <strong>RWF{{ subscription.monthly_price }}</strong></li>
+                                </ul>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label for="{{ form.payment_proof.id_for_label }}" class="form-label">
+                                            {{ form.payment_proof.label }}
+                                        </label>
+                                        {{ form.payment_proof }}
+                                        <div class="form-text">{{ form.payment_proof.help_text }}</div>
+                                        {% if form.payment_proof.errors %}
+                                            <div class="text-danger">{{ form.payment_proof.errors }}</div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label for="{{ form.payment_reference.id_for_label }}" class="form-label">
+                                            {{ form.payment_reference.label }}
+                                        </label>
+                                        {{ form.payment_reference }}
+                                        <div class="form-text">{{ form.payment_reference.help_text }}</div>
+                                        {% if form.payment_reference.errors %}
+                                            <div class="text-danger">{{ form.payment_reference.errors }}</div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="text-center">
+                                <button type="submit" class="btn btn-success btn-lg">
+                                    <i class="fas fa-upload"></i> Submit Payment Proof
+                                </button>
+                                <a href="{% url 'subscriptions:detail' subscription.id %}" class="btn btn-outline-secondary btn-lg">
+                                    <i class="fas fa-arrow-left"></i> Back to Subscription
+                                </a>
+                            </div>
+                        </form>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Help Section -->
+            <div class="card mt-4 bg-light">
+                <div class="card-body text-center">
+                    <h6>Need Help with Payment?</h6>
+                    <p class="text-muted mb-2">
+                        If you encounter any issues with the payment process or have questions about your subscription, 
+                        please contact our support team.
+                    </p>
+                    <small class="text-muted">
+                        Payments are typically verified within 24 hours during business days.
+                    </small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(document).ready(function() {
+    // Preview uploaded image
+    $('#id_payment_proof').change(function() {
+        const file = this.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                // Create preview if doesn't exist
+                let preview = $('#image-preview');
+                if (preview.length === 0) {
+                    $('#id_payment_proof').after('<div id="image-preview" class="mt-2"></div>');
+                    preview = $('#image-preview');
+                }
+                preview.html('<img src="' + e.target.result + '" class="img-fluid rounded" style="max-height: 200px;" alt="Preview">');
+            };
+            reader.readAsDataURL(file);
+        }
+    });
+    
+    // Auto-fill reference format hint
+    $('#id_payment_reference').focus(function() {
+        if ($(this).val() === '') {
+            $(this).attr('placeholder', '{{ user.get_full_name|default:user.username }} - {{ subscription.course.title }}');
+        }
+    });
+});
+</script>
+{% endblock %}

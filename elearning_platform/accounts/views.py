@@ -506,7 +506,9 @@ def teacher_dashboard(request):
 @user_passes_test(is_admin)
 def admin_dashboard(request):
     from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
+    from django.db.models import Count, Q, Sum
     from courses.models import Course, CourseMaterial, Assignment, PaymentSettings
+    from datetime import datetime, timedelta
     
     # Get all data with proper ordering
     pending_payments = PaymentProof.objects.filter(status='pending').order_by('-submitted_at')
@@ -561,6 +563,107 @@ def admin_dashboard(request):
     # Get recent users for the user management preview (last 10 users)
     recent_users = User.objects.all().order_by('-date_joined')[:10]
     
+    # ========== SUBSCRIPTION MANAGEMENT DATA ==========
+    
+    # Get current date for calculations
+    today = timezone.now().date()
+    
+    # All course periods (subscriptions)
+    all_subscriptions = CoursePeriod.objects.all().select_related('student', 'course').order_by('-created_at')
+    
+    # Active subscriptions (currently valid)
+    active_subscriptions = CoursePeriod.objects.filter(
+        start_date__lte=today,
+        end_date__gte=today
+    ).select_related('student', 'course')
+    
+    # Expired subscriptions
+    expired_subscriptions = CoursePeriod.objects.filter(
+        end_date__lt=today
+    ).select_related('student', 'course')
+    
+    # Subscriptions expiring soon (within 7 days)
+    expiring_soon_date = today + timedelta(days=7)
+    expiring_soon_subscriptions = CoursePeriod.objects.filter(
+        end_date__gte=today,
+        end_date__lte=expiring_soon_date
+    ).select_related('student', 'course')
+    
+    # Subscription statistics
+    total_subscriptions = all_subscriptions.count()
+    active_subscriptions_count = active_subscriptions.count()
+    expired_subscriptions_count = expired_subscriptions.count()
+    expiring_soon_count = expiring_soon_subscriptions.count()
+    
+    # Monthly revenue calculation (approximate based on course prices)
+    monthly_revenue = 0
+    for subscription in active_subscriptions:
+        try:
+            # Get the student's proficiency level and corresponding price
+            if hasattr(subscription.student, 'student_profile') and subscription.student.student_profile.proficiency_level:
+                proficiency_level = subscription.student.student_profile.proficiency_level
+                course_level = subscription.course.levels.filter(level=proficiency_level).first()
+                if course_level:
+                    monthly_revenue += float(course_level.price)
+        except:
+            continue
+    
+    # Subscription trends (last 30 days)
+    thirty_days_ago = today - timedelta(days=30)
+    new_subscriptions_30_days = CoursePeriod.objects.filter(
+        created_at__gte=thirty_days_ago
+    ).count()
+    
+    # Students with multiple subscriptions
+    students_with_multiple_subs = CoursePeriod.objects.values('student').annotate(
+        subscription_count=Count('id')
+    ).filter(subscription_count__gt=1)
+    
+    # Organization subscription statistics
+    org_active_subscriptions = 0
+    org_total_students = 0
+    for org in organizations:
+        if org.is_subscription_active:
+            org_active_subscriptions += 1
+            org_total_students += org.get_active_students_count()
+    
+    # Recent subscription activities (last 10)
+    recent_subscription_activities = CoursePeriod.objects.all().order_by('-updated_at')[:10]
+    
+    # Add calculated fields to subscriptions for template display
+    for subscription in all_subscriptions:
+        subscription.is_active = subscription.is_active()
+        subscription.is_expired = subscription.is_expired()
+        subscription.is_expiring_soon = subscription.is_ending_soon(days=7)
+        subscription.days_remaining = subscription.days_remaining()
+        
+        # Get student's current proficiency level and price
+        if hasattr(subscription.student, 'student_profile'):
+            profile = subscription.student.student_profile
+            subscription.proficiency_level = profile.proficiency_level
+            if profile.proficiency_level:
+                try:
+                    course_level = subscription.course.levels.get(level=profile.proficiency_level)
+                    subscription.monthly_price = course_level.price
+                except:
+                    subscription.monthly_price = 0
+            else:
+                subscription.monthly_price = 0
+        else:
+            subscription.proficiency_level = None
+            subscription.monthly_price = 0
+    
+    # Students without active subscriptions but with payment proofs
+    students_needing_subscriptions = User.objects.filter(
+        user_type='student',
+        payment_proofs__status='approved'
+    ).exclude(
+        course_periods__start_date__lte=today,
+        course_periods__end_date__gte=today
+    ).distinct()
+    
+    # ========== END SUBSCRIPTION DATA ==========
+    
     # Pagination - 5 items per page for each tab
     paginator_payments = Paginator(pending_payments, 5)
     paginator_students = Paginator(students, 5)
@@ -569,6 +672,8 @@ def admin_dashboard(request):
     paginator_assignments = Paginator(assignments, 5)
     paginator_materials = Paginator(materials, 5)
     paginator_courses = Paginator(all_courses, 10)
+    paginator_subscriptions = Paginator(all_subscriptions, 10)
+    paginator_expiring_subscriptions = Paginator(expiring_soon_subscriptions, 5)
     
     # Get page numbers from request with correct parameter names
     page_payments = request.GET.get('pending_page', 1)
@@ -578,6 +683,8 @@ def admin_dashboard(request):
     page_assignments = request.GET.get('assignments_page', 1)
     page_materials = request.GET.get('materials_page', 1)
     page_courses = request.GET.get('courses_page', 1)
+    page_subscriptions = request.GET.get('subscriptions_page', 1)
+    page_expiring = request.GET.get('expiring_page', 1)
     
     # Get the paginated data with error handling
     def get_paginated_page(paginator, page_num):
@@ -595,6 +702,8 @@ def admin_dashboard(request):
     assignments_page = get_paginated_page(paginator_assignments, page_assignments)
     materials_page = get_paginated_page(paginator_materials, page_materials)
     courses_page = get_paginated_page(paginator_courses, page_courses)
+    subscriptions_page = get_paginated_page(paginator_subscriptions, page_subscriptions)
+    expiring_subscriptions_page = get_paginated_page(paginator_expiring_subscriptions, page_expiring)
     
     # Context with paginated data and all management data
     context = {
@@ -624,6 +733,34 @@ def admin_dashboard(request):
         
         # Payment Settings Data
         'payment_settings': payment_settings,
+        
+        # ========== SUBSCRIPTION MANAGEMENT DATA ==========
+        'subscriptions': subscriptions_page,
+        'expiring_subscriptions': expiring_subscriptions_page,
+        'recent_subscription_activities': recent_subscription_activities,
+        'students_needing_subscriptions': students_needing_subscriptions,
+        
+        # Subscription Statistics
+        'total_subscriptions': total_subscriptions,
+        'active_subscriptions_count': active_subscriptions_count,
+        'expired_subscriptions_count': expired_subscriptions_count,
+        'expiring_soon_count': expiring_soon_count,
+        'monthly_revenue': monthly_revenue,
+        'new_subscriptions_30_days': new_subscriptions_30_days,
+        'students_with_multiple_subs_count': students_with_multiple_subs.count(),
+        
+        # Organization Subscription Data
+        'org_active_subscriptions': org_active_subscriptions,
+        'org_total_students': org_total_students,
+        'total_organizations': organizations.count(),
+        
+        # Additional subscription metrics
+        'subscription_conversion_rate': round(
+            (active_subscriptions_count / students_count * 100) if students_count > 0 else 0, 1
+        ),
+        'average_subscription_value': round(
+            monthly_revenue / active_subscriptions_count if active_subscriptions_count > 0 else 0, 2
+        ),
     }
     
     return render(request, 'accounts/admin_dashboard.html', context)
