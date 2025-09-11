@@ -1181,10 +1181,64 @@ def quiz_results(request, attempt_id):
                     
                 # Update the student's proficiency level in their profile
                 if is_completed and request.user == attempt.student:
+                    from accounts.models import StudentProfile
                     student_profile = StudentProfile.objects.get(user=request.user)
-                    student_profile.proficiency_level = attempt.result  # The result is already 'beginner', 'intermediate', or 'advanced'
+                    old_level = student_profile.proficiency_level
+                    new_level = attempt.result  # The result is already 'beginner', 'intermediate', or 'advanced'
+                    student_profile.proficiency_level = new_level
                     student_profile.save()
-                    logger.debug(f"Updated student proficiency level to: {attempt.result}")
+                    logger.debug(f"Updated student proficiency level from '{old_level}' to '{new_level}'")
+                    
+                    # NEW: Send placement test completion notifications
+                    # Only send notifications if the level was actually determined and this is the first completion
+                    if new_level and (old_level != new_level or old_level is None):
+                        logger.debug(f"Sending placement test notifications for level change: {old_level} -> {new_level}")
+                        
+                        # Send notification to student about their level and monthly price
+                        try:
+                            from notifications.student_notifications import placement_test_results_notification
+                            from django.conf import settings
+                            if hasattr(settings, 'SITE_URL'):
+                                placement_test_results_notification(request.user, attempt)
+                                logger.debug(f"✅ Sent placement test results notification to student: {request.user.email}")
+                                messages.success(request, 
+                                    f"🎉 Congratulations! You've been placed at the {new_level} level. "
+                                    f"Check your email for detailed results and pricing information."
+                                )
+                            else:
+                                logger.warning("SITE_URL not configured - cannot send student notification")
+                        except Exception as e:
+                            logger.error(f"❌ Failed to send student placement test notification: {e}")
+                        
+                        # Send notification to admin about placement test completion
+                        try:
+                            from notifications.admin_notifications import placement_test_completion_notification
+                            from django.conf import settings
+                            if hasattr(settings, 'SITE_URL'):
+                                placement_test_completion_notification(request.user, attempt)
+                                logger.debug(f"✅ Sent placement test completion notification to admin")
+                            else:
+                                logger.warning("SITE_URL not configured - cannot send admin notification")
+                        except Exception as e:
+                            logger.error(f"❌ Failed to send admin placement test notification: {e}")
+                        
+                        # Send notification to assigned teacher (if any)
+                        try:
+                            if hasattr(request.user, 'student_profile') and request.user.student_profile.assigned_teacher:
+                                from notifications.teacher_notifications import placement_test_results_teacher_notification
+                                from django.conf import settings
+                                if hasattr(settings, 'SITE_URL'):
+                                    placement_test_results_teacher_notification(request.user, attempt)
+                                    logger.debug(f"✅ Sent placement test results notification to teacher: {request.user.student_profile.assigned_teacher.email}")
+                                else:
+                                    logger.warning("SITE_URL not configured - cannot send teacher notification")
+                            else:
+                                logger.debug("No assigned teacher found - skipping teacher notification")
+                        except Exception as e:
+                            logger.error(f"❌ Failed to send teacher placement test notification: {e}")
+                    else:
+                        logger.debug(f"No notifications sent - level unchanged or invalid: old='{old_level}', new='{new_level}'")
+                        
             except Exception as e:
                 logger.error(f"Error calculating level percentages or updating profile: {str(e)}")
         

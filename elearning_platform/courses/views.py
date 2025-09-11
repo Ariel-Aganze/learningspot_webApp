@@ -1940,10 +1940,10 @@ def course_admin_detail(request, slug):
         status='approved'
     ).count()
     
-    # Get recent enrollments
+    # Get recent enrollments - FIX: use 'submitted_at' instead of 'created_at'
     recent_enrollments = PaymentProof.objects.filter(
         course=course
-    ).order_by('-created_at')[:5]
+    ).order_by('-submitted_at')[:5]
     
     return render(request, 'courses/course_admin_detail.html', {
         'course': course,

@@ -506,6 +506,7 @@ def teacher_dashboard(request):
 @user_passes_test(is_admin)
 def admin_dashboard(request):
     from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
+    from courses.models import Course, CourseMaterial, Assignment, PaymentSettings
     
     # Get all data with proper ordering
     pending_payments = PaymentProof.objects.filter(status='pending').order_by('-submitted_at')
@@ -524,6 +525,24 @@ def admin_dashboard(request):
     # Get materials data
     materials = CourseMaterial.objects.all().order_by('course__title', 'order')
     
+    # Get course data for course management tab
+    all_courses = Course.objects.all().order_by('-created_at')
+    
+    # Add enrolled count for each course
+    for course in all_courses:
+        course.enrolled_count = PaymentProof.objects.filter(
+            course=course,
+            status='approved'
+        ).count()
+    
+    # Course statistics
+    active_courses_count = all_courses.filter(is_active=True).count()
+    inactive_courses_count = all_courses.filter(is_active=False).count()
+    total_enrollments = PaymentProof.objects.filter(status='approved').count()
+    
+    # Get payment settings
+    payment_settings = PaymentSettings.get_settings()
+    
     # Get approved payment proofs for each student
     for student in students:
         # Add approved courses to each student object for display in the template
@@ -532,7 +551,7 @@ def admin_dashboard(request):
             status='approved'
         ).select_related('course')
     
-    # User Management Statistics for the new tab
+    # User Management Statistics for the user management tab
     total_users = User.objects.count()
     active_users = User.objects.filter(is_active=True).count()
     students_count = User.objects.filter(user_type='student').count()
@@ -549,6 +568,7 @@ def admin_dashboard(request):
     paginator_organizations = Paginator(organizations, 5)
     paginator_assignments = Paginator(assignments, 5)
     paginator_materials = Paginator(materials, 5)
+    paginator_courses = Paginator(all_courses, 10)
     
     # Get page numbers from request with correct parameter names
     page_payments = request.GET.get('pending_page', 1)
@@ -557,6 +577,7 @@ def admin_dashboard(request):
     page_organizations = request.GET.get('organizations_page', 1)
     page_assignments = request.GET.get('assignments_page', 1)
     page_materials = request.GET.get('materials_page', 1)
+    page_courses = request.GET.get('courses_page', 1)
     
     # Get the paginated data with error handling
     def get_paginated_page(paginator, page_num):
@@ -573,8 +594,9 @@ def admin_dashboard(request):
     organizations_page = get_paginated_page(paginator_organizations, page_organizations)
     assignments_page = get_paginated_page(paginator_assignments, page_assignments)
     materials_page = get_paginated_page(paginator_materials, page_materials)
+    courses_page = get_paginated_page(paginator_courses, page_courses)
     
-    # Context with paginated data and new user management data
+    # Context with paginated data and all management data
     context = {
         # Existing paginated data
         'pending_payments': pending_payments_page,
@@ -585,13 +607,23 @@ def admin_dashboard(request):
         'materials': materials_page,
         'now': timezone.now(),
         
-        # New User Management Data
+        # User Management Data
         'total_users': total_users,
         'active_users': active_users,
         'students_count': students_count,
         'teachers_count': teachers_count,
         'admins_count': admins_count,
         'recent_users': recent_users,
+        
+        # Course Management Data
+        'all_courses': courses_page,
+        'all_courses_unpaginated': all_courses,
+        'active_courses_count': active_courses_count,
+        'inactive_courses_count': inactive_courses_count,
+        'total_enrollments': total_enrollments,
+        
+        # Payment Settings Data
+        'payment_settings': payment_settings,
     }
     
     return render(request, 'accounts/admin_dashboard.html', context)
@@ -2822,3 +2854,28 @@ def get_student_data_ajax(request, student_id):
             'error': 'Error loading student data',
             'details': str(e) if request.user.is_superuser else 'Please try again'
         }, status=500)
+    
+@login_required
+@user_passes_test(is_admin)
+def update_payment_settings(request):
+    """Update payment settings from admin dashboard"""
+    from courses.models import PaymentSettings
+    
+    if request.method == 'POST':
+        # Get or create payment settings
+        payment_settings = PaymentSettings.get_settings()
+        
+        # Update fields from form
+        payment_settings.payment_title = request.POST.get('payment_title', 'Payment Instructions')
+        payment_settings.reference_format = request.POST.get('reference_format', 'Your full name + Course title')
+        payment_settings.mtn_momo_code = request.POST.get('mtn_momo_code', '*182*8*1#')
+        payment_settings.mtn_momo_name = request.POST.get('mtn_momo_name', 'E-Learning Platform')
+        
+        # Save the settings
+        payment_settings.save()
+        
+        messages.success(request, 'Payment settings updated successfully!')
+        return redirect('admin_dashboard')
+    
+    # If not POST, redirect back to admin dashboard
+    return redirect('admin_dashboard')

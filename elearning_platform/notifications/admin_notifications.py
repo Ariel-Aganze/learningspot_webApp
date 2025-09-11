@@ -1,4 +1,4 @@
-from datetime import timezone
+from django.utils import timezone  
 from django.conf import settings
 from .utils import send_email_notification, render_email_template
 
@@ -35,11 +35,14 @@ def payment_approval_notification(payment):
     Args:
         payment (PaymentProof): The payment proof object
     """
+    # Fixed: Get the amount from the course's placement_test_price since PaymentProof doesn't have an amount field
+    amount = payment.course.placement_test_price if payment.course.placement_test_price else 0
+    
     context = {
         'payment': payment,
         'user': payment.user,
         'course': payment.course,
-        'amount': payment.amount,
+        'amount': amount,  # Fixed: Use the course price instead of payment.amount
         'admin_dashboard_url': settings.SITE_URL + '/admin/dashboard/'
     }
     
@@ -67,7 +70,7 @@ def organization_registration_notification(organization):
         'organization': organization,
         'contact_person': organization.contact_person,
         'company_name': organization.name,
-        'trainees_count': organization.number_of_trainees,
+        'trainees_count': organization.number_of_students,  # Fixed: Use number_of_students instead of number_of_trainees
         'admin_dashboard_url': settings.SITE_URL + '/admin/dashboard/'
     }
     
@@ -95,7 +98,7 @@ def course_enrollment_notification(user, course):
     context = {
         'user': user,
         'course': course,
-        'enrollment_date': timezone.now(),
+        'enrollment_date': timezone.now(),  # Fixed: Use django.utils.timezone.now()
         'admin_dashboard_url': settings.SITE_URL + '/admin/dashboard/'
     }
     
@@ -123,7 +126,7 @@ def student_teacher_assignment_notification(student, teacher):
     context = {
         'student': student,
         'teacher': teacher,
-        'assignment_date': timezone.now(),
+        'assignment_date': timezone.now(),  # Fixed: Use django.utils.timezone.now()
         'admin_dashboard_url': settings.SITE_URL + '/admin/dashboard/'
     }
     

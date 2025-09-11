@@ -56,6 +56,16 @@
                 <button class="nav-link" id="user-management-tab" data-bs-toggle="pill" data-bs-target="#user-management" type="button" role="tab">User Management</button>
             </li>
             <li class="nav-item" role="presentation">
+                <button class="nav-link" id="courses-tab" data-bs-toggle="pill" data-bs-target="#courses" type="button" role="tab">
+                    <i class="fas fa-graduation-cap"></i> Course Management
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="payment-settings-tab" data-bs-toggle="pill" data-bs-target="#payment-settings" type="button" role="tab">
+                    <i class="fas fa-credit-card"></i> Payment Settings
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
                 <button class="nav-link" id="students-tab" data-bs-toggle="pill" data-bs-target="#students" type="button" role="tab">Students</button>
             </li>
             <li class="nav-item" role="presentation">
@@ -283,6 +293,278 @@
                     </div>
                 </div>
             </div>
+
+            <!-- NEW: Course Management Tab -->
+            <div class="tab-pane fade" id="courses" role="tabpanel">
+                <div class="card">
+                    <div class="card-header bg-white text-dark d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <i class="fas fa-graduation-cap"></i> Course Management
+                        </h5>
+                        <a href="{% url 'course_create' %}" class="btn btn-light btn-sm">
+                            <i class="fas fa-plus"></i> Create New Course
+                        </a>
+                    </div>
+                    <div class="card-body">
+                        <!-- Course Statistics -->
+                        <div class="course-stats">
+                            <div class="row">
+                                <div class="col-md-3">
+                                    <div class="stat-card">
+                                        <h3 class="mb-1">{{ all_courses.count }}</h3>
+                                        <small>Total Courses</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="stat-card">
+                                        <h3 class="mb-1">{{ active_courses_count }}</h3>
+                                        <small>Active Courses</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="stat-card">
+                                        <h3 class="mb-1">{{ inactive_courses_count }}</h3>
+                                        <small>Inactive Courses</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="stat-card">
+                                        <h3 class="mb-1">{{ total_enrollments }}</h3>
+                                        <small>Total Enrollments</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Course Filters -->
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <div class="btn-group" role="group">
+                                    <button type="button" class="btn btn-outline-primary active" onclick="filterCourses('all')">
+                                        All Courses
+                                    </button>
+                                    <button type="button" class="btn btn-outline-success" onclick="filterCourses('active')">
+                                        Active Only
+                                    </button>
+                                    <button type="button" class="btn btn-outline-warning" onclick="filterCourses('inactive')">
+                                        Inactive Only
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="input-group">
+                                    <input type="text" class="form-control" id="courseSearch" placeholder="Search courses...">
+                                    <button class="btn btn-outline-secondary" type="button">
+                                        <i class="fas fa-search"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Courses Table -->
+                        {% if all_courses %}
+                        <div class="table-responsive">
+                            <table class="table table-hover" id="coursesTable">
+                                <thead>
+                                    <tr>
+                                        <th>Course Title</th>
+                                        <th>Status</th>
+                                        <th>Enrolled Students</th>
+                                        <th>Test Price</th>
+                                        <th>Created</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for course in all_courses %}
+                                    <tr class="course-row" data-status="{% if course.is_active %}active{% else %}inactive{% endif %}">
+                                        <td>
+                                            <div>
+                                                <strong>{{ course.title }}</strong>
+                                                <br><small class="text-muted">{{ course.slug }}</small>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            {% if course.is_active %}
+                                                <span class="badge bg-success">Active</span>
+                                            {% else %}
+                                                <span class="badge bg-warning">Inactive</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-info">{{ course.enrolled_count|default:0 }}</span>
+                                        </td>
+                                        <td>RWF{{ course.placement_test_price|default:0 }}</td>
+                                        <td>{{ course.created_at|date:"M d, Y" }}</td>
+                                        <td>
+                                            <div class="btn-group" role="group">
+                                                <!-- View/Manage Course -->
+                                                <a href="{% url 'course_admin_detail' course.slug %}" 
+                                                   class="btn btn-sm btn-outline-primary" 
+                                                   title="Manage Course">
+                                                    <i class="fas fa-cog"></i>
+                                                </a>
+                                                
+                                                <!-- Edit Course -->
+                                                <a href="{% url 'course_update' course.id %}" 
+                                                   class="btn btn-sm btn-outline-warning" 
+                                                   title="Edit Course">
+                                                    <i class="fas fa-edit"></i>
+                                                </a>
+                                                
+                                                <!-- Toggle Status -->
+                                                <form method="post" action="{% url 'toggle_course_status' course.id %}" class="d-inline">
+                                                    {% csrf_token %}
+                                                    <button type="submit" 
+                                                            class="btn btn-sm btn-outline-{% if course.is_active %}danger{% else %}success{% endif %}"
+                                                            title="{% if course.is_active %}Deactivate{% else %}Activate{% endif %} Course"
+                                                            onclick="return confirm('Are you sure you want to {% if course.is_active %}deactivate{% else %}activate{% endif %} this course?')">
+                                                        {% if course.is_active %}
+                                                            <i class="fas fa-pause"></i>
+                                                        {% else %}
+                                                            <i class="fas fa-play"></i>
+                                                        {% endif %}
+                                                    </button>
+                                                </form>
+                                                
+                                                <!-- View Public Page (only if active) -->
+                                                {% if course.is_active %}
+                                                <a href="{% url 'course_detail' course.slug %}" 
+                                                   class="btn btn-sm btn-outline-info" 
+                                                   title="View Public Page" 
+                                                   target="_blank">
+                                                    <i class="fas fa-external-link-alt"></i>
+                                                </a>
+                                                {% endif %}
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <div class="alert alert-info">
+                            <h5>No Courses Found</h5>
+                            <p class="mb-0">You haven't created any courses yet.</p>
+                            <a href="{% url 'course_create' %}" class="btn btn-primary mt-2">
+                                <i class="fas fa-plus"></i> Create Your First Course
+                            </a>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Payment Settings Tab Content to add to admin_dashboard.html -->
+<div class="tab-pane fade" id="payment-settings" role="tabpanel">
+    <div class="card">
+        <div class="card-header bg-success text-white">
+            <h5 class="mb-0">
+                <i class="fas fa-credit-card"></i> Payment Settings
+            </h5>
+        </div>
+        <div class="card-body">
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+
+            <form method="post" action="{% url 'update_payment_settings' %}">
+                {% csrf_token %}
+                
+                <!-- Basic Settings -->
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h6 class="mb-0">Basic Payment Information</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label for="payment_title" class="form-label">Payment Instructions Title</label>
+                            <input type="text" class="form-control" id="payment_title" name="payment_title" 
+                                   value="{{ payment_settings.payment_title|default:'Payment Instructions' }}" 
+                                   placeholder="e.g., Payment Instructions">
+                            <div class="form-text">This title will appear at the top of payment instructions.</div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="reference_format" class="form-label">Payment Reference Format</label>
+                            <input type="text" class="form-control" id="reference_format" name="reference_format" 
+                                   value="{{ payment_settings.reference_format|default:'Your full name + Course title' }}" 
+                                   placeholder="e.g., Your full name + Course title">
+                            <div class="form-text">Instructions for students on how to format their payment reference.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MTN Mobile Money Settings -->
+                <div class="card mb-4">
+                    <div class="card-header bg-warning">
+                        <h6 class="mb-0">MTN Mobile Money Details</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="mtn_momo_code" class="form-label">MTN Mobile Money Code/Number</label>
+                                    <input type="text" class="form-control" id="mtn_momo_code" name="mtn_momo_code" 
+                                           value="{{ payment_settings.mtn_momo_code|default:'*182*8*1#' }}" 
+                                           placeholder="e.g., *182*8*1# or phone number">
+                                    <div class="form-text">USSD code or phone number for MTN Mobile Money payments.</div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="mtn_momo_name" class="form-label">Account Name</label>
+                                    <input type="text" class="form-control" id="mtn_momo_name" name="mtn_momo_name" 
+                                           value="{{ payment_settings.mtn_momo_name|default:'E-Learning Platform' }}" 
+                                           placeholder="e.g., E-Learning Platform">
+                                    <div class="form-text">Name registered with MTN Mobile Money account.</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Preview Section -->
+                <div class="card mb-4">
+                    <div class="card-header bg-info text-white">
+                        <h6 class="mb-0">Preview - How Students Will See Payment Instructions</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="border p-3 bg-light">
+                            <h6 id="preview-title">{{ payment_settings.payment_title|default:'Payment Instructions' }}</h6>
+                            <p>To proceed with the placement test for <strong>[Course Name]</strong>, please complete the payment of <strong>RWF[Amount]</strong> using the method below:</p>
+                            <hr>
+                            
+                            <div class="mb-0">
+                                <p class="mb-0">
+                                    <strong>MTN Mobile Money:</strong><br>
+                                    Code/Number: <span id="preview-momo-code">{{ payment_settings.mtn_momo_code|default:'*182*8*1#' }}</span><br>
+                                    Name: <span id="preview-momo-name">{{ payment_settings.mtn_momo_name|default:'E-Learning Platform' }}</span><br>
+                                    Reference: <span id="preview-reference">{{ payment_settings.reference_format|default:'Your full name + Course title' }}</span>
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="text-center">
+                    <button type="submit" class="btn btn-success">
+                        <i class="fas fa-save"></i> Save Payment Settings
+                    </button>
+                    <button type="button" class="btn btn-secondary" onclick="resetForm()">
+                        <i class="fas fa-undo"></i> Reset to Defaults
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 
             <!-- Students Tab -->
             <div class="tab-pane fade" id="students" role="tabpanel">
@@ -925,5 +1207,82 @@ $(document).ready(function() {
         localStorage.setItem('activeAdminTab', $(e.target).data('bs-target'));
     });
 });
+
+// Course filtering functionality
+function filterCourses(status) {
+    const rows = document.querySelectorAll('.course-row');
+    const buttons = document.querySelectorAll('.btn-group button');
+    
+    // Update button states
+    buttons.forEach(btn => btn.classList.remove('active'));
+    event.target.classList.add('active');
+    
+    // Filter rows
+    rows.forEach(row => {
+        const courseStatus = row.getAttribute('data-status');
+        if (status === 'all' || courseStatus === status) {
+            row.style.display = '';
+        } else {
+            row.style.display = 'none';
+        }
+    });
+}
+
+// Course search functionality
+document.getElementById('courseSearch').addEventListener('input', function() {
+    const searchTerm = this.value.toLowerCase();
+    const rows = document.querySelectorAll('.course-row');
+    
+    rows.forEach(row => {
+        const title = row.querySelector('strong').textContent.toLowerCase();
+        const slug = row.querySelector('small').textContent.toLowerCase();
+        
+        if (title.includes(searchTerm) || slug.includes(searchTerm)) {
+            row.style.display = '';
+        } else {
+            row.style.display = 'none';
+        }
+    });
+});
+
+// Real-time preview update
+document.addEventListener('DOMContentLoaded', function() {
+    const titleInput = document.getElementById('payment_title');
+    const momoCodeInput = document.getElementById('mtn_momo_code');
+    const momoNameInput = document.getElementById('mtn_momo_name');
+    const referenceInput = document.getElementById('reference_format');
+    
+    const previewTitle = document.getElementById('preview-title');
+    const previewMomoCode = document.getElementById('preview-momo-code');
+    const previewMomoName = document.getElementById('preview-momo-name');
+    const previewReference = document.getElementById('preview-reference');
+    
+    function updatePreview() {
+        previewTitle.textContent = titleInput.value || 'Payment Instructions';
+        previewMomoCode.textContent = momoCodeInput.value || '*182*8*1#';
+        previewMomoName.textContent = momoNameInput.value || 'E-Learning Platform';
+        previewReference.textContent = referenceInput.value || 'Your full name + Course title';
+    }
+    
+    titleInput.addEventListener('input', updatePreview);
+    momoCodeInput.addEventListener('input', updatePreview);
+    momoNameInput.addEventListener('input', updatePreview);
+    referenceInput.addEventListener('input', updatePreview);
+});
+
+function resetForm() {
+    if (confirm('Reset all fields to default values?')) {
+        document.getElementById('payment_title').value = 'Payment Instructions';
+        document.getElementById('mtn_momo_code').value = '*182*8*1#';
+        document.getElementById('mtn_momo_name').value = 'E-Learning Platform';
+        document.getElementById('reference_format').value = 'Your full name + Course title';
+        
+        // Update preview
+        document.getElementById('preview-title').textContent = 'Payment Instructions';
+        document.getElementById('preview-momo-code').textContent = '*182*8*1#';
+        document.getElementById('preview-momo-name').textContent = 'E-Learning Platform';
+        document.getElementById('preview-reference').textContent = 'Your full name + Course title';
+    }
+}
 </script>
 {% endblock %}
