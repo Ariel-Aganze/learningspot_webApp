@@ -1,3 +1,4 @@
+# subscriptions/urls.py
 from django.urls import path
 from . import views
 
@@ -16,10 +17,7 @@ urlpatterns = [
     path('admin/verify-payment/<int:payment_id>/', views.verify_payment, name='verify_payment'),
     path('admin/subscriptions/', views.subscription_management, name='subscription_management'),
     path('admin/settings/', views.subscription_settings, name='settings'),
-    path('admin/bulk-action/', views.bulk_subscription_action, name='bulk_subscription_action'),
-    path('admin/subscription/<int:subscription_id>/action/', views.subscription_action, name='subscription_action'),
     
     # AJAX endpoints
-    path('ajax/subscription-stats/', views.subscription_stats_ajax, name='subscription_stats_ajax'),
-    path('ajax/revenue-chart/', views.revenue_chart_ajax, name='revenue_chart_ajax'),
+    path('ajax/check-overdue/', views.check_overdue_ajax, name='check_overdue_ajax'),
 ]

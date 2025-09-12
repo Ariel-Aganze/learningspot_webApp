@@ -1,305 +1,408 @@
 {% extends 'base.html' %}
 {% load static %}
-{% load subscription_filters %}
 
 {% block title %}Subscription Management - Admin Dashboard{% endblock %}
 
 {% block extra_css %}
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
 <style>
-    .stats-card {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    :root {
+        --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        --success-gradient: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        --warning-gradient: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+        --danger-gradient: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%);
+        --info-gradient: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+        --card-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+        --border-radius: 12px;
+    }
+
+    body { background-color: #f8fafc; }
+
+    .dashboard-header {
+        background: var(--primary-gradient);
         color: white;
-        border-radius: 10px;
-        padding: 20px;
-        text-align: center;
-        margin-bottom: 20px;
+        border-radius: var(--border-radius);
+        padding: 2rem;
+        margin-bottom: 2rem;
+        box-shadow: var(--card-shadow);
     }
-    
-    .revenue-card {
-        background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
-        color: white;
-        border-radius: 10px;
-        padding: 20px;
-        text-align: center;
-        margin-bottom: 20px;
+
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 1.5rem;
+        margin-bottom: 2rem;
     }
-    
-    .pending-card {
-        background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
-        color: #333;
-        border-radius: 10px;
-        padding: 20px;
-        text-align: center;
-        margin-bottom: 20px;
-    }
-    
-    .overdue-card {
-        background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%);
-        color: white;
-        border-radius: 10px;
-        padding: 20px;
-        text-align: center;
-        margin-bottom: 20px;
-    }
-    
-    .activity-item {
-        border-left: 3px solid #e9ecef;
-        padding-left: 15px;
-        margin-bottom: 15px;
-        padding-bottom: 10px;
-    }
-    
-    .activity-payment { border-left-color: #28a745; }
-    .activity-subscription { border-left-color: #007bff; }
-    .activity-overdue { border-left-color: #dc3545; }
-    
-    .quick-action-card {
+
+    .stat-card {
+        background: white;
+        border-radius: var(--border-radius);
+        padding: 2rem;
+        box-shadow: var(--card-shadow);
         border: none;
-        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-        border-radius: 10px;
-        transition: transform 0.2s;
+        position: relative;
+        overflow: hidden;
+        transition: transform 0.2s ease;
     }
-    
-    .quick-action-card:hover {
+
+    .stat-card:hover { transform: translateY(-2px); }
+
+    .stat-card::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        right: 0;
+        width: 100px;
+        height: 100px;
+        opacity: 0.1;
+        border-radius: 50%;
+        transform: translate(30px, -30px);
+    }
+
+    .stat-card.primary::before { background: var(--primary-gradient); }
+    .stat-card.success::before { background: var(--success-gradient); }
+    .stat-card.warning::before { background: var(--warning-gradient); }
+    .stat-card.danger::before { background: var(--danger-gradient); }
+    .stat-card.info::before { background: var(--info-gradient); }
+
+    .stat-icon {
+        width: 60px;
+        height: 60px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 1rem;
+        font-size: 1.5rem;
+        color: white;
+    }
+
+    .stat-icon.primary { background: var(--primary-gradient); }
+    .stat-icon.success { background: var(--success-gradient); }
+    .stat-icon.warning { background: var(--warning-gradient); }
+    .stat-icon.danger { background: var(--danger-gradient); }
+    .stat-icon.info { background: var(--info-gradient); }
+
+    .stat-value {
+        font-size: 2.5rem;
+        font-weight: 700;
+        color: #1a202c;
+        margin-bottom: 0.5rem;
+    }
+
+    .stat-label {
+        color: #64748b;
+        font-weight: 500;
+        margin-bottom: 0.5rem;
+    }
+
+    .stat-subtitle {
+        color: #9ca3af;
+        font-size: 0.875rem;
+    }
+
+    .action-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 1rem;
+        margin-bottom: 2rem;
+    }
+
+    .action-card {
+        background: white;
+        border-radius: var(--border-radius);
+        padding: 1.5rem;
+        box-shadow: var(--card-shadow);
+        text-decoration: none;
+        color: inherit;
+        transition: all 0.2s ease;
+        border: 2px solid transparent;
+    }
+
+    .action-card:hover {
         transform: translateY(-2px);
+        color: inherit;
+        border-color: #e2e8f0;
+    }
+
+    .action-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 1rem;
+        font-size: 1.25rem;
+        color: white;
+    }
+
+    .activity-feed {
+        background: white;
+        border-radius: var(--border-radius);
+        box-shadow: var(--card-shadow);
+        padding: 1.5rem;
+        margin-bottom: 2rem;
+    }
+
+    .activity-item {
+        display: flex;
+        align-items: center;
+        padding: 1rem 0;
+        border-bottom: 1px solid #f1f5f9;
+    }
+
+    .activity-item:last-child { border-bottom: none; }
+
+    .activity-avatar {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: var(--primary-gradient);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-weight: 600;
+        margin-right: 1rem;
+        flex-shrink: 0;
+    }
+
+    .activity-content {
+        flex-grow: 1;
+        min-width: 0;
+    }
+
+    .activity-text {
+        color: #374151;
+        margin-bottom: 0.25rem;
+        font-size: 0.9rem;
+    }
+
+    .activity-meta {
+        color: #9ca3af;
+        font-size: 0.8rem;
+    }
+
+    .activity-amount {
+        font-weight: 600;
+        color: #059669;
+    }
+
+    .pending-badge {
+        background: #fef3c7;
+        color: #d97706;
+        padding: 0.25rem 0.75rem;
+        border-radius: 1rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+    }
+
+    @media (max-width: 768px) {
+        .stats-grid { grid-template-columns: 1fr; }
+        .action-grid { grid-template-columns: repeat(2, 1fr); }
+        .dashboard-header { padding: 1.5rem; }
     }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid mt-4">
-    <!-- Page Header -->
-    <div class="row mb-4">
-        <div class="col-12">
-            <h1>Subscription Management</h1>
-            <p class="lead">Monitor and manage monthly subscriptions, payments, and revenue</p>
+<div class="container-fluid px-4 py-3">
+    <!-- Dashboard Header -->
+    <div class="dashboard-header">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <h1 class="h3 mb-2">Subscription Management</h1>
+                <p class="mb-0 opacity-90">Monitor payments, manage subscriptions, and track revenue</p>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{% url 'subscriptions:settings' %}" class="btn btn-light btn-sm">
+                    <i class="bi bi-gear me-1"></i>Settings
+                </a>
+                <a href="{% url 'subscriptions:verification_queue' %}" class="btn btn-warning btn-sm">
+                    <i class="bi bi-clock me-1"></i>Verify Payments
+                    {% if pending_payments > 0 %}
+                        <span class="badge bg-danger ms-1">{{ pending_payments }}</span>
+                    {% endif %}
+                </a>
+            </div>
         </div>
     </div>
 
     <!-- Statistics Overview -->
+    <div class="stats-grid">
+        <div class="stat-card primary">
+            <div class="stat-icon primary">
+                <i class="bi bi-collection"></i>
+            </div>
+            <div class="stat-value">{{ total_subscriptions }}</div>
+            <div class="stat-label">Total Subscriptions</div>
+            <div class="stat-subtitle">
+                {{ organization_subscriptions }} organization • {{ paying_subscriptions }} paying
+            </div>
+        </div>
+
+        <div class="stat-card success">
+            <div class="stat-icon success">
+                <i class="bi bi-currency-dollar"></i>
+            </div>
+            <div class="stat-value">{{ monthly_revenue|floatformat:0 }}</div>
+            <div class="stat-label">{{ current_month_name }} Revenue (RWF)</div>
+            <div class="stat-subtitle">From paying students only</div>
+        </div>
+
+        <div class="stat-card warning">
+            <div class="stat-icon warning">
+                <i class="bi bi-clock-history"></i>
+            </div>
+            <div class="stat-value">{{ pending_payments }}</div>
+            <div class="stat-label">Pending Payments</div>
+            <div class="stat-subtitle">Awaiting verification</div>
+        </div>
+
+        <div class="stat-card danger">
+            <div class="stat-icon danger">
+                <i class="bi bi-exclamation-triangle"></i>
+            </div>
+            <div class="stat-value">{{ overdue_subscriptions }}</div>
+            <div class="stat-label">Overdue Subscriptions</div>
+            <div class="stat-subtitle">Require immediate attention</div>
+        </div>
+
+        <div class="stat-card info">
+            <div class="stat-icon info">
+                <i class="bi bi-check-circle"></i>
+            </div>
+            <div class="stat-value">{{ active_subscriptions }}</div>
+            <div class="stat-label">Active Subscriptions</div>
+            <div class="stat-subtitle">Currently accessing content</div>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
     <div class="row mb-4">
-        <div class="col-lg-3 col-md-6">
-            <div class="stats-card">
-                <h3>{{ total_subscriptions }}</h3>
-                <p class="mb-1">Total Subscriptions</p>
-                <small>{{ active_subscriptions }} active, {{ suspended_subscriptions }} suspended</small>
-            </div>
-        </div>
-        <div class="col-lg-3 col-md-6">
-            <div class="revenue-card">
-                <h3>RWF {{ monthly_revenue }}</h3>
-                <p class="mb-1">{{ current_month_name }} Revenue</p>
-                <small>From verified payments</small>
-            </div>
-        </div>
-        <div class="col-lg-3 col-md-6">
-            <div class="pending-card">
-                <h3>{{ pending_payments }}</h3>
-                <p class="mb-1">Pending Payments</p>
-                <small>Awaiting verification</small>
-            </div>
-        </div>
-        <div class="col-lg-3 col-md-6">
-            <div class="overdue-card">
-                <h3>{{ overdue_subscriptions }}</h3>
-                <p class="mb-1">Overdue Subscriptions</p>
-                <small>Require immediate attention</small>
+        <div class="col-12">
+            <h4 class="mb-3">Quick Actions</h4>
+            <div class="action-grid">
+                <a href="{% url 'subscriptions:verification_queue' %}" class="action-card">
+                    <div class="action-icon warning">
+                        <i class="bi bi-check-square"></i>
+                    </div>
+                    <div class="fw-bold">Verify Payments</div>
+                    <small class="text-muted">Review pending payments</small>
+                    {% if pending_payments > 0 %}
+                        <div class="pending-badge mt-2">{{ pending_payments }} pending</div>
+                    {% endif %}
+                </a>
+
+                <a href="{% url 'subscriptions:subscription_management' %}" class="action-card">
+                    <div class="action-icon primary">
+                        <i class="bi bi-people"></i>
+                    </div>
+                    <div class="fw-bold">Manage Subscriptions</div>
+                    <small class="text-muted">View all student subscriptions</small>
+                </a>
+
+                <a href="{% url 'subscriptions:settings' %}" class="action-card">
+                    <div class="action-icon info">
+                        <i class="bi bi-gear"></i>
+                    </div>
+                    <div class="fw-bold">Settings</div>
+                    <small class="text-muted">Configure pricing & policies</small>
+                </a>
+
+                <div class="action-card" onclick="checkOverdueSubscriptions()" style="cursor: pointer;">
+                    <div class="action-icon danger">
+                        <i class="bi bi-arrow-clockwise"></i>
+                    </div>
+                    <div class="fw-bold">Check Overdue</div>
+                    <small class="text-muted">Update subscription statuses</small>
+                </div>
             </div>
         </div>
     </div>
 
     <div class="row">
-        <!-- Quick Actions -->
-        <div class="col-lg-8">
-            <div class="row mb-4">
-                <div class="col-md-4">
-                    <div class="quick-action-card card">
-                        <div class="card-body text-center">
-                            <i class="fas fa-check-circle fa-2x text-success mb-2"></i>
-                            <h6>Payment Verification</h6>
-                            <p class="small text-muted">Review and approve pending payments</p>
-                            <a href="{% url 'subscriptions:verification_queue' %}" class="btn btn-success btn-sm">
-                                Verify Payments
-                                {% if pending_payments > 0 %}
-                                    <span class="badge bg-light text-dark">{{ pending_payments }}</span>
+        <!-- Recent Payments -->
+        <div class="col-md-6">
+            <div class="activity-feed">
+                <h5 class="mb-3">Recent Payments</h5>
+                {% if recent_payments %}
+                    {% for payment in recent_payments %}
+                    <div class="activity-item">
+                        <div class="activity-avatar">
+                            {{ payment.subscription.student.first_name|first|default:payment.subscription.student.username|first }}
+                        </div>
+                        <div class="activity-content">
+                            <div class="activity-text">
+                                <strong>{{ payment.subscription.student.get_full_name|default:payment.subscription.student.username }}</strong>
+                                paid for {{ payment.subscription.course.title }}
+                            </div>
+                            <div class="activity-meta">
+                                {{ payment.submitted_at|timesince }} ago • 
+                                <span class="activity-amount">RWF {{ payment.amount_paid|floatformat:0 }}</span>
+                                {% if payment.status == 'pending' %}
+                                    • <span class="text-warning">Pending</span>
+                                {% elif payment.status == 'verified' %}
+                                    • <span class="text-success">Verified</span>
                                 {% endif %}
-                            </a>
+                            </div>
                         </div>
                     </div>
-                </div>
-                <div class="col-md-4">
-                    <div class="quick-action-card card">
-                        <div class="card-body text-center">
-                            <i class="fas fa-users fa-2x text-primary mb-2"></i>
-                            <h6>Manage Subscriptions</h6>
-                            <p class="small text-muted">View and manage all student subscriptions</p>
-                            <a href="{% url 'subscriptions:subscription_management' %}" class="btn btn-primary btn-sm">
-                                Manage All
-                            </a>
-                        </div>
+                    {% endfor %}
+                    <div class="text-center mt-3">
+                        <a href="{% url 'subscriptions:verification_queue' %}" class="btn btn-outline-primary btn-sm">
+                            View All Payments
+                        </a>
                     </div>
-                </div>
-                <div class="col-md-4">
-                    <div class="quick-action-card card">
-                        <div class="card-body text-center">
-                            <i class="fas fa-cog fa-2x text-secondary mb-2"></i>
-                            <h6>Settings</h6>
-                            <p class="small text-muted">Configure grace periods and reminders</p>
-                            <a href="{% url 'subscriptions:settings' %}" class="btn btn-secondary btn-sm">
-                                Settings
-                            </a>
-                        </div>
+                {% else %}
+                    <div class="text-center text-muted py-4">
+                        <i class="bi bi-inbox" style="font-size: 2rem; opacity: 0.5;"></i>
+                        <div class="mt-2">No recent payments</div>
                     </div>
-                </div>
-            </div>
-
-            <!-- Recent Payments Table -->
-            <div class="card">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h5 class="mb-0">Recent Payment Submissions</h5>
-                    <a href="{% url 'subscriptions:verification_queue' %}" class="btn btn-outline-primary btn-sm">
-                        View All
-                    </a>
-                </div>
-                <div class="card-body">
-                    {% if recent_payments %}
-                        <div class="table-responsive">
-                            <table class="table table-hover">
-                                <thead>
-                                    <tr>
-                                        <th>Student</th>
-                                        <th>Course</th>
-                                        <th>Amount</th>
-                                        <th>Month</th>
-                                        <th>Status</th>
-                                        <th>Submitted</th>
-                                        <th>Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {% for payment in recent_payments %}
-                                    <tr>
-                                        <td>
-                                            <div>
-                                                <strong>{{ payment.subscription.student.get_full_name|default:payment.subscription.student.username }}</strong>
-                                                <br><small class="text-muted">{{ payment.subscription.student.email }}</small>
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <div>
-                                                <strong>{{ payment.subscription.course.title }}</strong>
-                                                <br><small class="text-muted">{{ payment.subscription.get_proficiency_level_display }} Level</small>
-                                            </div>
-                                        </td>
-                                        <td><strong>RWF{{ payment.amount_due }}</strong></td>
-                                        <td>{{ payment.payment_month|date:"M Y" }}</td>
-                                        <td>
-                                            <span class="badge {{ payment.status|payment_status_badge }}">
-                                                {{ payment.get_status_display }}
-                                            </span>
-                                        </td>
-                                        <td>{{ payment.submitted_at|date:"M d, g:i A" }}</td>
-                                        <td>
-                                            {% if payment.status == 'pending' %}
-                                                <a href="{% url 'subscriptions:verify_payment' payment.id %}" 
-                                                   class="btn btn-success btn-sm">Verify</a>
-                                            {% elif payment.payment_proof %}
-                                                <a href="{{ payment.payment_proof.url }}" target="_blank" 
-                                                   class="btn btn-outline-info btn-sm">View Proof</a>
-                                            {% endif %}
-                                        </td>
-                                    </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
-                        </div>
-                    {% else %}
-                        <div class="text-center py-4">
-                            <i class="fas fa-receipt fa-2x text-muted mb-2"></i>
-                            <p class="text-muted">No recent payment submissions</p>
-                        </div>
-                    {% endif %}
-                </div>
+                {% endif %}
             </div>
         </div>
 
-        <!-- Sidebar -->
-        <div class="col-lg-4">
-            <!-- Recent Subscriptions -->
-            <div class="card mb-4">
-                <div class="card-header">
-                    <h5 class="mb-0">Recent Subscriptions</h5>
-                </div>
-                <div class="card-body">
-                    {% if recent_subscriptions %}
-                        {% for subscription in recent_subscriptions %}
-                        <div class="activity-item activity-subscription">
-                            <div class="d-flex justify-content-between align-items-start">
-                                <div>
-                                    <h6 class="mb-1">{{ subscription.student.get_full_name|default:subscription.student.username }}</h6>
-                                    <p class="mb-1 text-muted small">{{ subscription.course.title }}</p>
-                                    <span class="badge {{ subscription.status|subscription_status_badge }}">
-                                        {{ subscription.get_status_display }}
-                                    </span>
-                                </div>
-                                <div class="text-end">
-                                    <strong>RWF{{ subscription.monthly_price }}</strong>
-                                    <br><small class="text-muted">{{ subscription.created_at|date:"M d" }}</small>
-                                </div>
+        <!-- New Subscriptions -->
+        <div class="col-md-6">
+            <div class="activity-feed">
+                <h5 class="mb-3">New Subscriptions</h5>
+                {% if recent_subscriptions %}
+                    {% for subscription in recent_subscriptions %}
+                    <div class="activity-item">
+                        <div class="activity-avatar">
+                            {{ subscription.student.first_name|first|default:subscription.student.username|first }}
+                        </div>
+                        <div class="activity-content">
+                            <div class="activity-text">
+                                <strong>{{ subscription.student.get_full_name|default:subscription.student.username }}</strong>
+                                subscribed to {{ subscription.course.title }}
+                            </div>
+                            <div class="activity-meta">
+                                {{ subscription.created_at|timesince }} ago • 
+                                {{ subscription.proficiency_level|capfirst }} Level
+                                {% if subscription.is_organization_student %}
+                                    • <span class="text-success">Organization</span>
+                                {% else %}
+                                    • <span class="activity-amount">RWF {{ subscription.monthly_price|floatformat:0 }}/month</span>
+                                {% endif %}
                             </div>
                         </div>
-                        {% endfor %}
-                    {% else %}
-                        <div class="text-center py-3">
-                            <i class="fas fa-user-plus fa-2x text-muted mb-2"></i>
-                            <p class="text-muted mb-0">No recent subscriptions</p>
-                        </div>
-                    {% endif %}
-                </div>
-            </div>
-
-            <!-- Quick Stats -->
-            <div class="card mb-4">
-                <div class="card-header">
-                    <h5 class="mb-0">Today's Activity</h5>
-                </div>
-                <div class="card-body">
-                    <div class="row text-center">
-                        <div class="col-6">
-                            <h4 class="text-primary">{{ recent_payments.count }}</h4>
-                            <small class="text-muted">New Payments</small>
-                        </div>
-                        <div class="col-6">
-                            <h4 class="text-success">{{ recent_subscriptions.count }}</h4>
-                            <small class="text-muted">New Subscriptions</small>
-                        </div>
                     </div>
-                </div>
-            </div>
-
-            <!-- System Status -->
-            <div class="card">
-                <div class="card-header">
-                    <h5 class="mb-0">System Status</h5>
-                </div>
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span>Payment Processing</span>
-                        <span class="badge bg-success">Online</span>
+                    {% endfor %}
+                    <div class="text-center mt-3">
+                        <a href="{% url 'subscriptions:subscription_management' %}" class="btn btn-outline-primary btn-sm">
+                            View All Subscriptions
+                        </a>
                     </div>
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span>Email Notifications</span>
-                        <span class="badge bg-success">Active</span>
+                {% else %}
+                    <div class="text-center text-muted py-4">
+                        <i class="bi bi-people" style="font-size: 2rem; opacity: 0.5;"></i>
+                        <div class="mt-2">No new subscriptions</div>
                     </div>
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span>Auto Reminders</span>
-                        <span class="badge bg-success">Running</span>
-                    </div>
-                    <div class="d-flex justify-content-between align-items-center">
-                        <span>Grace Period</span>
-                        <span class="badge bg-info">Enabled</span>
-                    </div>
-                </div>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -307,18 +410,60 @@
 {% endblock %}
 
 {% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>
-$(document).ready(function() {
-    // Auto-refresh dashboard every 2 minutes
-    setTimeout(function() {
-        location.reload();
-    }, 120000);
+function checkOverdueSubscriptions() {
+    const btn = event.currentTarget;
+    const icon = btn.querySelector('i');
+    const originalIcon = icon.className;
     
-    // Add hover effects to stats cards
-    $('.stats-card, .revenue-card, .pending-card, .overdue-card').hover(
-        function() { $(this).css('transform', 'translateY(-2px)'); },
-        function() { $(this).css('transform', 'translateY(0)'); }
-    );
-});
+    // Show loading state
+    icon.className = 'bi bi-hourglass-split';
+    btn.style.pointerEvents = 'none';
+    
+    fetch('{% url "subscriptions:check_overdue_ajax" %}', {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': '{{ csrf_token }}',
+            'Content-Type': 'application/json',
+        },
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.status === 'success') {
+            // Show success message
+            const toast = document.createElement('div');
+            toast.className = 'toast align-items-center text-white bg-success border-0 position-fixed top-0 end-0 m-3';
+            toast.style.zIndex = '9999';
+            toast.innerHTML = `
+                <div class="d-flex">
+                    <div class="toast-body">
+                        <i class="bi bi-check-circle me-2"></i>
+                        ${data.message}
+                    </div>
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+                </div>
+            `;
+            document.body.appendChild(toast);
+            
+            const bsToast = new bootstrap.Toast(toast);
+            bsToast.show();
+            
+            // Refresh page after a moment
+            setTimeout(() => location.reload(), 2000);
+        } else {
+            alert('Error checking overdue subscriptions: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Network error occurred');
+    })
+    .finally(() => {
+        // Restore button state
+        icon.className = originalIcon;
+        btn.style.pointerEvents = 'auto';
+    });
+}
 </script>
 {% endblock %}

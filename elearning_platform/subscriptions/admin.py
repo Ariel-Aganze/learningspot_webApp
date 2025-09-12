@@ -1,28 +1,33 @@
+# subscriptions/admin.py
 from django.contrib import admin
+from django.utils.html import format_html
+from django.urls import reverse
 from django.utils import timezone
-from django.db.models import Count, Sum
-from .models import (
-    SubscriptionSettings, 
-    MonthlySubscription, 
-    MonthlyPayment, 
-    PaymentReminder
-)
+from .models import MonthlySubscription, MonthlyPayment, PaymentReminder, SubscriptionSettings
 
 @admin.register(SubscriptionSettings)
 class SubscriptionSettingsAdmin(admin.ModelAdmin):
+    list_display = [
+        'beginner_price', 'intermediate_price', 'advanced_price',
+        'default_grace_period_days', 'reminder_days_before'
+    ]
+    
     fieldsets = (
+        ('Pricing Settings', {
+            'fields': ('beginner_price', 'intermediate_price', 'advanced_price'),
+            'description': 'Set monthly prices for each proficiency level'
+        }),
         ('Grace Period Settings', {
-            'fields': ('default_grace_period_days',)
+            'fields': ('default_grace_period_days', 'auto_suspend_after_grace'),
+            'description': 'Configure grace period for late payments'
         }),
         ('Reminder Settings', {
-            'fields': (
-                'reminder_days_before',
-                'first_overdue_reminder_days', 
-                'final_notice_days'
-            )
+            'fields': ('reminder_days_before', 'first_overdue_reminder_days', 'final_notice_days'),
+            'description': 'Configure when to send payment reminders'
         }),
-        ('Billing Settings', {
-            'fields': ('auto_suspend_after_grace', 'allow_partial_payments')
+        ('Payment Settings', {
+            'fields': ('allow_partial_payments',),
+            'description': 'Additional payment options'
         })
     )
     
@@ -31,97 +36,111 @@ class SubscriptionSettingsAdmin(admin.ModelAdmin):
         return not SubscriptionSettings.objects.exists()
     
     def has_delete_permission(self, request, obj=None):
+        # Don't allow deletion of settings
         return False
 
 @admin.register(MonthlySubscription)
 class MonthlySubscriptionAdmin(admin.ModelAdmin):
     list_display = [
-        'student', 'course', 'proficiency_level', 'monthly_price', 
-        'status', 'next_billing_date', 'days_overdue_display'
+        'student_name', 'course_title', 'proficiency_level', 'monthly_price',
+        'status', 'is_organization_student', 'subscription_start_date', 'next_billing_date'
     ]
-    list_filter = ['status', 'proficiency_level', 'course', 'created_at']
-    search_fields = ['student__username', 'student__email', 'course__title']
+    list_filter = [
+        'status', 'proficiency_level', 'is_organization_student', 
+        'subscription_start_date', 'course'
+    ]
+    search_fields = [
+        'student__username', 'student__email', 
+        'student__first_name', 'student__last_name',
+        'course__title'
+    ]
     readonly_fields = ['created_at', 'updated_at', 'level_changed_at']
     
     fieldsets = (
-        ('Basic Information', {
-            'fields': ('student', 'course', 'proficiency_level', 'monthly_price')
+        ('Student Information', {
+            'fields': ('student', 'course', 'proficiency_level')
         }),
-        ('Billing Cycle', {
-            'fields': (
-                'subscription_start_date', 'first_payment_date', 
-                'next_billing_date'
-            )
+        ('Organization Status', {
+            'fields': ('is_organization_student', 'organization'),
+            'description': 'Organization students get free access'
         }),
-        ('Status Management', {
-            'fields': (
-                'status', 'grace_period_days', 'grace_period_start_date',
-                'suspension_date'
-            )
+        ('Pricing & Billing', {
+            'fields': ('monthly_price', 'subscription_start_date', 'next_billing_date', 'first_payment_date')
+        }),
+        ('Status & Grace Period', {
+            'fields': ('status', 'grace_period_days', 'grace_period_start_date', 'suspension_date')
         }),
         ('Level Changes', {
             'fields': ('previous_level', 'level_changed_at'),
             'classes': ('collapse',)
         }),
-        ('Notes', {
-            'fields': ('notes',),
-            'classes': ('collapse',)
-        }),
-        ('Metadata', {
+        ('Timestamps', {
             'fields': ('created_at', 'updated_at'),
             'classes': ('collapse',)
         })
     )
     
-    actions = ['suspend_subscriptions', 'reactivate_subscriptions', 'start_grace_period']
+    actions = ['grant_free_access', 'revoke_free_access', 'suspend_subscriptions', 'reactivate_subscriptions']
     
-    def days_overdue_display(self, obj):
-        if obj.is_payment_overdue():
-            return f"{obj.days_overdue()} days"
-        return "Not overdue"
-    days_overdue_display.short_description = "Days Overdue"
+    def student_name(self, obj):
+        return obj.student.get_full_name() or obj.student.username
+    student_name.short_description = "Student"
+    
+    def course_title(self, obj):
+        return obj.course.title
+    course_title.short_description = "Course"
+    
+    def grant_free_access(self, request, queryset):
+        count = 0
+        for subscription in queryset:
+            subscription.is_organization_student = True
+            subscription.status = 'active'
+            subscription.save()
+            count += 1
+        self.message_user(request, f"Granted free access to {count} subscriptions.")
+    grant_free_access.short_description = "Grant free access (organization status)"
+    
+    def revoke_free_access(self, request, queryset):
+        count = 0
+        for subscription in queryset.filter(is_organization_student=True):
+            subscription.is_organization_student = False
+            subscription.organization = None
+            subscription.status = 'pending_payment'
+            subscription.save()
+            count += 1
+        self.message_user(request, f"Revoked free access from {count} subscriptions.")
+    revoke_free_access.short_description = "Revoke free access (require payment)"
     
     def suspend_subscriptions(self, request, queryset):
         count = 0
-        for subscription in queryset:
-            if subscription.status != 'suspended':
-                subscription.suspend_subscription()
-                count += 1
+        for subscription in queryset.filter(is_organization_student=False):
+            subscription.suspend_subscription()
+            count += 1
         self.message_user(request, f"Suspended {count} subscriptions.")
     suspend_subscriptions.short_description = "Suspend selected subscriptions"
     
     def reactivate_subscriptions(self, request, queryset):
         count = 0
         for subscription in queryset:
-            if subscription.status == 'suspended':
-                subscription.reactivate_subscription()
-                count += 1
+            subscription.reactivate_subscription()
+            count += 1
         self.message_user(request, f"Reactivated {count} subscriptions.")
     reactivate_subscriptions.short_description = "Reactivate selected subscriptions"
-    
-    def start_grace_period(self, request, queryset):
-        count = 0
-        for subscription in queryset:
-            if subscription.status == 'pending_payment':
-                subscription.start_grace_period()
-                count += 1
-        self.message_user(request, f"Started grace period for {count} subscriptions.")
-    start_grace_period.short_description = "Start grace period for selected subscriptions"
 
 @admin.register(MonthlyPayment)
 class MonthlyPaymentAdmin(admin.ModelAdmin):
     list_display = [
-        'subscription_student', 'subscription_course', 'payment_month', 
+        'student_name', 'course_name', 'payment_month', 
         'amount_due', 'amount_paid', 'status', 'submitted_at', 'days_overdue_display'
     ]
-    list_filter = ['status', 'payment_month', 'submitted_at']
+    list_filter = ['status', 'payment_month', 'submitted_at', 'verified_at']
     search_fields = [
         'subscription__student__username', 
         'subscription__student__email',
         'subscription__course__title',
         'payment_reference'
     ]
-    readonly_fields = ['submitted_at', 'verified_at']
+    readonly_fields = ['submitted_at', 'verified_at', 'days_overdue_display']
     
     fieldsets = (
         ('Payment Information', {
@@ -144,17 +163,18 @@ class MonthlyPaymentAdmin(admin.ModelAdmin):
     
     actions = ['verify_payments', 'reject_payments']
     
-    def subscription_student(self, obj):
-        return obj.subscription.student.username
-    subscription_student.short_description = "Student"
+    def student_name(self, obj):
+        return obj.subscription.student.get_full_name() or obj.subscription.student.username
+    student_name.short_description = "Student"
     
-    def subscription_course(self, obj):
+    def course_name(self, obj):
         return obj.subscription.course.title
-    subscription_course.short_description = "Course"
+    course_name.short_description = "Course"
     
     def days_overdue_display(self, obj):
         if obj.is_overdue():
-            return f"{obj.days_overdue()} days"
+            days = obj.days_overdue()
+            return format_html('<span style="color: red; font-weight: bold;">{} days</span>', days)
         return "Not overdue"
     days_overdue_display.short_description = "Days Overdue"
     
@@ -177,153 +197,200 @@ class MonthlyPaymentAdmin(admin.ModelAdmin):
 @admin.register(PaymentReminder)
 class PaymentReminderAdmin(admin.ModelAdmin):
     list_display = [
-        'subscription_student', 'reminder_type', 'sent_at', 
+        'student_name', 'course_name', 'reminder_type', 'sent_at', 
         'email_sent', 'subject'
     ]
     list_filter = ['reminder_type', 'email_sent', 'sent_at']
     search_fields = [
         'subscription__student__username',
         'subscription__student__email',
+        'subscription__course__title',
         'subject'
     ]
     readonly_fields = ['sent_at', 'email_sent_at']
     
-    def subscription_student(self, obj):
-        return obj.subscription.student.username
-    subscription_student.short_description = "Student"
-
-
-# Step 4: subscriptions/apps.py
-from django.apps import AppConfig
-
-class SubscriptionsConfig(AppConfig):
-    default_auto_field = 'django.db.models.BigAutoField'
-    name = 'subscriptions'
-    verbose_name = 'Monthly Subscriptions'
-
-
-# Step 5: Create and run migrations
-# Run these commands in your terminal:
-# python manage.py makemigrations subscriptions
-# python manage.py migrate
-
-# Step 6: subscriptions/utils.py - Utility functions
-from django.utils import timezone
-from datetime import timedelta
-from django.db.models import Q
-from .models import MonthlySubscription, MonthlyPayment, SubscriptionSettings
-
-def create_subscription_after_placement_test(student, course, proficiency_level):
-    """
-    Create a monthly subscription after student completes placement test
+    def student_name(self, obj):
+        return obj.subscription.student.get_full_name() or obj.subscription.student.username
+    student_name.short_description = "Student"
     
-    Args:
-        student (User): The student
-        course (Course): The course
-        proficiency_level (str): beginner/intermediate/advanced
+    def course_name(self, obj):
+        return obj.subscription.course.title
+    course_name.short_description = "Course"
+
+
+# subscriptions/forms.py
+from django import forms
+from .models import MonthlyPayment, SubscriptionSettings
+
+class MonthlyPaymentForm(forms.ModelForm):
+    """Form for students to submit monthly payment proof"""
+    
+    class Meta:
+        model = MonthlyPayment
+        fields = ['payment_proof', 'payment_reference']
+        widgets = {
+            'payment_proof': forms.FileInput(attrs={
+                'class': 'form-control',
+                'accept': 'image/*',
+                'required': True
+            }),
+            'payment_reference': forms.TextInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'Enter MTN Mobile Money transaction reference',
+                'required': True
+            })
+        }
+        labels = {
+            'payment_proof': 'Payment Screenshot/Photo',
+            'payment_reference': 'Transaction Reference'
+        }
+        help_texts = {
+            'payment_proof': 'Upload a clear screenshot or photo of your MTN Mobile Money transaction receipt',
+            'payment_reference': 'Enter the transaction reference number from your payment receipt'
+        }
+    
+    def clean_payment_proof(self):
+        payment_proof = self.cleaned_data.get('payment_proof')
+        if payment_proof:
+            # Check file size (max 5MB)
+            if payment_proof.size > 5 * 1024 * 1024:
+                raise forms.ValidationError('File size must be less than 5MB')
+            
+            # Check file type
+            if not payment_proof.content_type.startswith('image/'):
+                raise forms.ValidationError('Please upload an image file')
         
-    Returns:
-        MonthlySubscription: Created subscription
-    """
-    # Get price from course level
-    try:
-        from courses.models import CourseLevel
-        course_level = CourseLevel.objects.get(course=course, level=proficiency_level)
-        monthly_price = course_level.price
-    except CourseLevel.DoesNotExist:
-        # Fallback to default price or raise error
-        raise ValueError(f"No price set for {proficiency_level} level in {course.title}")
+        return payment_proof
     
-    # Get default grace period
-    settings = SubscriptionSettings.get_settings()
-    
-    # Create subscription
-    subscription = MonthlySubscription.objects.create(
-        student=student,
-        course=course,
-        proficiency_level=proficiency_level,
-        monthly_price=monthly_price,
-        subscription_start_date=timezone.now().date(),
-        next_billing_date=timezone.now().date() + timedelta(days=30),  # 30 days to make first payment
-        grace_period_days=settings.default_grace_period_days,
-        status='pending_payment'
-    )
-    
-    return subscription
-
-def create_monthly_payment(subscription, payment_month=None):
-    """
-    Create a monthly payment for a subscription
-    
-    Args:
-        subscription (MonthlySubscription): The subscription
-        payment_month (date, optional): Month to create payment for
+    def clean_payment_reference(self):
+        payment_reference = self.cleaned_data.get('payment_reference')
+        if payment_reference:
+            # Remove spaces and validate length
+            payment_reference = payment_reference.strip()
+            if len(payment_reference) < 5:
+                raise forms.ValidationError('Payment reference must be at least 5 characters long')
         
-    Returns:
-        MonthlyPayment: Created payment
-    """
-    if not payment_month:
-        payment_month = timezone.now().date().replace(day=1)
-    
-    # Check if payment already exists for this month
-    existing_payment = MonthlyPayment.objects.filter(
-        subscription=subscription,
-        payment_month=payment_month
-    ).first()
-    
-    if existing_payment:
-        return existing_payment
-    
-    # Create new payment
-    payment = MonthlyPayment.objects.create(
-        subscription=subscription,
-        payment_month=payment_month,
-        amount_due=subscription.monthly_price,
-        amount_paid=0,  # Will be updated when student submits payment
-        due_date=subscription.next_billing_date
-    )
-    
-    return payment
+        return payment_reference
 
-def check_overdue_subscriptions():
-    """
-    Check for overdue subscriptions and update their status
+
+class SubscriptionSettingsForm(forms.ModelForm):
+    """Form for admin to manage subscription settings"""
     
-    Returns:
-        dict: Summary of actions taken
-    """
-    today = timezone.now().date()
-    results = {
-        'grace_periods_started': 0,
-        'suspensions': 0,
-        'errors': []
-    }
+    class Meta:
+        model = SubscriptionSettings
+        fields = [
+            'beginner_price',
+            'intermediate_price', 
+            'advanced_price',
+            'mtn_payment_number',
+            'mtn_merchant_code',
+            'mtn_payment_instructions',
+            'default_grace_period_days',
+            'reminder_days_before',
+            'first_overdue_reminder_days',
+            'final_notice_days',
+            'auto_suspend_after_grace',
+            'allow_partial_payments'
+        ]
+        widgets = {
+            'beginner_price': forms.NumberInput(attrs={
+                'class': 'form-control form-control-custom',
+                'min': 0,
+                'step': '100',
+                'id': 'id_beginner_price'
+            }),
+            'intermediate_price': forms.NumberInput(attrs={
+                'class': 'form-control form-control-custom',
+                'min': 0,
+                'step': '100',
+                'id': 'id_intermediate_price'
+            }),
+            'advanced_price': forms.NumberInput(attrs={
+                'class': 'form-control form-control-custom',
+                'min': 0,
+                'step': '100',
+                'id': 'id_advanced_price'
+            }),
+            'mtn_payment_number': forms.TextInput(attrs={
+                'class': 'form-control form-control-custom',
+                'placeholder': 'e.g., *182*8*1# or +250788123456'
+            }),
+            'mtn_merchant_code': forms.TextInput(attrs={
+                'class': 'form-control form-control-custom',
+                'placeholder': 'Optional merchant code'
+            }),
+            'mtn_payment_instructions': forms.Textarea(attrs={
+                'class': 'form-control form-control-custom',
+                'rows': 3,
+                'placeholder': 'Instructions for students on how to make payments...'
+            }),
+            'default_grace_period_days': forms.NumberInput(attrs={
+                'class': 'form-control form-control-custom',
+                'min': 1,
+                'max': 30
+            }),
+            'reminder_days_before': forms.NumberInput(attrs={
+                'class': 'form-control form-control-custom',
+                'min': 1,
+                'max': 14
+            }),
+            'first_overdue_reminder_days': forms.NumberInput(attrs={
+                'class': 'form-control form-control-custom',
+                'min': 1,
+                'max': 7
+            }),
+            'final_notice_days': forms.NumberInput(attrs={
+                'class': 'form-control form-control-custom',
+                'min': 3,
+                'max': 14
+            }),
+            'auto_suspend_after_grace': forms.CheckboxInput(attrs={
+                'class': 'form-check-input'
+            }),
+            'allow_partial_payments': forms.CheckboxInput(attrs={
+                'class': 'form-check-input'
+            })
+        }
+        labels = {
+            'beginner_price': 'Beginner Level Monthly Price (RWF)',
+            'intermediate_price': 'Intermediate Level Monthly Price (RWF)',
+            'advanced_price': 'Advanced Level Monthly Price (RWF)',
+            'mtn_payment_number': 'MTN Mobile Money Number/Code',
+            'mtn_merchant_code': 'MTN Merchant Code (Optional)',
+            'mtn_payment_instructions': 'Payment Instructions for Students',
+            'default_grace_period_days': 'Default Grace Period (Days)',
+            'reminder_days_before': 'Days Before Due Date to Send Reminder',
+            'first_overdue_reminder_days': 'Days After Due Date for First Overdue Notice',
+            'final_notice_days': 'Days After Due Date for Final Notice',
+            'auto_suspend_after_grace': 'Automatically Suspend After Grace Period',
+            'allow_partial_payments': 'Allow Partial Payments'
+        }
+        help_texts = {
+            'beginner_price': 'Monthly fee for beginner level students',
+            'intermediate_price': 'Monthly fee for intermediate level students', 
+            'advanced_price': 'Monthly fee for advanced level students',
+            'mtn_payment_number': 'The number or USSD code students should use to make payments',
+            'mtn_merchant_code': 'Your MTN Mobile Money merchant code if you have one',
+            'mtn_payment_instructions': 'Clear instructions to help students make payments successfully',
+            'default_grace_period_days': 'Number of days after due date before suspension',
+            'reminder_days_before': 'Send payment reminder this many days before due date',
+            'first_overdue_reminder_days': 'Send first overdue notice this many days after due date',
+            'final_notice_days': 'Send final notice this many days after due date',
+            'auto_suspend_after_grace': 'Automatically suspend access when grace period expires',
+            'allow_partial_payments': 'Allow students to make partial monthly payments'
+        }
     
-    # Find subscriptions that are overdue
-    overdue_subscriptions = MonthlySubscription.objects.filter(
-        next_billing_date__lt=today,
-        status='pending_payment'
-    )
-    
-    for subscription in overdue_subscriptions:
-        try:
-            # Start grace period
-            subscription.start_grace_period()
-            results['grace_periods_started'] += 1
-        except Exception as e:
-            results['errors'].append(f"Error with {subscription}: {str(e)}")
-    
-    # Find subscriptions that should be suspended (grace period exceeded)
-    grace_period_subscriptions = MonthlySubscription.objects.filter(
-        status='grace_period'
-    )
-    
-    for subscription in grace_period_subscriptions:
-        try:
-            if subscription.should_be_suspended():
-                subscription.suspend_subscription()
-                results['suspensions'] += 1
-        except Exception as e:
-            results['errors'].append(f"Error suspending {subscription}: {str(e)}")
-    
-    return results
+    def clean(self):
+        cleaned_data = super().clean()
+        beginner_price = cleaned_data.get('beginner_price')
+        intermediate_price = cleaned_data.get('intermediate_price')
+        advanced_price = cleaned_data.get('advanced_price')
+        
+        # Validate that prices are logical (optional warning)
+        if beginner_price and intermediate_price and advanced_price:
+            if intermediate_price < beginner_price:
+                self.add_error('intermediate_price', 'Intermediate price is usually higher than beginner price')
+            if advanced_price < intermediate_price:
+                self.add_error('advanced_price', 'Advanced price is usually higher than intermediate price')
+        
+        return cleaned_data

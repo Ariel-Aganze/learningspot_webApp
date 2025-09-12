@@ -1,3 +1,4 @@
+# subscriptions/models.py
 from django.db import models
 from django.contrib.auth import get_user_model
 from django.utils import timezone
@@ -9,6 +10,43 @@ User = get_user_model()
 
 class SubscriptionSettings(models.Model):
     """Global settings for subscription management"""
+    
+    # Pricing per level
+    beginner_price = models.DecimalField(
+        max_digits=10, 
+        decimal_places=2, 
+        default=5000,
+        help_text="Monthly price for beginner level (RWF)"
+    )
+    intermediate_price = models.DecimalField(
+        max_digits=10, 
+        decimal_places=2, 
+        default=7500,
+        help_text="Monthly price for intermediate level (RWF)"
+    )
+    advanced_price = models.DecimalField(
+        max_digits=10, 
+        decimal_places=2, 
+        default=10000,
+        help_text="Monthly price for advanced level (RWF)"
+    )
+    
+    # MTN Mobile Money Settings
+    mtn_payment_number = models.CharField(
+        max_length=20,
+        default="*182*8*1#",
+        help_text="MTN Mobile Money payment number or USSD code"
+    )
+    mtn_merchant_code = models.CharField(
+        max_length=50,
+        blank=True,
+        null=True,
+        help_text="MTN Mobile Money merchant code (if applicable)"
+    )
+    mtn_payment_instructions = models.TextField(
+        default="Dial *182*8*1# and follow the prompts to send money",
+        help_text="Instructions for students on how to make MTN payments"
+    )
     
     # Grace period settings
     default_grace_period_days = models.PositiveIntegerField(
@@ -49,14 +87,22 @@ class SubscriptionSettings(models.Model):
         verbose_name_plural = "Subscription Settings"
     
     def __str__(self):
-        return f"Subscription Settings (Grace: {self.default_grace_period_days} days)"
+        return f"Subscription Settings (Beginner: {self.beginner_price}, Intermediate: {self.intermediate_price}, Advanced: {self.advanced_price})"
     
     @classmethod
     def get_settings(cls):
         """Get or create subscription settings"""
         settings, created = cls.objects.get_or_create(pk=1)
         return settings
-
+    
+    def get_price_for_level(self, level):
+        """Get price for specific level"""
+        prices = {
+            'beginner': self.beginner_price,
+            'intermediate': self.intermediate_price,
+            'advanced': self.advanced_price
+        }
+        return prices.get(level, self.beginner_price)
 
 class MonthlySubscription(models.Model):
     """Track monthly subscriptions for students"""
@@ -69,6 +115,12 @@ class MonthlySubscription(models.Model):
         ('grace_period', 'Grace Period'),
     ]
     
+    LEVEL_CHOICES = [
+        ('beginner', 'Beginner'),
+        ('intermediate', 'Intermediate'),
+        ('advanced', 'Advanced')
+    ]
+    
     # Core fields
     student = models.ForeignKey(
         User, 
@@ -77,149 +129,126 @@ class MonthlySubscription(models.Model):
     )
     course = models.ForeignKey(
         'courses.Course', 
-        on_delete=models.CASCADE, 
-        related_name='monthly_subscriptions'
+        on_delete=models.CASCADE,
+        related_name='subscriptions'
     )
     proficiency_level = models.CharField(
-        max_length=15,
-        choices=[
-            ('beginner', 'Beginner'),
-            ('intermediate', 'Intermediate'),
-            ('advanced', 'Advanced'),
-        ]
+        max_length=20,
+        choices=LEVEL_CHOICES
     )
     
-    # Pricing
-    monthly_price = models.DecimalField(
-        max_digits=10, 
-        decimal_places=2,
-        validators=[MinValueValidator(Decimal('0.01'))]
+    # Organization exemption
+    is_organization_student = models.BooleanField(
+        default=False,
+        help_text="If True, student doesn't need to pay (organization covers costs)"
     )
-    
-    # Billing cycle (30 days from first payment)
-    subscription_start_date = models.DateField(
-        help_text="Date when subscription started (after placement test)"
-    )
-    first_payment_date = models.DateField(
-        null=True, 
+    organization = models.ForeignKey(
+        'accounts.Organization',
+        on_delete=models.SET_NULL,
+        null=True,
         blank=True,
-        help_text="Date of first payment after placement test"
-    )
-    next_billing_date = models.DateField(
-        help_text="Next payment due date"
+        related_name='subscriptions'
     )
     
-    # Status management
+    # Pricing and billing
+    monthly_price = models.DecimalField(
+        max_digits=8, 
+        decimal_places=2
+    )
+    subscription_start_date = models.DateField()
+    next_billing_date = models.DateField()
+    first_payment_date = models.DateField(null=True, blank=True)
+    
+    # Status tracking
     status = models.CharField(
         max_length=20, 
         choices=SUBSCRIPTION_STATUS, 
         default='pending_payment'
     )
+    grace_period_days = models.PositiveIntegerField(default=7)
+    grace_period_start_date = models.DateField(null=True, blank=True)
+    suspension_date = models.DateField(null=True, blank=True)
     
-    # Grace period (admin configurable per subscription)
-    grace_period_days = models.PositiveIntegerField(
-        default=7,
-        help_text="Grace period in days for this specific subscription"
-    )
-    grace_period_start_date = models.DateField(
-        null=True, 
-        blank=True,
-        help_text="When grace period started"
-    )
-    suspension_date = models.DateField(
-        null=True, 
-        blank=True,
-        help_text="Date when subscription was suspended"
-    )
+    # Level tracking
+    previous_level = models.CharField(max_length=20, blank=True, null=True)
+    level_changed_at = models.DateTimeField(null=True, blank=True)
     
     # Metadata
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    notes = models.TextField(
-        blank=True, 
-        null=True,
-        help_text="Admin notes about this subscription"
-    )
-    
-    # Level change tracking
-    level_changed_at = models.DateTimeField(
-        null=True, 
-        blank=True,
-        help_text="Last time proficiency level was changed"
-    )
-    previous_level = models.CharField(
-        max_length=15,
-        blank=True,
-        null=True,
-        help_text="Previous proficiency level before change"
-    )
     
     class Meta:
         unique_together = ['student', 'course']
         ordering = ['-created_at']
     
     def __str__(self):
-        return f"{self.student.username} - {self.course.title} ({self.get_status_display()})"
+        return f"{self.student.username} - {self.course.title} ({self.proficiency_level})"
     
-    def is_payment_overdue(self):
-        """Check if payment is overdue"""
-        return timezone.now().date() > self.next_billing_date and self.status in ['pending_payment', 'grace_period']
+    def save(self, *args, **kwargs):
+        # Set organization status if student belongs to organization
+        if hasattr(self.student, 'studentprofile') and self.student.studentprofile.organization:
+            org = self.student.studentprofile.organization
+            if org.is_subscription_active:
+                self.is_organization_student = True
+                self.organization = org
+                self.status = 'active'  # Organization students are automatically active
+        
+        super().save(*args, **kwargs)
+    
+    def has_access(self):
+        """Check if student has access to course content"""
+        # Organization students always have access
+        if self.is_organization_student and self.organization and self.organization.is_subscription_active:
+            return True
+        
+        # Regular students need active or grace period status
+        return self.status in ['active', 'grace_period']
+    
+    def requires_payment(self):
+        """Check if student needs to make payments"""
+        return not self.is_organization_student
+    
+    def is_overdue(self):
+        """Check if subscription has overdue payments"""
+        if not self.requires_payment():
+            return False
+        
+        return (timezone.now().date() > self.next_billing_date and 
+                self.status in ['pending_payment', 'grace_period'])
     
     def days_overdue(self):
-        """Get number of days payment is overdue"""
-        if self.is_payment_overdue():
+        """Get number of days overdue"""
+        if self.is_overdue():
             return (timezone.now().date() - self.next_billing_date).days
         return 0
     
-    def is_in_grace_period(self):
-        """Check if subscription is in grace period"""
-        return (
-            self.status == 'grace_period' and 
-            self.grace_period_start_date and
-            self.days_since_grace_started() <= self.grace_period_days
-        )
-    
-    def days_since_grace_started(self):
-        """Get days since grace period started"""
-        if self.grace_period_start_date:
-            return (timezone.now().date() - self.grace_period_start_date).days
-        return 0
-    
-    def days_left_in_grace(self):
-        """Get days left in grace period"""
-        if self.is_in_grace_period():
-            return self.grace_period_days - self.days_since_grace_started()
-        return 0
-    
-    def should_be_suspended(self):
-        """Check if subscription should be suspended"""
-        return (
-            self.is_payment_overdue() and 
-            (not self.is_in_grace_period() or self.days_since_grace_started() > self.grace_period_days)
-        )
-    
     def start_grace_period(self):
         """Start grace period for this subscription"""
-        if not self.grace_period_start_date:
-            self.grace_period_start_date = timezone.now().date()
+        if self.requires_payment() and self.status == 'pending_payment':
             self.status = 'grace_period'
+            self.grace_period_start_date = timezone.now().date()
             self.save()
     
     def suspend_subscription(self):
         """Suspend this subscription"""
-        self.status = 'suspended'
-        self.suspension_date = timezone.now().date()
-        self.save()
+        if self.requires_payment():
+            self.status = 'suspended'
+            self.suspension_date = timezone.now().date()
+            self.save()
     
     def reactivate_subscription(self):
         """Reactivate suspended subscription"""
-        self.status = 'active'
-        self.suspension_date = None
-        self.grace_period_start_date = None
-        self.save()
+        if self.status in ['suspended', 'grace_period', 'pending_payment']:
+            self.status = 'active'
+            self.suspension_date = None
+            self.grace_period_start_date = None
+            self.save()
     
     def update_next_billing_date(self):
         """Update next billing date (30 days from last payment)"""
+        if not self.requires_payment():
+            return
+        
         if self.first_payment_date:
             # Calculate next billing date as 30 days from first payment
             days_since_first = (timezone.now().date() - self.first_payment_date).days
@@ -233,30 +262,23 @@ class MonthlySubscription(models.Model):
     def update_level_and_price(self, new_level):
         """Update proficiency level and price"""
         if new_level != self.proficiency_level:
-            # Get new price from course level
-            try:
-                from courses.models import CourseLevel
-                course_level = CourseLevel.objects.get(course=self.course, level=new_level)
-                
-                self.previous_level = self.proficiency_level
-                self.proficiency_level = new_level
-                self.monthly_price = course_level.price
-                self.level_changed_at = timezone.now()
-                self.save()
-                
-                return True
-            except CourseLevel.DoesNotExist:
-                return False
+            # Get new price from settings
+            settings = SubscriptionSettings.get_settings()
+            new_price = settings.get_price_for_level(new_level)
+            
+            self.previous_level = self.proficiency_level
+            self.proficiency_level = new_level
+            self.monthly_price = new_price
+            self.level_changed_at = timezone.now()
+            self.save()
+            
+            return True
         return False
     
     def get_current_month_payment(self):
         """Get current month's payment if exists"""
         current_month = timezone.now().date().replace(day=1)
         return self.payments.filter(payment_month=current_month).first()
-    
-    def has_access(self):
-        """Check if student has access to course content"""
-        return self.status in ['active', 'grace_period']
 
 
 class MonthlyPayment(models.Model):
@@ -286,6 +308,7 @@ class MonthlyPayment(models.Model):
     amount_paid = models.DecimalField(
         max_digits=10, 
         decimal_places=2,
+        default=0,
         help_text="Amount actually paid by student"
     )
     
@@ -369,7 +392,7 @@ class MonthlyPayment(models.Model):
         # Update subscription status
         self.subscription.reactivate_subscription()
         
-        # If this is the first payment, set first_payment_date
+        # Set first payment date if this is the first payment
         if not self.subscription.first_payment_date:
             self.subscription.first_payment_date = timezone.now().date()
             self.subscription.save()
@@ -383,48 +406,39 @@ class MonthlyPayment(models.Model):
         self.verified_by = admin_user
         self.rejection_reason = reason
         self.save()
-    
-    def get_total_amount(self):
-        """Get total amount including late fees"""
-        return self.amount_due + self.late_fee
 
 
 class PaymentReminder(models.Model):
     """Track payment reminders sent to students"""
     
     REMINDER_TYPES = [
-        ('upcoming', 'Upcoming Payment'),
-        ('due_today', 'Payment Due Today'),
-        ('overdue_1', 'First Overdue Notice'),
-        ('overdue_3', 'Second Overdue Notice'),
-        ('overdue_5', 'Final Notice'),
-        ('grace_period', 'Grace Period Notice'),
-        ('suspension_warning', 'Suspension Warning'),
-        ('suspended', 'Subscription Suspended'),
+        ('before_due', 'Before Due Date'),
+        ('overdue', 'Overdue Payment'),
+        ('final_notice', 'Final Notice'),
+        ('manual', 'Manual Reminder'),
     ]
     
     subscription = models.ForeignKey(
-        MonthlySubscription, 
-        on_delete=models.CASCADE, 
+        MonthlySubscription,
+        on_delete=models.CASCADE,
         related_name='reminders'
     )
-    payment = models.ForeignKey(
-        MonthlyPayment, 
-        on_delete=models.CASCADE, 
-        related_name='reminders',
-        null=True, 
+    reminder_type = models.CharField(
+        max_length=20,
+        choices=REMINDER_TYPES
+    )
+    sent_at = models.DateTimeField(auto_now_add=True)
+    sent_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
         blank=True
     )
-    reminder_type = models.CharField(max_length=20, choices=REMINDER_TYPES)
     
-    # Delivery tracking
-    sent_at = models.DateTimeField(auto_now_add=True)
+    # Email details
+    subject = models.CharField(max_length=200, blank=True)
     email_sent = models.BooleanField(default=False)
     email_sent_at = models.DateTimeField(null=True, blank=True)
-    
-    # Content
-    subject = models.CharField(max_length=200)
-    message = models.TextField()
     
     class Meta:
         ordering = ['-sent_at']

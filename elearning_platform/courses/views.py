@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from django.db.models import Q
 from django.contrib.auth.decorators import login_required, user_passes_test
+from .decorators import check_course_access_required
 from quizzes.models import Quiz, QuizAttempt
 
 from .models import Assignment, AssignmentQuestion, AssignmentQuestionAnswer, AssignmentQuestionChoice, AssignmentStudent, AssignmentSubmission, Course, CourseLevel, CourseProgress, CourseMaterial, PaymentSettings
@@ -424,6 +425,7 @@ def course_detail_by_id(request, course_id):
 
 
 @login_required
+@check_course_access_required
 def student_course_dashboard(request, slug):
     """
     Student course dashboard with organization support and deadline filtering

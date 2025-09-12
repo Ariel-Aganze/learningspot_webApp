@@ -2747,3 +2747,578 @@ Traceback (most recent call last):
     raise NoReverseMatch(msg)
 django.urls.exceptions.NoReverseMatch: Reverse for 'make_payment' with no arguments not found. 1 pattern(s) tried: ['subscriptions/payment/(?P<subscription_id>[0-9]+)/\\Z']
 ERROR 2025-09-12 00:38:03,382 basehttp 412 13320 "GET /subscriptions/history/ HTTP/1.1" 500 10296
+ERROR 2025-09-12 02:32:06,994 log 12128 4248 Internal Server Error: /subscriptions/dashboard/
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\urls\base.py", line 81, in reverse
+    extra, resolver = resolver.namespace_dict[ns]
+                      ~~~~~~~~~~~~~~~~~~~~~~~^^^^
+KeyError: 'courses'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\subscriptions\views.py", line 87, in subscription_dashboard
+    return render(request, 'subscriptions/student_dashboard.html', context)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\shortcuts.py", line 25, in render
+    content = loader.render_to_string(template_name, context, request, using=using)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader.py", line 62, in render_to_string
+    return template.render(context, request)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\backends\django.py", line 107, in render
+    return self.template.render(context)
+           ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 171, in render
+    return self._render(context)
+           ~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 163, in _render
+    return self.nodelist.render(context)
+           ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 1016, in render
+    return SafeString("".join([node.render_annotated(context) for node in self]))
+                               ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 977, in render_annotated
+    return self.render(context)
+           ~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 159, in render
+    return compiled_parent._render(context)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 163, in _render
+    return self.nodelist.render(context)
+           ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 1016, in render
+    return SafeString("".join([node.render_annotated(context) for node in self]))
+                               ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 977, in render_annotated
+    return self.render(context)
+           ~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 65, in render
+    result = block.nodelist.render(context)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 1016, in render
+    return SafeString("".join([node.render_annotated(context) for node in self]))
+                               ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 977, in render_annotated
+    return self.render(context)
+           ~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 327, in render
+    return nodelist.render(context)
+           ~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 1016, in render
+    return SafeString("".join([node.render_annotated(context) for node in self]))
+                               ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 977, in render_annotated
+    return self.render(context)
+           ~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 480, in render
+    url = reverse(view_name, args=args, kwargs=kwargs, current_app=current_app)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\urls\base.py", line 92, in reverse
+    raise NoReverseMatch("%s is not a registered namespace" % key)
+django.urls.exceptions.NoReverseMatch: 'courses' is not a registered namespace
+ERROR 2025-09-12 02:32:07,010 basehttp 12128 4248 "GET /subscriptions/dashboard/ HTTP/1.1" 500 10296
+ERROR 2025-09-12 02:49:38,893 log 22028 22204 Internal Server Error: /subscriptions/dashboard/
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\urls\base.py", line 81, in reverse
+    extra, resolver = resolver.namespace_dict[ns]
+                      ~~~~~~~~~~~~~~~~~~~~~~~^^^^
+KeyError: 'courses'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\subscriptions\views.py", line 87, in subscription_dashboard
+    return render(request, 'subscriptions/student_dashboard.html', context)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\shortcuts.py", line 25, in render
+    content = loader.render_to_string(template_name, context, request, using=using)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader.py", line 62, in render_to_string
+    return template.render(context, request)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\backends\django.py", line 107, in render
+    return self.template.render(context)
+           ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 171, in render
+    return self._render(context)
+           ~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 163, in _render
+    return self.nodelist.render(context)
+           ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 1016, in render
+    return SafeString("".join([node.render_annotated(context) for node in self]))
+                               ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 977, in render_annotated
+    return self.render(context)
+           ~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 159, in render
+    return compiled_parent._render(context)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 163, in _render
+    return self.nodelist.render(context)
+           ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 1016, in render
+    return SafeString("".join([node.render_annotated(context) for node in self]))
+                               ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 977, in render_annotated
+    return self.render(context)
+           ~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 65, in render
+    result = block.nodelist.render(context)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 1016, in render
+    return SafeString("".join([node.render_annotated(context) for node in self]))
+                               ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 977, in render_annotated
+    return self.render(context)
+           ~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 327, in render
+    return nodelist.render(context)
+           ~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 1016, in render
+    return SafeString("".join([node.render_annotated(context) for node in self]))
+                               ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 977, in render_annotated
+    return self.render(context)
+           ~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 480, in render
+    url = reverse(view_name, args=args, kwargs=kwargs, current_app=current_app)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\urls\base.py", line 92, in reverse
+    raise NoReverseMatch("%s is not a registered namespace" % key)
+django.urls.exceptions.NoReverseMatch: 'courses' is not a registered namespace
+ERROR 2025-09-12 02:49:38,910 basehttp 22028 22204 "GET /subscriptions/dashboard/ HTTP/1.1" 500 10296
+ERROR 2025-09-12 02:52:07,911 log 22028 18676 Internal Server Error: /subscriptions/dashboard/
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\urls\base.py", line 81, in reverse
+    extra, resolver = resolver.namespace_dict[ns]
+                      ~~~~~~~~~~~~~~~~~~~~~~~^^^^
+KeyError: 'courses'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\subscriptions\views.py", line 87, in subscription_dashboard
+    return render(request, 'subscriptions/student_dashboard.html', context)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\shortcuts.py", line 25, in render
+    content = loader.render_to_string(template_name, context, request, using=using)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader.py", line 62, in render_to_string
+    return template.render(context, request)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\backends\django.py", line 107, in render
+    return self.template.render(context)
+           ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 171, in render
+    return self._render(context)
+           ~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 163, in _render
+    return self.nodelist.render(context)
+           ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 1016, in render
+    return SafeString("".join([node.render_annotated(context) for node in self]))
+                               ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 977, in render_annotated
+    return self.render(context)
+           ~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 159, in render
+    return compiled_parent._render(context)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 163, in _render
+    return self.nodelist.render(context)
+           ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 1016, in render
+    return SafeString("".join([node.render_annotated(context) for node in self]))
+                               ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 977, in render_annotated
+    return self.render(context)
+           ~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 65, in render
+    result = block.nodelist.render(context)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 1016, in render
+    return SafeString("".join([node.render_annotated(context) for node in self]))
+                               ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 977, in render_annotated
+    return self.render(context)
+           ~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 327, in render
+    return nodelist.render(context)
+           ~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 1016, in render
+    return SafeString("".join([node.render_annotated(context) for node in self]))
+                               ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 977, in render_annotated
+    return self.render(context)
+           ~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 480, in render
+    url = reverse(view_name, args=args, kwargs=kwargs, current_app=current_app)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\urls\base.py", line 92, in reverse
+    raise NoReverseMatch("%s is not a registered namespace" % key)
+django.urls.exceptions.NoReverseMatch: 'courses' is not a registered namespace
+ERROR 2025-09-12 02:52:07,935 basehttp 22028 18676 "GET /subscriptions/dashboard/ HTTP/1.1" 500 10296
+ERROR 2025-09-12 03:01:35,730 log 22028 6444 Internal Server Error: /subscriptions/admin/subscriptions/
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\subscriptions\views.py", line 388, in subscription_management
+    return render(request, 'subscriptions/subscription_management.html', context)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\shortcuts.py", line 25, in render
+    content = loader.render_to_string(template_name, context, request, using=using)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader.py", line 62, in render_to_string
+    return template.render(context, request)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\backends\django.py", line 107, in render
+    return self.template.render(context)
+           ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 171, in render
+    return self._render(context)
+           ~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 163, in _render
+    return self.nodelist.render(context)
+           ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 1016, in render
+    return SafeString("".join([node.render_annotated(context) for node in self]))
+                               ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 977, in render_annotated
+    return self.render(context)
+           ~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 159, in render
+    return compiled_parent._render(context)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 163, in _render
+    return self.nodelist.render(context)
+           ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 1016, in render
+    return SafeString("".join([node.render_annotated(context) for node in self]))
+                               ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 977, in render_annotated
+    return self.render(context)
+           ~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 65, in render
+    result = block.nodelist.render(context)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 1016, in render
+    return SafeString("".join([node.render_annotated(context) for node in self]))
+                               ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 977, in render_annotated
+    return self.render(context)
+           ~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 480, in render
+    url = reverse(view_name, args=args, kwargs=kwargs, current_app=current_app)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\urls\base.py", line 98, in reverse
+    resolved_url = resolver._reverse_with_prefix(view, prefix, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\urls\resolvers.py", line 831, in _reverse_with_prefix
+    raise NoReverseMatch(msg)
+django.urls.exceptions.NoReverseMatch: Reverse for 'bulk_subscription_action' not found. 'bulk_subscription_action' is not a valid view function or pattern name.
+ERROR 2025-09-12 03:01:35,744 basehttp 22028 6444 "GET /subscriptions/admin/subscriptions/ HTTP/1.1" 500 10296
+ERROR 2025-09-12 03:05:06,728 log 22028 11896 Internal Server Error: /subscriptions/payment/1/
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\subscriptions\views.py", line 164, in make_payment
+    return redirect('subscription_detail', subscription_id=subscription.id)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\shortcuts.py", line 51, in redirect
+    resolve_url(to, *args, **kwargs),
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\shortcuts.py", line 184, in resolve_url
+    return reverse(to, args=args, kwargs=kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\urls\base.py", line 98, in reverse
+    resolved_url = resolver._reverse_with_prefix(view, prefix, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\urls\resolvers.py", line 831, in _reverse_with_prefix
+    raise NoReverseMatch(msg)
+django.urls.exceptions.NoReverseMatch: Reverse for 'subscription_detail' not found. 'subscription_detail' is not a valid view function or pattern name.
+ERROR 2025-09-12 03:05:06,732 basehttp 22028 11896 "POST /subscriptions/payment/1/ HTTP/1.1" 500 10296
+ERROR 2025-09-12 03:05:54,750 log 22028 19380 Internal Server Error: /subscriptions/admin/verify-payment/1/
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\subscriptions\views.py", line 327, in verify_payment
+    return render(request, 'subscriptions/verify_payment.html', context)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\shortcuts.py", line 25, in render
+    content = loader.render_to_string(template_name, context, request, using=using)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader.py", line 61, in render_to_string
+    template = get_template(template_name, using=using)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader.py", line 19, in get_template
+    raise TemplateDoesNotExist(template_name, chain=chain)
+django.template.exceptions.TemplateDoesNotExist: subscriptions/verify_payment.html
+ERROR 2025-09-12 03:05:54,755 basehttp 22028 19380 "GET /subscriptions/admin/verify-payment/1/ HTTP/1.1" 500 10296
+ERROR 2025-09-12 11:21:46,344 log 12752 17600 Internal Server Error: /subscriptions/admin/settings/
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 510, in parse
+    compile_func = self.tags[command]
+                   ~~~~~~~~~^^^^^^^^^
+KeyError: 'endif'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\subscriptions\views.py", line 411, in subscription_settings
+    return render(request, 'subscriptions/settings.html', context)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\shortcuts.py", line 25, in render
+    content = loader.render_to_string(template_name, context, request, using=using)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader.py", line 61, in render_to_string
+    template = get_template(template_name, using=using)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader.py", line 15, in get_template
+    return engine.get_template(template_name)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\backends\django.py", line 79, in get_template
+    return Template(self.engine.get_template(template_name), self)
+                    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\engine.py", line 177, in get_template
+    template, origin = self.find_template(template_name)
+                       ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\engine.py", line 159, in find_template
+    template = loader.get_template(name, skip=skip)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loaders\cached.py", line 57, in get_template
+    template = super().get_template(template_name, skip)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loaders\base.py", line 28, in get_template
+    return Template(
+        contents,
+    ...<2 lines>...
+        self.engine,
+    )
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 154, in __init__
+    self.nodelist = self.compile_nodelist()
+                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 196, in compile_nodelist
+    nodelist = parser.parse()
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 299, in do_extends
+    nodelist = parser.parse()
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 234, in do_block
+    nodelist = parser.parse(("endblock",))
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 512, in parse
+    self.invalid_block_tag(token, command, parse_until)
+    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 567, in invalid_block_tag
+    raise self.error(
+    ...<8 lines>...
+    )
+django.template.exceptions.TemplateSyntaxError: Invalid block tag on line 412: 'endif', expected 'endblock'. Did you forget to register or load this tag?
+ERROR 2025-09-12 11:21:46,724 basehttp 12752 17600 "GET /subscriptions/admin/settings/ HTTP/1.1" 500 10296
+ERROR 2025-09-12 11:23:33,717 log 12752 13636 Internal Server Error: /subscriptions/admin/settings/
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\subscriptions\views.py", line 411, in subscription_settings
+    return render(request, 'subscriptions/settings.html', context)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\shortcuts.py", line 25, in render
+    content = loader.render_to_string(template_name, context, request, using=using)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader.py", line 61, in render_to_string
+    template = get_template(template_name, using=using)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader.py", line 15, in get_template
+    return engine.get_template(template_name)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\backends\django.py", line 79, in get_template
+    return Template(self.engine.get_template(template_name), self)
+                    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\engine.py", line 177, in get_template
+    template, origin = self.find_template(template_name)
+                       ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\engine.py", line 159, in find_template
+    template = loader.get_template(name, skip=skip)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loaders\cached.py", line 57, in get_template
+    template = super().get_template(template_name, skip)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loaders\base.py", line 28, in get_template
+    return Template(
+        contents,
+    ...<2 lines>...
+        self.engine,
+    )
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 154, in __init__
+    self.nodelist = self.compile_nodelist()
+                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 196, in compile_nodelist
+    nodelist = parser.parse()
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 299, in do_extends
+    nodelist = parser.parse()
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 299, in do_extends
+    nodelist = parser.parse()
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 228, in do_block
+    raise TemplateSyntaxError(
+        "'%s' tag with name '%s' appears more than once" % (bits[0], block_name)
+    )
+django.template.exceptions.TemplateSyntaxError: 'block' tag with name 'title' appears more than once
+ERROR 2025-09-12 11:23:33,742 basehttp 12752 13636 "GET /subscriptions/admin/settings/ HTTP/1.1" 500 10296
+ERROR 2025-09-12 11:26:32,898 log 12752 15208 Internal Server Error: /subscriptions/admin/settings/
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\subscriptions\views.py", line 411, in subscription_settings
+    return render(request, 'subscriptions/settings.html', context)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\shortcuts.py", line 25, in render
+    content = loader.render_to_string(template_name, context, request, using=using)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader.py", line 61, in render_to_string
+    template = get_template(template_name, using=using)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader.py", line 15, in get_template
+    return engine.get_template(template_name)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\backends\django.py", line 79, in get_template
+    return Template(self.engine.get_template(template_name), self)
+                    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\engine.py", line 177, in get_template
+    template, origin = self.find_template(template_name)
+                       ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\engine.py", line 159, in find_template
+    template = loader.get_template(name, skip=skip)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loaders\cached.py", line 57, in get_template
+    template = super().get_template(template_name, skip)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loaders\base.py", line 28, in get_template
+    return Template(
+        contents,
+    ...<2 lines>...
+        self.engine,
+    )
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 154, in __init__
+    self.nodelist = self.compile_nodelist()
+                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 196, in compile_nodelist
+    nodelist = parser.parse()
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 299, in do_extends
+    nodelist = parser.parse()
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 299, in do_extends
+    nodelist = parser.parse()
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 228, in do_block
+    raise TemplateSyntaxError(
+        "'%s' tag with name '%s' appears more than once" % (bits[0], block_name)
+    )
+django.template.exceptions.TemplateSyntaxError: 'block' tag with name 'title' appears more than once
+ERROR 2025-09-12 11:26:32,927 basehttp 12752 15208 "GET /subscriptions/admin/settings/ HTTP/1.1" 500 10296
+ERROR 2025-09-12 11:32:37,437 log 12752 18716 Internal Server Error: /subscriptions/admin/settings/
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\subscriptions\views.py", line 411, in subscription_settings
+    return render(request, 'subscriptions/settings.html', context)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\shortcuts.py", line 25, in render
+    content = loader.render_to_string(template_name, context, request, using=using)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader.py", line 61, in render_to_string
+    template = get_template(template_name, using=using)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader.py", line 15, in get_template
+    return engine.get_template(template_name)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\backends\django.py", line 79, in get_template
+    return Template(self.engine.get_template(template_name), self)
+                    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\engine.py", line 177, in get_template
+    template, origin = self.find_template(template_name)
+                       ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\engine.py", line 159, in find_template
+    template = loader.get_template(name, skip=skip)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loaders\cached.py", line 57, in get_template
+    template = super().get_template(template_name, skip)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loaders\base.py", line 28, in get_template
+    return Template(
+        contents,
+    ...<2 lines>...
+        self.engine,
+    )
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 154, in __init__
+    self.nodelist = self.compile_nodelist()
+                    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 196, in compile_nodelist
+    nodelist = parser.parse()
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 299, in do_extends
+    nodelist = parser.parse()
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 299, in do_extends
+    nodelist = parser.parse()
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 518, in parse
+    raise self.error(token, e)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 516, in parse
+    compiled_result = compile_func(self, token)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 228, in do_block
+    raise TemplateSyntaxError(
+        "'%s' tag with name '%s' appears more than once" % (bits[0], block_name)
+    )
+django.template.exceptions.TemplateSyntaxError: 'block' tag with name 'title' appears more than once
+ERROR 2025-09-12 11:32:37,467 basehttp 12752 18716 "GET /subscriptions/admin/settings/ HTTP/1.1" 500 10296

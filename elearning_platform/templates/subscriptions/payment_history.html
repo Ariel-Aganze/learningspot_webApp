@@ -1,478 +1,319 @@
 {% extends 'base.html' %}
-{% load subscription_filters %}
+{% load static %}
 
-{% block title %}Payment History - My Subscriptions{% endblock %}
+{% block title %}Payment History{% endblock %}
 
 {% block extra_css %}
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
 <style>
+    :root {
+        --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        --card-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+        --border-radius: 12px;
+    }
+
+    body { background-color: #f8fafc; }
+
     .history-header {
-        background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+        background: var(--primary-gradient);
         color: white;
-        border-radius: 10px;
+        border-radius: var(--border-radius);
         padding: 2rem;
         margin-bottom: 2rem;
+        box-shadow: var(--card-shadow);
     }
-    
-    .filter-card {
-        background: #f8f9fa;
-        border-radius: 8px;
-        padding: 1.5rem;
-        margin-bottom: 1.5rem;
-        border: 1px solid #e9ecef;
+
+    .stats-row {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 1rem;
+        margin-bottom: 2rem;
     }
-    
-    .payment-table {
+
+    .stat-card {
         background: white;
-        border-radius: 8px;
-        overflow: hidden;
-        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-    }
-    
-    .payment-table thead {
-        background: #495057;
-        color: white;
-    }
-    
-    .payment-table th {
-        font-weight: 600;
-        text-transform: uppercase;
-        font-size: 0.85rem;
-        letter-spacing: 0.5px;
-        padding: 1rem 0.75rem;
+        border-radius: var(--border-radius);
+        padding: 1.5rem;
+        box-shadow: var(--card-shadow);
+        text-align: center;
         border: none;
     }
-    
-    .payment-table td {
-        padding: 1rem 0.75rem;
-        vertical-align: middle;
-        border-top: 1px solid #e9ecef;
-    }
-    
-    .payment-row:hover {
-        background-color: #f8f9fa;
-    }
-    
-    .amount-display {
-        font-size: 1.1rem;
-        font-weight: 600;
-        color: #198754;
-    }
-    
-    .course-info {
-        max-width: 200px;
-    }
-    
-    .course-title {
-        font-weight: 600;
-        color: #495057;
-        margin: 0;
-        font-size: 0.9rem;
-    }
-    
-    .payment-meta {
-        font-size: 0.8rem;
-        color: #6c757d;
-    }
-    
-    .status-indicator {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        display: inline-block;
-        margin-right: 0.5rem;
-    }
-    
-    .status-verified { background-color: #28a745; }
-    .status-pending { background-color: #ffc107; }
-    .status-rejected { background-color: #dc3545; }
-    
-    .search-box {
-        position: relative;
-    }
-    
-    .search-box i {
-        position: absolute;
-        left: 0.75rem;
-        top: 50%;
-        transform: translateY(-50%);
-        color: #6c757d;
-    }
-    
-    .search-box input {
-        padding-left: 2.5rem;
-    }
-    
-    .summary-card {
-        background: white;
-        border-radius: 8px;
-        padding: 1.5rem;
-        margin-bottom: 1.5rem;
-        border: 1px solid #e9ecef;
-        text-align: center;
-    }
-    
-    .summary-amount {
+
+    .stat-value {
         font-size: 2rem;
-        font-weight: bold;
-        color: #198754;
+        font-weight: 700;
+        color: #1a202c;
         margin-bottom: 0.5rem;
     }
-    
-    .summary-label {
-        color: #6c757d;
-        font-size: 0.9rem;
+
+    .stat-label {
+        color: #64748b;
+        font-size: 0.875rem;
+        font-weight: 500;
     }
-    
-    .filter-badge {
-        background: #e3f2fd;
-        color: #1976d2;
-        padding: 0.25rem 0.5rem;
-        border-radius: 4px;
-        font-size: 0.8rem;
-        margin-right: 0.5rem;
+
+    .filter-card {
+        background: white;
+        border-radius: var(--border-radius);
+        padding: 1.5rem;
+        margin-bottom: 2rem;
+        box-shadow: var(--card-shadow);
+        border: none;
     }
-    
-    .payment-proof-link {
-        color: #667eea;
-        text-decoration: none;
-        font-size: 0.9rem;
+
+    .history-table {
+        background: white;
+        border-radius: var(--border-radius);
+        overflow: hidden;
+        box-shadow: var(--card-shadow);
     }
-    
-    .payment-proof-link:hover {
-        text-decoration: underline;
+
+    .table-custom {
+        margin-bottom: 0;
+    }
+
+    .table-custom thead {
+        background: #f8fafc;
+    }
+
+    .table-custom th {
+        border: none;
+        padding: 1rem;
+        font-weight: 600;
+        color: #374151;
+        font-size: 0.875rem;
+    }
+
+    .table-custom td {
+        padding: 1rem;
+        border-top: 1px solid #f1f5f9;
+        vertical-align: middle;
+    }
+
+    .table-custom tbody tr:hover {
+        background-color: #f8fafc;
+    }
+
+    .status-badge {
+        padding: 0.25rem 0.75rem;
+        border-radius: 1rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+    }
+
+    .empty-state {
+        text-align: center;
+        padding: 4rem 2rem;
+        color: #64748b;
+    }
+
+    .empty-icon {
+        font-size: 4rem;
+        margin-bottom: 1rem;
+        opacity: 0.5;
+    }
+
+    @media (max-width: 768px) {
+        .history-header { padding: 1.5rem; }
+        .stats-row { grid-template-columns: 1fr; }
+        .table-responsive { font-size: 0.875rem; }
     }
 </style>
 {% endblock %}
 
 {% block content %}
-<!-- Header Section -->
-<div class="history-header">
-    <div class="d-flex justify-content-between align-items-center">
-        <div>
-            <h1 class="mb-2">Payment History</h1>
-            <p class="mb-0 opacity-75">Track all your subscription payments and transactions</p>
-        </div>
-        <div class="text-end">
-            <div class="text-white-50 small">Total Paid</div>
-            <div class="h2 mb-0">{{ total_paid|currency_format }}</div>
-        </div>
-    </div>
-</div>
-
-<!-- Summary Cards -->
-<div class="row mb-4">
-    <div class="col-md-3">
-        <div class="summary-card">
-            <div class="summary-amount">{{ payments.paginator.count|default:0 }}</div>
-            <div class="summary-label">Total Payments</div>
-        </div>
-    </div>
-    <div class="col-md-3">
-        <div class="summary-card">
-            <div class="summary-amount">{{ total_paid|currency_format }}</div>
-            <div class="summary-label">Amount Paid</div>
-        </div>
-    </div>
-    <div class="col-md-3">
-        <div class="summary-card">
-            <div class="summary-amount">
-                {% if payments %}
-                    {{ payments|length }}
-                {% else %}
-                    0
-                {% endif %}
+<div class="container-fluid px-4 py-3">
+    <!-- History Header -->
+    <div class="history-header">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <h1 class="h3 mb-2">Payment History</h1>
+                <p class="mb-0 opacity-90">View all your subscription payments and their status</p>
             </div>
-            <div class="summary-label">This Month</div>
+            <a href="{% url 'subscriptions:dashboard' %}" class="btn btn-light">
+                <i class="bi bi-arrow-left me-2"></i>Back to Subscriptions
+            </a>
         </div>
     </div>
-    <div class="col-md-3">
-        <div class="summary-card">
-            <div class="summary-amount">{{ available_courses.count|default:0 }}</div>
-            <div class="summary-label">Active Courses</div>
-        </div>
-    </div>
-</div>
 
-<!-- Filters Section -->
-<div class="filter-card">
-    <form method="get" class="row g-3">
-        <div class="col-md-4">
-            <label class="form-label">Filter by Status</label>
-            <select name="status" class="form-select">
-                <option value="">All Status</option>
-                <option value="verified" {% if status_filter == 'verified' %}selected{% endif %}>Verified</option>
-                <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>Pending</option>
-                <option value="rejected" {% if status_filter == 'rejected' %}selected{% endif %}>Rejected</option>
-            </select>
+    <!-- Statistics -->
+    <div class="stats-row">
+        <div class="stat-card">
+            <div class="stat-value">{{ payments.paginator.count }}</div>
+            <div class="stat-label">Total Payments</div>
         </div>
-        <div class="col-md-4">
-            <label class="form-label">Filter by Course</label>
-            <select name="course" class="form-select">
-                <option value="">All Courses</option>
-                {% for course in available_courses %}
-                    <option value="{{ course.course__id }}" {% if course_filter == course.course__id|stringformat:"s" %}selected{% endif %}>
-                        {{ course.course__title }}
-                    </option>
-                {% endfor %}
-            </select>
+        <div class="stat-card">
+            <div class="stat-value">{{ verified_payments|default:0 }}</div>
+            <div class="stat-label">Verified Payments</div>
         </div>
-        <div class="col-md-4">
-            <div class="d-flex gap-2 align-items-end">
-                <div class="flex-grow-1">
-                    <label class="form-label">&nbsp;</label>
-                    <button type="submit" class="btn btn-primary w-100">
-                        <i class="bi bi-funnel me-1"></i>Apply Filters
-                    </button>
-                </div>
-                <div>
-                    <label class="form-label">&nbsp;</label>
-                    <a href="{% url 'subscriptions:payment_history' %}" class="btn btn-outline-secondary">
-                        <i class="bi bi-arrow-clockwise"></i>
-                    </a>
-                </div>
+        <div class="stat-card">
+            <div class="stat-value">{{ total_paid|floatformat:0 }}</div>
+            <div class="stat-label">Total Paid (RWF)</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value">{{ pending_amount|floatformat:0 }}</div>
+            <div class="stat-label">Pending Amount (RWF)</div>
+        </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="filter-card">
+        <form method="get" class="row align-items-end">
+            <div class="col-md-4 mb-3">
+                <label class="form-label">Filter by Status</label>
+                <select name="status" class="form-select">
+                    <option value="">All Status</option>
+                    <option value="verified" {% if status_filter == 'verified' %}selected{% endif %}>Verified</option>
+                    <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>Pending</option>
+                    <option value="rejected" {% if status_filter == 'rejected' %}selected{% endif %}>Rejected</option>
+                </select>
+            </div>
+            <div class="col-md-4 mb-3">
+                <label class="form-label">Filter by Course</label>
+                <select name="course" class="form-select">
+                    <option value="">All Courses</option>
+                    {% for course in available_courses %}
+                        <option value="{{ course.course__id }}" 
+                                {% if course_filter == course.course__id|stringformat:"s" %}selected{% endif %}>
+                            {{ course.course__title }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4 mb-3">
+                <button type="submit" class="btn btn-primary me-2">
+                    <i class="bi bi-funnel me-1"></i>Filter
+                </button>
+                <a href="{% url 'subscriptions:payment_history' %}" class="btn btn-outline-secondary">
+                    <i class="bi bi-x-lg me-1"></i>Clear
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <!-- Payment History Table -->
+    {% if payments %}
+        <div class="history-table">
+            <div class="table-responsive">
+                <table class="table table-custom">
+                    <thead>
+                        <tr>
+                            <th>Course</th>
+                            <th>Month</th>
+                            <th>Amount</th>
+                            <th>Status</th>
+                            <th>Submitted</th>
+                            <th>Verified</th>
+                            <th>Reference</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for payment in payments %}
+                        <tr>
+                            <td>
+                                <div class="fw-medium">{{ payment.subscription.course.title }}</div>
+                                <small class="text-muted">{{ payment.subscription.proficiency_level|capfirst }} Level</small>
+                            </td>
+                            <td class="fw-medium">{{ payment.payment_month|date:"M Y" }}</td>
+                            <td>
+                                <div class="fw-bold text-success">RWF {{ payment.amount_paid|floatformat:0 }}</div>
+                                {% if payment.amount_paid != payment.amount_due %}
+                                    <small class="text-muted">Due: RWF {{ payment.amount_due|floatformat:0 }}</small>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="status-badge 
+                                    {% if payment.status == 'verified' %}bg-success text-white
+                                    {% elif payment.status == 'pending' %}bg-warning text-dark
+                                    {% elif payment.status == 'rejected' %}bg-danger text-white
+                                    {% else %}bg-secondary text-white{% endif %}">
+                                    {{ payment.get_status_display }}
+                                </span>
+                                {% if payment.is_overdue and payment.status == 'pending' %}
+                                    <div class="text-danger small mt-1">
+                                        {{ payment.days_overdue }} days overdue
+                                    </div>
+                                {% endif %}
+                            </td>
+                            <td class="text-muted">
+                                {{ payment.submitted_at|date:"M d, Y" }}<br>
+                                <small>{{ payment.submitted_at|time:"H:i" }}</small>
+                            </td>
+                            <td class="text-muted">
+                                {% if payment.verified_at %}
+                                    {{ payment.verified_at|date:"M d, Y" }}<br>
+                                    <small>by {{ payment.verified_by.get_full_name|default:payment.verified_by.username }}</small>
+                                {% else %}
+                                    -
+                                {% endif %}
+                            </td>
+                            <td>
+                                <code class="small">{{ payment.payment_reference }}</code>
+                                {% if payment.status == 'rejected' and payment.rejection_reason %}
+                                    <div class="text-danger small mt-1">
+                                        <i class="bi bi-x-circle"></i> {{ payment.rejection_reason|truncatechars:30 }}
+                                    </div>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
             </div>
         </div>
-    </form>
-    
-    <!-- Active Filters Display -->
-    {% if status_filter or course_filter %}
-    <div class="mt-3">
-        <small class="text-muted">Active filters:</small>
-        {% if status_filter %}
-            <span class="filter-badge">
-                <i class="bi bi-check-circle me-1"></i>Status: {{ status_filter|title }}
-            </span>
-        {% endif %}
-        {% if course_filter %}
-            <span class="filter-badge">
-                <i class="bi bi-book me-1"></i>Course Filter Active
-            </span>
-        {% endif %}
-    </div>
-    {% endif %}
-</div>
 
-<!-- Payment History Table -->
-<div class="payment-table">
-    <table class="table table-hover mb-0">
-        <thead>
-            <tr>
-                <th>Payment Date</th>
-                <th>Course</th>
-                <th>Month</th>
-                <th>Amount</th>
-                <th>Status</th>
-                <th>Proof</th>
-                <th>Actions</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for payment in payments %}
-            <tr class="payment-row">
-                <td>
-                    <div>{{ payment.submitted_at|date:"M d, Y" }}</div>
-                    <small class="payment-meta">{{ payment.submitted_at|time:"g:i A" }}</small>
-                </td>
-                <td>
-                    <div class="course-info">
-                        <div class="course-title">{{ payment.subscription.course.title }}</div>
-                        <small class="payment-meta">
-                            {{ payment.subscription.proficiency_level|title }} Level
-                        </small>
-                    </div>
-                </td>
-                <td>
-                    <div>{{ payment.payment_month|get_month_name }}</div>
-                    {% if payment.due_date %}
-                        <small class="payment-meta">
-                            Due: {{ payment.due_date|date:"M d" }}
-                        </small>
-                    {% endif %}
-                </td>
-                <td>
-                    <div class="amount-display">
-                        {% if payment.amount_paid %}
-                            {{ payment.amount_paid|currency_format }}
-                        {% else %}
-                            {{ payment.amount_due|currency_format }}
-                        {% endif %}
-                    </div>
-                    {% if payment.amount_paid and payment.amount_due and payment.amount_paid != payment.amount_due %}
-                        <small class="text-muted">
-                            (Due: {{ payment.amount_due|currency_format }})
-                        </small>
-                    {% endif %}
-                </td>
-                <td>
-                    <div class="d-flex align-items-center">
-                        <span class="status-indicator status-{{ payment.status }}"></span>
-                        {{ payment.status|payment_status_badge }}
-                    </div>
-                    {% if payment.verified_at %}
-                        <small class="payment-meta">
-                            Verified: {{ payment.verified_at|date:"M d" }}
-                        </small>
-                    {% endif %}
-                </td>
-                <td>
-                    {% if payment.payment_proof %}
-                        <a href="{{ payment.payment_proof.url }}" target="_blank" class="payment-proof-link">
-                            <i class="bi bi-file-earmark-image me-1"></i>View Proof
+        <!-- Pagination -->
+        {% if payments.has_other_pages %}
+        <nav aria-label="Payment pagination" class="mt-4">
+            <ul class="pagination justify-content-center">
+                {% if payments.has_previous %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ payments.previous_page_number }}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if course_filter %}&course={{ course_filter }}{% endif %}">
+                            <i class="bi bi-chevron-left"></i>
                         </a>
-                    {% else %}
-                        <span class="text-muted">No proof</span>
-                    {% endif %}
-                </td>
-                <td>
-                    <div class="btn-group" role="group">
-                        <button type="button" class="btn btn-outline-primary btn-sm dropdown-toggle" 
-                                data-bs-toggle="dropdown">
-                            Actions
-                        </button>
-                        <ul class="dropdown-menu">
-                            <li>
-                                <a class="dropdown-item" href="{% url 'subscriptions:detail' payment.subscription.id %}">
-                                    <i class="bi bi-eye me-2"></i>View Subscription
-                                </a>
-                            </li>
-                            {% if payment.status == 'pending' %}
-                                <li>
-                                    <a class="dropdown-item" href="{% url 'subscriptions:make_payment' payment.subscription.id %}">
-                                        <i class="bi bi-upload me-2"></i>Update Proof
-                                    </a>
-                                </li>
-                            {% endif %}
-                            {% if payment.payment_proof %}
-                                <li>
-                                    <a class="dropdown-item" href="{{ payment.payment_proof.url }}" target="_blank">
-                                        <i class="bi bi-download me-2"></i>Download Proof
-                                    </a>
-                                </li>
-                            {% endif %}
-                            {% if payment.status == 'rejected' %}
-                                <li><hr class="dropdown-divider"></li>
-                                <li>
-                                    <a class="dropdown-item text-warning" href="{% url 'subscriptions:make_payment' payment.subscription.id %}">
-                                        <i class="bi bi-arrow-repeat me-2"></i>Resubmit Payment
-                                    </a>
-                                </li>
-                            {% endif %}
-                        </ul>
-                    </div>
-                </td>
-            </tr>
-            {% empty %}
-            <tr>
-                <td colspan="7" class="text-center py-5">
-                    <div class="text-muted">
-                        <i class="bi bi-receipt display-4 mb-3"></i>
-                        <h5>No Payment History</h5>
-                        {% if status_filter or course_filter %}
-                            <p>No payments found matching your filters.</p>
-                            <a href="{% url 'subscriptions:payment_history' %}" class="btn btn-outline-primary">
-                                Clear Filters
-                            </a>
-                        {% else %}
-                            <p>You haven't made any subscription payments yet.</p>
-                            <a href="{% url 'subscriptions:dashboard' %}" class="btn btn-outline-primary">
-                                View My Subscriptions
-                            </a>
-                        {% endif %}
-                    </div>
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-</div>
-
-<!-- Pagination -->
-{% if payments.has_other_pages %}
-<nav aria-label="Payment history pagination" class="mt-4">
-    <ul class="pagination justify-content-center">
-        {% if payments.has_previous %}
-            <li class="page-item">
-                <a class="page-link" href="?{% if status_filter %}status={{ status_filter }}&{% endif %}{% if course_filter %}course={{ course_filter }}&{% endif %}page={{ payments.previous_page_number }}">
-                    <i class="bi bi-chevron-left"></i> Previous
-                </a>
-            </li>
-        {% endif %}
-        
-        {% for i in payments.paginator.page_range %}
-            {% if payments.number == i %}
-                <li class="page-item active">
-                    <span class="page-link">{{ i }}</span>
-                </li>
-            {% else %}
-                <li class="page-item">
-                    <a class="page-link" href="?{% if status_filter %}status={{ status_filter }}&{% endif %}{% if course_filter %}course={{ course_filter }}&{% endif %}page={{ i }}">{{ i }}</a>
-                </li>
-            {% endif %}
-        {% endfor %}
-        
-        {% if payments.has_next %}
-            <li class="page-item">
-                <a class="page-link" href="?{% if status_filter %}status={{ status_filter }}&{% endif %}{% if course_filter %}course={{ course_filter }}&{% endif %}page={{ payments.next_page_number }}">
-                    Next <i class="bi bi-chevron-right"></i>
-                </a>
-            </li>
-        {% endif %}
-    </ul>
-</nav>
-
-<!-- Pagination Info -->
-<div class="text-center mt-3">
-    <small class="text-muted">
-        Showing {{ payments.start_index }} to {{ payments.end_index }} 
-        of {{ payments.paginator.count }} payments
-    </small>
-</div>
-{% endif %}
-
-<!-- Quick Actions -->
-<div class="row mt-4">
-    <div class="col-md-6">
-        <div class="card">
-            <div class="card-body text-center">
-                <h5 class="card-title">Need Help?</h5>
-                <p class="card-text">Questions about your payments or subscription?</p>
-                <a href="{% url 'subscriptions:dashboard' %}" class="btn btn-primary">
-                    <i class="bi bi-headset me-2"></i>Contact Support
-                </a>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="card">
-            <div class="card-body text-center">
-                <h5 class="card-title">Make a Payment</h5>
-                {% if payments and payments.0.subscription %}
-                    <p class="card-text">Pay for {{ payments.0.subscription.course.title }}</p>
-                    <a href="{% url 'subscriptions:make_payment' payments.0.subscription.id %}" class="btn btn-success">
-                        <i class="bi bi-credit-card me-2"></i>Pay Now
-                    </a>
-                {% else %}
-                    <p class="card-text">View your active subscriptions to make payments</p>
-                    <a href="{% url 'subscriptions:dashboard' %}" class="btn btn-success">
-                        <i class="bi bi-credit-card me-2"></i>View Subscriptions
-                    </a>
+                    </li>
                 {% endif %}
+                
+                {% for num in payments.paginator.page_range %}
+                    {% if payments.number == num %}
+                        <li class="page-item active">
+                            <span class="page-link">{{ num }}</span>
+                        </li>
+                    {% elif num > payments.number|add:'-3' and num < payments.number|add:'3' %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ num }}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if course_filter %}&course={{ course_filter }}{% endif %}">{{ num }}</a>
+                        </li>
+                    {% endif %}
+                {% endfor %}
+                
+                {% if payments.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ payments.next_page_number }}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if course_filter %}&course={{ course_filter }}{% endif %}">
+                            <i class="bi bi-chevron-right"></i>
+                        </a>
+                    </li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
+
+    {% else %}
+        <!-- Empty State -->
+        <div class="empty-state">
+            <div class="empty-icon">
+                <i class="bi bi-receipt"></i>
             </div>
+            <h4>No Payment History</h4>
+            <p>You haven't made any subscription payments yet.</p>
+            <a href="{% url 'subscriptions:dashboard' %}" class="btn btn-primary">
+                <i class="bi bi-arrow-left me-2"></i>View Subscriptions
+            </a>
         </div>
-    </div>
+    {% endif %}
 </div>
 {% endblock %}
 
 {% block extra_js %}
-<script>
-// Add any interactive features here
-document.addEventListener('DOMContentLoaded', function() {
-    // Auto-refresh every 5 minutes to check for payment status updates
-    setTimeout(function() {
-        if (document.querySelector('.status-pending')) {
-            location.reload();
-        }
-    }, 300000); // 5 minutes
-});
-</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 {% endblock %}

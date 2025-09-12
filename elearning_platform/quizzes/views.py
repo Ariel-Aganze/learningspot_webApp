@@ -1166,15 +1166,16 @@ def quiz_results(request, attempt_id):
         
         if quiz.is_placement_test:
             try:
-                # Calculate percentages for each level
-                # This is a simplistic calculation and might need to be adjusted
-                # based on your specific requirements
+                # Calculate percentages for each level and determine new level
                 if accuracy_percentage < 40:
+                    new_level = 'beginner'
                     beginner_percentage = 100
                 elif accuracy_percentage < 75:
+                    new_level = 'intermediate'
                     beginner_percentage = 100
                     intermediate_percentage = accuracy_percentage
                 else:
+                    new_level = 'advanced'
                     beginner_percentage = 100
                     intermediate_percentage = 100
                     advanced_percentage = (accuracy_percentage - 75) * 4  # Scale to 100
@@ -1184,81 +1185,70 @@ def quiz_results(request, attempt_id):
                     from accounts.models import StudentProfile
                     student_profile = StudentProfile.objects.get(user=request.user)
                     old_level = student_profile.proficiency_level
-                    new_level = attempt.result  # The result is already 'beginner', 'intermediate', or 'advanced'
+                    
+                    # Update the attempt result first
+                    attempt.result = new_level
+                    attempt.save()
+                    
+                    # Update student profile
                     student_profile.proficiency_level = new_level
                     student_profile.save()
                     logger.debug(f"Updated student proficiency level from '{old_level}' to '{new_level}'")
                     
-                    # NEW: Create monthly subscription after placement test completion
+                    # UPDATED: Create/update monthly subscription after placement test completion
                     subscription_created = False
                     subscription = None
                     try:
                         from subscriptions.utils import create_subscription_after_placement_test
-                        from subscriptions.models import MonthlySubscription
                         
-                        # Check if subscription already exists for this course
-                        existing_subscription = MonthlySubscription.objects.filter(
+                        # Create or update subscription
+                        subscription = create_subscription_after_placement_test(
                             student=request.user,
-                            course=quiz.course
-                        ).first()
+                            course=quiz.course,
+                            proficiency_level=new_level
+                        )
                         
-                        if not existing_subscription:
-                            # Create new subscription
-                            subscription = create_subscription_after_placement_test(
-                                student=request.user,
-                                course=quiz.course,
-                                proficiency_level=new_level
-                            )
-                            subscription_created = True
-                            logger.debug(f"✅ Created monthly subscription for {request.user.username} - {new_level} level")
+                        if subscription:
+                            # Check if this is a new subscription or level update
+                            was_existing = subscription.created_at < (timezone.now() - timedelta(seconds=10))
                             
-                        elif existing_subscription.proficiency_level != new_level:
-                            # Update existing subscription level and price
-                            if existing_subscription.update_level_and_price(new_level):
-                                subscription = existing_subscription
-                                logger.debug(f"✅ Updated subscription level from {old_level} to {new_level}")
+                            if subscription.is_organization_student:
+                                # Organization student - free access
+                                messages.success(request, 
+                                    f"🎉 Congratulations! You've been placed at {new_level} level. "
+                                    f"As an organization member, you have free access to all course content. "
+                                    f"You can start learning immediately!"
+                                )
+                                logger.debug(f"✅ Organization student - free access granted for {request.user.username}")
+                            else:
+                                # Regular student - needs to pay
+                                if was_existing and old_level != new_level:
+                                    messages.success(request, 
+                                        f"🎉 Level updated to {new_level}! "
+                                        f"Your subscription has been updated to RWF {subscription.monthly_price:,.0f}/month. "
+                                        f"<a href='/subscriptions/payment/{subscription.id}/' class='alert-link fw-bold'>Make payment</a> to continue accessing content."
+                                    )
+                                else:
+                                    messages.success(request, 
+                                        f"🎉 Congratulations! You've been placed at {new_level} level. "
+                                        f"Monthly subscription fee: RWF {subscription.monthly_price:,.0f}. "
+                                        f"<a href='/subscriptions/payment/{subscription.id}/' class='alert-link fw-bold'>Make your first payment</a> to start learning."
+                                    )
+                                    subscription_created = True
                                 
-                                # Send level advancement notification
-                                try:
-                                    from subscriptions.notifications import send_level_advancement_notice
-                                    send_level_advancement_notice(existing_subscription, old_level, new_level)
-                                except Exception as e:
-                                    logger.error(f"Failed to send level advancement notice: {e}")
-                        else:
-                            subscription = existing_subscription
+                                logger.debug(f"✅ Subscription {'created' if subscription_created else 'updated'} for {request.user.username} - {new_level} level")
                         
                     except Exception as e:
                         logger.error(f"❌ Failed to create/update monthly subscription: {e}")
+                        messages.warning(request, 
+                            "Your test results have been saved, but there was an issue setting up your subscription. "
+                            "Please contact support."
+                        )
                     
                     # Send placement test completion notifications
                     # Only send notifications if the level was actually determined and this is the first completion
                     if new_level and (old_level != new_level or old_level is None):
                         logger.debug(f"Sending placement test notifications for level change: {old_level} -> {new_level}")
-                        
-                        # Enhanced success message including subscription info
-                        if subscription_created and subscription:
-                            messages.success(request, 
-                                f"🎉 Congratulations! You've been placed at the {new_level} level. "
-                                f"Monthly subscription created: RWF{subscription.monthly_price}/month. "
-                                f"Check your email for detailed results and payment instructions."
-                            )
-                        elif subscription:
-                            if old_level != new_level:
-                                messages.success(request, 
-                                    f"🎉 Level updated to {new_level}! "
-                                    f"Your subscription has been updated to RWF{subscription.monthly_price}/month. "
-                                    f"Check your email for detailed results."
-                                )
-                            else:
-                                messages.success(request, 
-                                    f"🎉 Congratulations! You've been placed at the {new_level} level. "
-                                    f"Check your email for detailed results and pricing information."
-                                )
-                        else:
-                            messages.success(request, 
-                                f"🎉 Congratulations! You've been placed at the {new_level} level. "
-                                f"Check your email for detailed results and pricing information."
-                            )
                         
                         # Send notification to student about their level and monthly price
                         try:
@@ -1298,6 +1288,16 @@ def quiz_results(request, attempt_id):
                                 logger.debug("No assigned teacher found - skipping teacher notification")
                         except Exception as e:
                             logger.error(f"❌ Failed to send teacher placement test notification: {e}")
+                        
+                        # Send level advancement notification if level changed (not first time)
+                        if old_level and old_level != new_level and subscription:
+                            try:
+                                from subscriptions.notifications import send_level_advancement_notice
+                                send_level_advancement_notice(subscription, old_level, new_level)
+                                logger.debug(f"✅ Sent level advancement notice for {old_level} -> {new_level}")
+                            except Exception as e:
+                                logger.error(f"❌ Failed to send level advancement notice: {e}")
+                                
                     else:
                         logger.debug(f"No notifications sent - level unchanged or invalid: old='{old_level}', new='{new_level}'")
                         
@@ -1319,6 +1319,7 @@ def quiz_results(request, attempt_id):
             'is_placement_test': quiz.is_placement_test,
             'is_teacher_view': is_teacher_admin
         })
+        
     except Exception as e:
         logger.error(f"Error in quiz_results: {str(e)}", exc_info=True)
         messages.error(request, f"There was an error loading your quiz results: {str(e)}")
