@@ -1,4 +1,5 @@
-# subscriptions/urls.py
+# Replace your subscriptions/urls.py with this complete version:
+
 from django.urls import path
 from . import views
 
@@ -16,6 +17,8 @@ urlpatterns = [
     path('admin/verification-queue/', views.payment_verification_queue, name='verification_queue'),
     path('admin/verify-payment/<int:payment_id>/', views.verify_payment, name='verify_payment'),
     path('admin/subscriptions/', views.subscription_management, name='subscription_management'),
+    path('admin/subscription/<int:subscription_id>/', views.admin_subscription_detail, name='admin_subscription_detail'),  # ADD THIS
+    path('admin/bulk-action/', views.bulk_subscription_action, name='bulk_subscription_action'),
     path('admin/settings/', views.subscription_settings, name='settings'),
     
     # AJAX endpoints

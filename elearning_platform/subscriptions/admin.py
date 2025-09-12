@@ -386,11 +386,11 @@ class SubscriptionSettingsForm(forms.ModelForm):
         intermediate_price = cleaned_data.get('intermediate_price')
         advanced_price = cleaned_data.get('advanced_price')
         
-        # Validate that prices are logical (optional warning)
-        if beginner_price and intermediate_price and advanced_price:
-            if intermediate_price < beginner_price:
-                self.add_error('intermediate_price', 'Intermediate price is usually higher than beginner price')
-            if advanced_price < intermediate_price:
-                self.add_error('advanced_price', 'Advanced price is usually higher than intermediate price')
+        # # Validate that prices are logical (optional warning)
+        # if beginner_price and intermediate_price and advanced_price:
+        #     if intermediate_price < beginner_price:
+        #         self.add_error('intermediate_price', 'Intermediate price is usually higher than beginner price')
+        #     if advanced_price < intermediate_price:
+        #         self.add_error('advanced_price', 'Advanced price is usually higher than intermediate price')
         
         return cleaned_data

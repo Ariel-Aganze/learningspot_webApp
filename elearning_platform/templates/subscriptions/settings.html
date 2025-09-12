@@ -46,18 +46,6 @@
 
     .card-body-custom { padding: 2rem; }
 
-    .setting-section {
-        border-bottom: 1px solid #f1f5f9;
-        padding-bottom: 2rem;
-        margin-bottom: 2rem;
-    }
-
-    .setting-section:last-child {
-        border-bottom: none;
-        margin-bottom: 0;
-        padding-bottom: 0;
-    }
-
     .section-title {
         color: #374151;
         font-weight: 600;
@@ -155,37 +143,11 @@
         margin-bottom: 0.5rem;
     }
 
-    .price-input-wrapper {
-        margin-top: 1rem;
-    }
-
     .price-current {
         font-size: 1.2rem;
         font-weight: 700;
         color: #059669;
         margin-bottom: 0.5rem;
-    }
-
-    .reminder-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-        gap: 1rem;
-    }
-
-    .form-check-custom {
-        background: #f8fafc;
-        border: 2px solid #e5e7eb;
-        border-radius: 8px;
-        padding: 1rem;
-        margin-bottom: 1rem;
-        transition: all 0.2s ease;
-    }
-
-    .form-check-custom:hover { border-color: #667eea; }
-
-    .form-check-custom .form-check-input:checked ~ .form-check-label {
-        color: #667eea;
-        font-weight: 600;
     }
 
     .btn-save {
@@ -221,11 +183,6 @@
         align-items: center;
     }
 
-    .preview-content {
-        color: #075985;
-        font-size: 0.9rem;
-    }
-
     .mtn-preview {
         background: linear-gradient(135deg, #ffcc02 0%, #ff6600 100%);
         color: white;
@@ -245,7 +202,6 @@
         .settings-header { padding: 1.5rem; }
         .card-body-custom { padding: 1.5rem; }
         .price-grid { grid-template-columns: 1fr; }
-        .reminder-grid { grid-template-columns: 1fr; }
     }
 </style>
 {% endblock %}
@@ -290,19 +246,17 @@
                         </div>
                         <div class="level-title">Beginner Level</div>
                         <div class="price-current" id="beginnerDisplay">
-                            RWF {{ form.beginner_price.value|default:settings.beginner_price|floatformat:0 }}
+                            RWF {{ form.beginner_price.value|default:5000|floatformat:0 }}
                         </div>
-                        <div class="price-input-wrapper">
-                            <div class="input-group-custom">
-                                <div class="currency-label">RWF</div>
-                                {{ form.beginner_price }}
+                        <div class="input-group-custom mt-2">
+                            <div class="currency-label">RWF</div>
+                            {{ form.beginner_price }}
+                        </div>
+                        {% if form.beginner_price.errors %}
+                            <div class="error-feedback">
+                                {% for error in form.beginner_price.errors %}{{ error }}{% endfor %}
                             </div>
-                            {% if form.beginner_price.errors %}
-                                <div class="error-feedback">
-                                    {% for error in form.beginner_price.errors %}{{ error }}{% endfor %}
-                                </div>
-                            {% endif %}
-                        </div>
+                        {% endif %}
                     </div>
 
                     <!-- Intermediate Level -->
@@ -312,19 +266,17 @@
                         </div>
                         <div class="level-title">Intermediate Level</div>
                         <div class="price-current" id="intermediateDisplay">
-                            RWF {{ form.intermediate_price.value|default:settings.intermediate_price|floatformat:0 }}
+                            RWF {{ form.intermediate_price.value|default:7500|floatformat:0 }}
                         </div>
-                        <div class="price-input-wrapper">
-                            <div class="input-group-custom">
-                                <div class="currency-label">RWF</div>
-                                {{ form.intermediate_price }}
+                        <div class="input-group-custom mt-2">
+                            <div class="currency-label">RWF</div>
+                            {{ form.intermediate_price }}
+                        </div>
+                        {% if form.intermediate_price.errors %}
+                            <div class="error-feedback">
+                                {% for error in form.intermediate_price.errors %}{{ error }}{% endfor %}
                             </div>
-                            {% if form.intermediate_price.errors %}
-                                <div class="error-feedback">
-                                    {% for error in form.intermediate_price.errors %}{{ error }}{% endfor %}
-                                </div>
-                            {% endif %}
-                        </div>
+                        {% endif %}
                     </div>
 
                     <!-- Advanced Level -->
@@ -334,19 +286,17 @@
                         </div>
                         <div class="level-title">Advanced Level</div>
                         <div class="price-current" id="advancedDisplay">
-                            RWF {{ form.advanced_price.value|default:settings.advanced_price|floatformat:0 }}
+                            RWF {{ form.advanced_price.value|default:10000|floatformat:0 }}
                         </div>
-                        <div class="price-input-wrapper">
-                            <div class="input-group-custom">
-                                <div class="currency-label">RWF</div>
-                                {{ form.advanced_price }}
+                        <div class="input-group-custom mt-2">
+                            <div class="currency-label">RWF</div>
+                            {{ form.advanced_price }}
+                        </div>
+                        {% if form.advanced_price.errors %}
+                            <div class="error-feedback">
+                                {% for error in form.advanced_price.errors %}{{ error }}{% endfor %}
                             </div>
-                            {% if form.advanced_price.errors %}
-                                <div class="error-feedback">
-                                    {% for error in form.advanced_price.errors %}{{ error }}{% endfor %}
-                                </div>
-                            {% endif %}
-                        </div>
+                        {% endif %}
                     </div>
                 </div>
 
@@ -354,7 +304,7 @@
                     <div class="preview-title">
                         <i class="bi bi-info-circle me-2"></i>Pricing Preview
                     </div>
-                    <div class="preview-content">
+                    <div style="color: #075985; font-size: 0.9rem;">
                         Students will be automatically assigned to their appropriate level after completing placement tests. 
                         Organization students receive free access regardless of these pricing settings.
                     </div>
@@ -378,9 +328,9 @@
 
                 <div class="row">
                     <div class="col-md-6 mb-3">
-                        <label class="form-label-custom">{{ form.mtn_payment_number.label }}</label>
+                        <label class="form-label-custom">MTN Payment Number/Code</label>
                         {{ form.mtn_payment_number }}
-                        <small class="form-text text-muted">{{ form.mtn_payment_number.help_text }}</small>
+                        <small class="form-text text-muted">The number or USSD code students should use</small>
                         {% if form.mtn_payment_number.errors %}
                             <div class="error-feedback">
                                 {% for error in form.mtn_payment_number.errors %}{{ error }}{% endfor %}
@@ -389,9 +339,9 @@
                     </div>
                     
                     <div class="col-md-6 mb-3">
-                        <label class="form-label-custom">{{ form.mtn_merchant_code.label }}</label>
+                        <label class="form-label-custom">MTN Merchant Code (Optional)</label>
                         {{ form.mtn_merchant_code }}
-                        <small class="form-text text-muted">{{ form.mtn_merchant_code.help_text }}</small>
+                        <small class="form-text text-muted">Your MTN merchant code if you have one</small>
                         {% if form.mtn_merchant_code.errors %}
                             <div class="error-feedback">
                                 {% for error in form.mtn_merchant_code.errors %}{{ error }}{% endfor %}
@@ -401,9 +351,9 @@
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label-custom">{{ form.mtn_payment_instructions.label }}</label>
+                    <label class="form-label-custom">Payment Instructions for Students</label>
                     {{ form.mtn_payment_instructions }}
-                    <small class="form-text text-muted">{{ form.mtn_payment_instructions.help_text }}</small>
+                    <small class="form-text text-muted">Clear instructions to help students make payments</small>
                     {% if form.mtn_payment_instructions.errors %}
                         <div class="error-feedback">
                             {% for error in form.mtn_payment_instructions.errors %}{{ error }}{% endfor %}
@@ -411,67 +361,59 @@
                     {% endif %}
                 </div>
 
-                <div class="mtn-preview" id="mtnPreview">
+                <div class="mtn-preview">
                     <h6><i class="bi bi-phone me-2"></i>Payment Preview</h6>
                     <div class="mt-2">
                         <strong>Students will see:</strong><br>
-                        Payment Number: <span id="previewNumber">{{ form.mtn_payment_number.value|default:settings.mtn_payment_number }}</span>
+                        Payment Number: <span id="previewNumber">{{ form.mtn_payment_number.value|default:"*182*8*1#" }}</span>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- Grace Period & Billing Settings -->
+        <!-- Grace Period Settings -->
         <div class="settings-card">
             <div class="card-header-custom">
                 <i class="bi bi-clock-history me-2"></i>
                 Grace Period & Billing
             </div>
             <div class="card-body-custom">
-                <div class="setting-section">
-                    <div class="section-title">
-                        <i class="bi bi-hourglass-split me-2"></i>Grace Period Configuration
-                    </div>
-                    <div class="section-description">
-                        Configure how long students can access content after missing a payment deadline.
-                    </div>
+                <div class="section-title">
+                    <i class="bi bi-hourglass-split me-2"></i>Grace Period Configuration
+                </div>
+                <div class="section-description">
+                    Configure how long students can access content after missing a payment deadline.
+                </div>
 
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label-custom">{{ form.default_grace_period_days.label }}</label>
-                            {{ form.default_grace_period_days }}
-                            <small class="form-text text-muted">{{ form.default_grace_period_days.help_text }}</small>
-                            {% if form.default_grace_period_days.errors %}
-                                <div class="error-feedback">
-                                    {% for error in form.default_grace_period_days.errors %}{{ error }}{% endfor %}
-                                </div>
-                            {% endif %}
-                        </div>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label-custom">Default Grace Period (Days)</label>
+                        {{ form.default_grace_period_days }}
+                        <small class="form-text text-muted">Days after due date before suspending access</small>
+                        {% if form.default_grace_period_days.errors %}
+                            <div class="error-feedback">
+                                {% for error in form.default_grace_period_days.errors %}{{ error }}{% endfor %}
+                            </div>
+                        {% endif %}
                     </div>
                 </div>
 
-                <div class="setting-section">
-                    <div class="section-title">
-                        <i class="bi bi-toggles me-2"></i>Billing Options
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="form-check mb-3">
+                            {{ form.auto_suspend_after_grace }}
+                            <label class="form-check-label" for="{{ form.auto_suspend_after_grace.id_for_label }}">
+                                Automatically suspend after grace period
+                            </label>
+                        </div>
                     </div>
-                    <div class="section-description">
-                        Configure automatic billing and suspension behavior.
-                    </div>
-
-                    <div class="form-check-custom">
-                        {{ form.auto_suspend_after_grace }}
-                        <label class="form-check-label" for="{{ form.auto_suspend_after_grace.id_for_label }}">
-                            <strong>{{ form.auto_suspend_after_grace.label }}</strong>
-                            <div class="text-muted small">{{ form.auto_suspend_after_grace.help_text }}</div>
-                        </label>
-                    </div>
-
-                    <div class="form-check-custom">
-                        {{ form.allow_partial_payments }}
-                        <label class="form-check-label" for="{{ form.allow_partial_payments.id_for_label }}">
-                            <strong>{{ form.allow_partial_payments.label }}</strong>
-                            <div class="text-muted small">{{ form.allow_partial_payments.help_text }}</div>
-                        </label>
+                    <div class="col-md-6">
+                        <div class="form-check mb-3">
+                            {{ form.allow_partial_payments }}
+                            <label class="form-check-label" for="{{ form.allow_partial_payments.id_for_label }}">
+                                Allow partial payments
+                            </label>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -485,35 +427,42 @@
             </div>
             <div class="card-body-custom">
                 <div class="section-title">
-                    <i class="bi bi-envelope me-2"></i>Automated Reminder Schedule
+                    <i class="bi bi-envelope me-2"></i>Reminder Schedule
                 </div>
                 <div class="section-description">
-                    Configure when to automatically send payment reminder emails to students.
+                    Configure when to send payment reminder emails.
                 </div>
 
-                <div class="reminder-grid">
-                    <div>
-                        <label class="form-label-custom">{{ form.final_notice_days.label }}</label>
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label-custom">Before Due Date</label>
+                        {{ form.reminder_days_before }}
+                        <small class="form-text text-muted">Days before due date</small>
+                    </div>
+
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label-custom">First Overdue Notice</label>
+                        {{ form.first_overdue_reminder_days }}
+                        <small class="form-text text-muted">Days after due date</small>
+                    </div>
+
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label-custom">Final Notice</label>
                         {{ form.final_notice_days }}
-                        <small class="form-text text-muted">{{ form.final_notice_days.help_text }}</small>
-                        {% if form.final_notice_days.errors %}
-                            <div class="error-feedback">
-                                {% for error in form.final_notice_days.errors %}{{ error }}{% endfor %}
-                            </div>
-                        {% endif %}
+                        <small class="form-text text-muted">Days after due date</small>
                     </div>
                 </div>
 
                 <div class="preview-card">
                     <div class="preview-title">
-                        <i class="bi bi-lightbulb me-2"></i>Reminder Timeline
+                        <i class="bi bi-lightbulb me-2"></i>Reminder Timeline Preview
                     </div>
-                    <div class="preview-content" id="timelinePreview">
-                        <strong>Example timeline:</strong> Payment due on Day 0 → 
-                        Reminder on Day -<span id="reminderDays">{{ form.reminder_days_before.value|default:settings.reminder_days_before }}</span> → 
-                        First overdue notice on Day +<span id="overdueDays">{{ form.first_overdue_reminder_days.value|default:settings.first_overdue_reminder_days }}</span> → 
-                        Final notice on Day +<span id="finalDays">{{ form.final_notice_days.value|default:settings.final_notice_days }}</span> → 
-                        Suspension on Day +<span id="graceDays">{{ form.default_grace_period_days.value|default:settings.default_grace_period_days }}</span> (grace period end)
+                    <div style="color: #075985; font-size: 0.9rem;">
+                        Payment due on Day 0 → 
+                        Reminder on Day -3 → 
+                        Overdue notice on Day +1 → 
+                        Final notice on Day +5 → 
+                        Suspension on Day +7
                     </div>
                 </div>
             </div>
@@ -536,7 +485,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // Add custom classes to form controls
     const formControls = document.querySelectorAll('input[type="number"], input[type="text"], select, textarea');
     formControls.forEach(control => {
-        if (!control.classList.contains('form-check-input') && !control.classList.contains('form-control-custom')) {
+        if (!control.classList.contains('form-check-input')) {
             control.classList.add('form-control-custom');
         }
     });
@@ -576,7 +525,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 display.textContent = `RWF ${parseInt(value).toLocaleString()}`;
             });
             
-            // Focus effect
             input.addEventListener('focus', function() {
                 const card = this.closest('.price-card');
                 if (card) {
@@ -587,676 +535,46 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
-    // MTN number preview update
-    const mtnInput = document.getElementById('id_mtn_payment_number');
-    const mtnPreview = document.getElementById('previewNumber');
+    // MTN settings preview updates
+    const mtnNumberInput = document.getElementById('id_mtn_payment_number');
+    const mtnNumberPreview = document.getElementById('previewNumber');
     
-    if (mtnInput && mtnPreview) {
-        mtnInput.addEventListener('input', function() {
-            mtnPreview.textContent = this.value || '*182*8*1#';
+    if (mtnNumberInput && mtnNumberPreview) {
+        mtnNumberInput.addEventListener('input', function() {
+            mtnNumberPreview.textContent = this.value || '*182*8*1#';
         });
     }
 
-    // Timeline preview update
-    const timelineInputs = [
-        { id: 'id_reminder_days_before', target: 'reminderDays' },
-        { id: 'id_first_overdue_reminder_days', target: 'overdueDays' },
-        { id: 'id_final_notice_days', target: 'finalDays' },
-        { id: 'id_default_grace_period_days', target: 'graceDays' }
-    ];
+    const mtnMerchantInput = document.getElementById('id_mtn_merchant_code');
+    const mtnMerchantPreview = document.getElementById('previewMerchantCode');
+    const mtnMerchantDiv = document.getElementById('previewMerchant');
+    
+    if (mtnMerchantInput && mtnMerchantPreview) {
+        mtnMerchantInput.addEventListener('input', function() {
+            if (this.value.trim()) {
+                mtnMerchantPreview.textContent = this.value;
+                mtnMerchantDiv.style.display = 'block';
+            } else {
+                mtnMerchantDiv.style.display = 'none';
+            }
+        });
+    }
 
-    timelineInputs.forEach(item => {
-        const input = document.getElementById(item.id);
-        const target = document.getElementById(item.target);
-        
-        if (input && target) {
-            input.addEventListener('input', function() {
-                target.textContent = this.value || '0';
-            });
-        }
-    });
+    const mtnInstructionsInput = document.getElementById('id_mtn_payment_instructions');
+    const mtnInstructionsPreview = document.getElementById('previewInstructions');
+    
+    if (mtnInstructionsInput && mtnInstructionsPreview) {
+        mtnInstructionsInput.addEventListener('input', function() {
+            mtnInstructionsPreview.textContent = this.value || 'Dial *182*8*1# and follow the prompts to send money';
+        });
+    }
 
     // Form submission handling
     document.getElementById('settingsForm').addEventListener('submit', function(e) {
         const submitBtn = document.querySelector('.btn-save');
-        submitBtn.innerHTML = '<i class="bi bi-hourglass-split me-2"></i>Saving Settings...';
-        submitBtn.disabled = true;
-        
-        // Show loading indicator
-        showLoadingIndicator();
-    });
-
-    // Validation warnings
-    function validatePricing() {
-        const beginnerPrice = parseFloat(document.getElementById('id_beginner_price').value) || 0;
-        const intermediatePrice = parseFloat(document.getElementById('id_intermediate_price').value) || 0;
-        const advancedPrice = parseFloat(document.getElementById('id_advanced_price').value) || 0;
-
-        // Clear previous warnings
-        document.querySelectorAll('.price-warning').forEach(w => w.remove());
-
-        if (intermediatePrice < beginnerPrice && intermediatePrice > 0) {
-            showPriceWarning('intermediate', 'Intermediate price is lower than beginner price');
-        }
-        if (advancedPrice < intermediatePrice && advancedPrice > 0) {
-            showPriceWarning('advanced', 'Advanced price is lower than intermediate price');
-        }
-    }
-
-    function showPriceWarning(level, message) {
-        const card = document.getElementById(level + 'Card');
-        const warning = document.createElement('div');
-        warning.className = 'price-warning text-warning small mt-2';
-        warning.innerHTML = `<i class="bi bi-exclamation-triangle"></i> ${message}`;
-        card.appendChild(warning);
-    }
-
-    // Add validation on blur
-    priceInputs.forEach(item => {
-        const input = document.getElementById(item.id);
-        if (input) {
-            input.addEventListener('blur', validatePricing);
-        }
-    });
-
-    // Auto-save functionality (optional)
-    let autoSaveTimer;
-    function scheduleAutoSave() {
-        clearTimeout(autoSaveTimer);
-        autoSaveTimer = setTimeout(function() {
-            // You can implement auto-save here if needed
-            console.log('Auto-save triggered');
-        }, 10000); // 10 seconds
-    }
-
-    // Trigger auto-save on any input change
-    document.querySelectorAll('input, textarea, select').forEach(input => {
-        input.addEventListener('input', scheduleAutoSave);
-    });
-
-    // Loading indicator
-    function showLoadingIndicator() {
-        const loadingDiv = document.createElement('div');
-        loadingDiv.id = 'loadingIndicator';
-        loadingDiv.innerHTML = `
-            <div class="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center" 
-                 style="background: rgba(0,0,0,0.5); z-index: 9999;">
-                <div class="text-center text-white">
-                    <div class="spinner-border mb-3" role="status">
-                        <span class="visually-hidden">Loading...</span>
-                    </div>
-                    <div>Saving settings...</div>
-                </div>
-            </div>
-        `;
-        document.body.appendChild(loadingDiv);
-    }
-
-    // Keyboard shortcuts
-    document.addEventListener('keydown', function(e) {
-        // Ctrl+S to save
-        if (e.ctrlKey && e.key === 's') {
-            e.preventDefault();
-            document.getElementById('settingsForm').submit();
-        }
-    });
-
-    // Initialize tooltips if Bootstrap is available
-    if (typeof bootstrap !== 'undefined') {
-        var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
-        var tooltipList = tooltipTriggerList.map(function(tooltipTriggerEl) {
-            return new bootstrap.Tooltip(tooltipTriggerEl);
-        });
-    }
-
-    // Success message handling
-    const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.get('saved') === 'true') {
-        showSuccessMessage('Settings saved successfully!');
-    }
-
-    function showSuccessMessage(message) {
-        const toast = document.createElement('div');
-        toast.className = 'toast align-items-center text-white bg-success border-0 position-fixed top-0 end-0 m-3';
-        toast.style.zIndex = '9999';
-        toast.innerHTML = `
-            <div class="d-flex">
-                <div class="toast-body">
-                    <i class="bi bi-check-circle me-2"></i>${message}
-                </div>
-                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
-            </div>
-        `;
-        document.body.appendChild(toast);
-        
-        if (typeof bootstrap !== 'undefined') {
-            const bsToast = new bootstrap.Toast(toast);
-            bsToast.show();
-        }
-        
-        // Auto remove after 5 seconds
-        setTimeout(() => toast.remove(), 5000);
-    }
-});
-</script>
-{% endblock %}-label-custom">{{ form.reminder_days_before.label }}</label>
-                        {{ form.reminder_days_before }}
-                        <small class="form-text text-muted">{{ form.reminder_days_before.help_text }}</small>
-                        {% if form.reminder_days_before.errors %}
-                            <div class="error-feedback">
-                                {% for error in form.reminder_days_before.errors %}{{ error }}{% endfor %}
-                            </div>
-                        {% endif %}
-                    </div>
-
-                    <div>
-                        <label class="form-label-custom">{{ form.first_overdue_reminder_days.label }}</label>
-                        {{ form.first_overdue_reminder_days }}
-                        <small class="form-text text-muted">{{ form.first_overdue_reminder_days.help_text }}</small>
-                        {% if form.first_overdue_reminder_days.errors %}
-                            <div class="error-feedback">
-                                {% for error in form.first_overdue_reminder_days.errors %}{{ error }}{% endfor %}
-                            </div>
-                        {% endif %}
-                    </div>
-
-                    <div>
-                        <label class="form{% extends 'base.html' %}
-{% load static %}
-
-{% block title %}Subscription Settings{% endblock %}
-
-{% block extra_css %}
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
-<style>
-    :root {
-        --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        --success-gradient: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
-        --card-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-        --border-radius: 12px;
-    }
-
-    body { background-color: #f8fafc; }
-
-    .settings-header {
-        background: var(--primary-gradient);
-        color: white;
-        border-radius: var(--border-radius);
-        padding: 2rem;
-        margin-bottom: 2rem;
-        box-shadow: var(--card-shadow);
-    }
-
-    .settings-card {
-        background: white;
-        border-radius: var(--border-radius);
-        box-shadow: var(--card-shadow);
-        border: none;
-        overflow: hidden;
-        margin-bottom: 2rem;
-    }
-
-    .card-header-custom {
-        background: #f8fafc;
-        border-bottom: 1px solid #e2e8f0;
-        padding: 1.5rem;
-        font-weight: 600;
-        color: #1a202c;
-        display: flex;
-        align-items: center;
-    }
-
-    .card-body-custom { padding: 2rem; }
-
-    .setting-section {
-        border-bottom: 1px solid #f1f5f9;
-        padding-bottom: 2rem;
-        margin-bottom: 2rem;
-    }
-
-    .setting-section:last-child {
-        border-bottom: none;
-        margin-bottom: 0;
-        padding-bottom: 0;
-    }
-
-    .section-title {
-        color: #374151;
-        font-weight: 600;
-        margin-bottom: 0.5rem;
-        display: flex;
-        align-items: center;
-    }
-
-    .section-description {
-        color: #64748b;
-        font-size: 0.9rem;
-        margin-bottom: 1.5rem;
-    }
-
-    .form-label-custom {
-        font-weight: 600;
-        color: #374151;
-        margin-bottom: 0.5rem;
-    }
-
-    .form-control-custom {
-        border: 2px solid #e5e7eb;
-        border-radius: 8px;
-        padding: 0.75rem 1rem;
-        transition: all 0.2s ease;
-    }
-
-    .form-control-custom:focus {
-        border-color: #667eea;
-        box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
-    }
-
-    .input-group-custom {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-    }
-
-    .currency-label {
-        background: #f8fafc;
-        border: 2px solid #e5e7eb;
-        border-radius: 8px;
-        padding: 0.75rem 1rem;
-        color: #64748b;
-        font-weight: 600;
-        white-space: nowrap;
-    }
-
-    .price-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-        gap: 1.5rem;
-    }
-
-    .price-card {
-        background: #f8fafc;
-        border: 2px solid #e5e7eb;
-        border-radius: var(--border-radius);
-        padding: 1.5rem;
-        text-align: center;
-        transition: all 0.2s ease;
-    }
-
-    .price-card:hover { border-color: #667eea; }
-
-    .level-icon {
-        width: 48px;
-        height: 48px;
-        border-radius: 50%;
-        margin: 0 auto 1rem;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.25rem;
-        color: white;
-    }
-
-    .beginner-icon { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); }
-    .intermediate-icon { background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); }
-    .advanced-icon { background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%); }
-
-    .level-title {
-        font-weight: 600;
-        color: #1a202c;
-        margin-bottom: 0.5rem;
-    }
-
-    .reminder-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-        gap: 1rem;
-    }
-
-    .form-check-custom {
-        background: #f8fafc;
-        border: 2px solid #e5e7eb;
-        border-radius: 8px;
-        padding: 1rem;
-        margin-bottom: 1rem;
-        transition: all 0.2s ease;
-    }
-
-    .form-check-custom:hover { border-color: #667eea; }
-
-    .form-check-custom .form-check-input:checked ~ .form-check-label {
-        color: #667eea;
-        font-weight: 600;
-    }
-
-    .btn-save {
-        background: var(--success-gradient);
-        border: none;
-        color: white;
-        padding: 1rem 2rem;
-        border-radius: 8px;
-        font-weight: 600;
-        font-size: 1.1rem;
-        transition: all 0.2s ease;
-    }
-
-    .btn-save:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 8px 25px rgba(79, 172, 254, 0.3);
-        color: white;
-    }
-
-    .preview-card {
-        background: linear-gradient(135deg, #e0f2fe 0%, #f0f9ff 100%);
-        border: 1px solid #0ea5e9;
-        border-radius: var(--border-radius);
-        padding: 1.5rem;
-        margin-top: 1rem;
-    }
-
-    .preview-title {
-        color: #0369a1;
-        font-weight: 600;
-        margin-bottom: 0.5rem;
-        display: flex;
-        align-items: center;
-    }
-
-    .preview-content {
-        color: #075985;
-        font-size: 0.9rem;
-    }
-
-    @media (max-width: 768px) {
-        .settings-header { padding: 1.5rem; }
-        .card-body-custom { padding: 1.5rem; }
-        .price-grid { grid-template-columns: 1fr; }
-        .reminder-grid { grid-template-columns: 1fr; }
-    }
-</style>
-{% endblock %}
-
-{% block content %}
-<div class="container-fluid px-4 py-3" style="max-width: 900px;">
-    <!-- Settings Header -->
-    <div class="settings-header">
-        <div class="d-flex justify-content-between align-items-center">
-            <div>
-                <h1 class="h3 mb-2">Subscription Settings</h1>
-                <p class="mb-0 opacity-90">Configure pricing, billing cycles, and system behavior</p>
-            </div>
-            <a href="{% url 'subscriptions:admin_dashboard' %}" class="btn btn-light">
-                <i class="bi bi-arrow-left me-2"></i>Back to Dashboard
-            </a>
-        </div>
-    </div>
-
-    <form method="post">
-        {% csrf_token %}
-        
-        <!-- Pricing Settings -->
-        <div class="settings-card">
-            <div class="card-header-custom">
-                <i class="bi bi-currency-dollar me-2"></i>
-                Pricing Configuration
-            </div>
-            <div class="card-body-custom">
-                <div class="section-title">
-                    <i class="bi bi-tag me-2"></i>Monthly Subscription Prices
-                </div>
-                <div class="section-description">
-                    Set the monthly subscription fee for each proficiency level. Students will be charged based on their placement test results.
-                </div>
-
-                <div class="price-grid">
-                    <!-- Beginner Level -->
-                    <div class="price-card">
-                        <div class="level-icon beginner-icon">
-                            <i class="bi bi-1-circle"></i>
-                        </div>
-                        <div class="level-title">Beginner Level</div>
-                        <div class="input-group-custom">
-                            <div class="currency-label">RWF</div>
-                            {{ form.beginner_price }}
-                        </div>
-                        {% if form.beginner_price.errors %}
-                            <div class="text-danger mt-2 small">
-                                {% for error in form.beginner_price.errors %}{{ error }}{% endfor %}
-                            </div>
-                        {% endif %}
-                    </div>
-
-                    <!-- Intermediate Level -->
-                    <div class="price-card">
-                        <div class="level-icon intermediate-icon">
-                            <i class="bi bi-2-circle"></i>
-                        </div>
-                        <div class="level-title">Intermediate Level</div>
-                        <div class="input-group-custom">
-                            <div class="currency-label">RWF</div>
-                            {{ form.intermediate_price }}
-                        </div>
-                        {% if form.intermediate_price.errors %}
-                            <div class="text-danger mt-2 small">
-                                {% for error in form.intermediate_price.errors %}{{ error }}{% endfor %}
-                            </div>
-                        {% endif %}
-                    </div>
-
-                    <!-- Advanced Level -->
-                    <div class="price-card">
-                        <div class="level-icon advanced-icon">
-                            <i class="bi bi-3-circle"></i>
-                        </div>
-                        <div class="level-title">Advanced Level</div>
-                        <div class="input-group-custom">
-                            <div class="currency-label">RWF</div>
-                            {{ form.advanced_price }}
-                        </div>
-                        {% if form.advanced_price.errors %}
-                            <div class="text-danger mt-2 small">
-                                {% for error in form.advanced_price.errors %}{{ error }}{% endfor %}
-                            </div>
-                        {% endif %}
-                    </div>
-                </div>
-
-                <div class="preview-card">
-                    <div class="preview-title">
-                        <i class="bi bi-info-circle me-2"></i>Pricing Preview
-                    </div>
-                    <div class="preview-content">
-                        Students will be automatically assigned to their appropriate level after completing placement tests. 
-                        Organization students receive free access regardless of these pricing settings.
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Grace Period & Billing Settings -->
-        <div class="settings-card">
-            <div class="card-header-custom">
-                <i class="bi bi-clock-history me-2"></i>
-                Grace Period & Billing
-            </div>
-            <div class="card-body-custom">
-                <div class="setting-section">
-                    <div class="section-title">
-                        <i class="bi bi-hourglass-split me-2"></i>Grace Period Configuration
-                    </div>
-                    <div class="section-description">
-                        Configure how long students can access content after missing a payment deadline.
-                    </div>
-
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label-custom">Default Grace Period (Days)</label>
-                            {{ form.default_grace_period_days }}
-                            <small class="form-text text-muted">Days after due date before suspending access</small>
-                            {% if form.default_grace_period_days.errors %}
-                                <div class="text-danger mt-1 small">
-                                    {% for error in form.default_grace_period_days.errors %}{{ error }}{% endfor %}
-                                </div>
-                            {% endif %}
-                        </div>
-                    </div>
-                </div>
-
-                <div class="setting-section">
-                    <div class="section-title">
-                        <i class="bi bi-toggles me-2"></i>Billing Options
-                    </div>
-                    <div class="section-description">
-                        Configure automatic billing and suspension behavior.
-                    </div>
-
-                    <div class="form-check-custom">
-                        {{ form.auto_suspend_after_grace }}
-                        <label class="form-check-label" for="{{ form.auto_suspend_after_grace.id_for_label }}">
-                            <strong>Automatically suspend after grace period</strong>
-                            <div class="text-muted small">Students lose access automatically when grace period expires</div>
-                        </label>
-                    </div>
-
-                    <div class="form-check-custom">
-                        {{ form.allow_partial_payments }}
-                        <label class="form-check-label" for="{{ form.allow_partial_payments.id_for_label }}">
-                            <strong>Allow partial payments</strong>
-                            <div class="text-muted small">Students can make partial monthly payments</div>
-                        </label>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Reminder Settings -->
-        <div class="settings-card">
-            <div class="card-header-custom">
-                <i class="bi bi-bell me-2"></i>
-                Payment Reminders
-            </div>
-            <div class="card-body-custom">
-                <div class="section-title">
-                    <i class="bi bi-envelope me-2"></i>Automated Reminder Schedule
-                </div>
-                <div class="section-description">
-                    Configure when to automatically send payment reminder emails to students.
-                </div>
-
-                <div class="reminder-grid">
-                    <div>
-                        <label class="form-label-custom">Before Due Date</label>
-                        {{ form.reminder_days_before }}
-                        <small class="form-text text-muted">Days before due date to send reminder</small>
-                        {% if form.reminder_days_before.errors %}
-                            <div class="text-danger mt-1 small">
-                                {% for error in form.reminder_days_before.errors %}{{ error }}{% endfor %}
-                            </div>
-                        {% endif %}
-                    </div>
-
-                    <div>
-                        <label class="form-label-custom">First Overdue Notice</label>
-                        {{ form.first_overdue_reminder_days }}
-                        <small class="form-text text-muted">Days after due date for first overdue notice</small>
-                        {% if form.first_overdue_reminder_days.errors %}
-                            <div class="text-danger mt-1 small">
-                                {% for error in form.first_overdue_reminder_days.errors %}{{ error }}{% endfor %}
-                            </div>
-                        {% endif %}
-                    </div>
-
-                    <div>
-                        <label class="form-label-custom">Final Notice</label>
-                        {{ form.final_notice_days }}
-                        <small class="form-text text-muted">Days after due date for final notice</small>
-                        {% if form.final_notice_days.errors %}
-                            <div class="text-danger mt-1 small">
-                                {% for error in form.final_notice_days.errors %}{{ error }}{% endfor %}
-                            </div>
-                        {% endif %}
-                    </div>
-                </div>
-
-                <div class="preview-card">
-                    <div class="preview-title">
-                        <i class="bi bi-lightbulb me-2"></i>Reminder Timeline
-                    </div>
-                    <div class="preview-content">
-                        <strong>Example timeline:</strong> Payment due on Day 0 → 
-                        Reminder on Day -3 → 
-                        First overdue notice on Day +1 → 
-                        Final notice on Day +5 → 
-                        Suspension on Day +7 (grace period end)
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Save Button -->
-        <div class="text-center">
-            <button type="submit" class="btn btn-save">
-                <i class="bi bi-check-lg me-2"></i>Save Settings
-            </button>
-        </div>
-    </form>
-</div>
-{% endblock %}
-
-{% block extra_js %}
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-<script>
-// Add custom CSS classes to form fields
-document.addEventListener('DOMContentLoaded', function() {
-    // Add custom classes to form controls
-    const formControls = document.querySelectorAll('input[type="number"], input[type="text"], select, textarea');
-    formControls.forEach(control => {
-        if (!control.classList.contains('form-check-input')) {
-            control.classList.add('form-control-custom');
-        }
-    });
-
-    // Handle form submission
-    document.querySelector('form').addEventListener('submit', function(e) {
-        const submitBtn = document.querySelector('.btn-save');
         submitBtn.innerHTML = '<i class="bi bi-hourglass-split me-2"></i>Saving...';
         submitBtn.disabled = true;
     });
-
-    // Real-time preview updates
-    const priceInputs = ['beginner_price', 'intermediate_price', 'advanced_price'];
-    priceInputs.forEach(inputId => {
-        const input = document.getElementById(`id_${inputId}`);
-        if (input) {
-            input.addEventListener('input', function() {
-                // You can add real-time preview logic here
-                console.log(`${inputId} updated to:`, this.value);
-            });
-        }
-    });
 });
-
-// Add smooth scroll to error fields
-function scrollToFirstError() {
-    const firstError = document.querySelector('.text-danger');
-    if (firstError) {
-        firstError.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-}
-
-// Validate pricing inputs
-function validatePricing() {
-    const beginnerPrice = parseFloat(document.getElementById('id_beginner_price').value) || 0;
-    const intermediatePrice = parseFloat(document.getElementById('id_intermediate_price').value) || 0;
-    const advancedPrice = parseFloat(document.getElementById('id_advanced_price').value) || 0;
-
-    if (intermediatePrice < beginnerPrice || advancedPrice < intermediatePrice) {
-        alert('Warning: Advanced levels typically cost more than beginner levels. Please verify your pricing.');
-    }
-}
-
-// Add event listeners for pricing validation
-document.getElementById('id_advanced_price').addEventListener('blur', validatePricing);
 </script>
 {% endblock %}

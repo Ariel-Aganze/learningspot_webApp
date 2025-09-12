@@ -1,11 +1,29 @@
+import logging
 from django.template.loader import render_to_string
 from django.core.mail import send_mail
 from django.conf import settings
 from django.utils import timezone
 from .models import PaymentReminder
 
+logger = logging.getLogger(__name__)
+
+
 def send_payment_reminder(subscription, reminder_type):
-    """Send payment reminder email to student"""
+    """Send payment reminder email to student using existing HTML templates"""
+    
+    # Don't send reminders to organization students
+    if subscription.is_organization_student:
+        print(f"Skipping reminder for organization student: {subscription.student.email}")
+        return False
+    
+    # Calculate days for context
+    today = timezone.now().date()
+    if subscription.next_billing_date:
+        days_until_due = (subscription.next_billing_date - today).days
+        days_overdue = max(0, (today - subscription.next_billing_date).days)
+    else:
+        days_until_due = 0
+        days_overdue = 0
     
     context = {
         'student': subscription.student,
@@ -13,38 +31,75 @@ def send_payment_reminder(subscription, reminder_type):
         'course': subscription.course,
         'amount': subscription.monthly_price,
         'due_date': subscription.next_billing_date,
-        'grace_period_days': subscription.grace_period_days,
         'payment_url': f"{settings.SITE_URL}/subscriptions/payment/{subscription.id}/",
         'dashboard_url': f"{settings.SITE_URL}/subscriptions/dashboard/",
+        'days_until_due': days_until_due,
+        'days_overdue': days_overdue,
     }
     
+    # Set template and subject based on reminder type
     if reminder_type == 'upcoming':
         subject = f"Payment Due Soon - {subscription.course.title}"
         template = 'subscriptions/emails/upcoming_payment_reminder.html'
-        days_until_due = (subscription.next_billing_date - timezone.now().date()).days
-        context['days_until_due'] = days_until_due
-        
     elif reminder_type == 'due_today':
         subject = f"Payment Due Today - {subscription.course.title}"
-        template = 'subscriptions/emails/payment_due_today.html'
-    
-    # Render email content
-    html_message = render_to_string(template, context)
-    plain_message = render_to_string(template.replace('.html', '.txt'), context)
-    
-    # Send email
+        template = 'subscriptions/emails/upcoming_payment_reminder.html'  # Use same template
+    else:
+        subject = f"Payment Reminder - {subscription.course.title}"
+        template = 'subscriptions/emails/upcoming_payment_reminder.html'  # Use same template
+
     try:
+        print(f"Attempting to send email to: {subscription.student.email}")
+        print(f"Using template: {template}")
+        print(f"Context data: {context}")
+        
+        # Render email content (HTML only)
+        html_message = render_to_string(template, context)
+        
+        # Create simple plain text from HTML (fallback)
+        from django.utils.html import strip_tags
+        plain_message = strip_tags(html_message)
+        
+        # Send email
         send_mail(
             subject=subject,
-            message=plain_message,
+            message=plain_message,  # Plain text version
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[subscription.student.email],
-            html_message=html_message,
+            html_message=html_message,  # HTML version
             fail_silently=False
         )
+        
+        # Create reminder record
+        try:
+            PaymentReminder.objects.create(
+                subscription=subscription,
+                reminder_type=reminder_type,
+                subject=subject,
+                email_sent=True,
+                email_sent_at=timezone.now()
+            )
+        except Exception as db_error:
+            print(f"Failed to create reminder record: {db_error}")
+        
+        print(f"Successfully sent payment reminder to: {subscription.student.email}")
         return True
+        
     except Exception as e:
-        print(f"Failed to send payment reminder: {e}")
+        error_msg = f"Failed to send payment reminder to {subscription.student.email}: {str(e)}"
+        print(error_msg)
+        
+        # Create failed reminder record
+        try:
+            PaymentReminder.objects.create(
+                subscription=subscription,
+                reminder_type=reminder_type,
+                subject=f"FAILED: {subject}",
+                email_sent=False
+            )
+        except:
+            pass
+            
         return False
 
 def send_overdue_notice(subscription, days_overdue, is_final=False):

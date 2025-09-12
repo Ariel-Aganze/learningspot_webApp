@@ -103,14 +103,28 @@ class SubscriptionSettingsForm(forms.ModelForm):
         }
 
 
+
 class BulkSubscriptionActionForm(forms.Form):
     """Form for bulk actions on subscriptions"""
     
     ACTION_CHOICES = [
-        ('suspend', 'Suspend Subscriptions'),
-        ('reactivate', 'Reactivate Subscriptions'),
-        ('start_grace', 'Start Grace Period'),
-        ('update_grace_period', 'Update Grace Period Days'),
+        # Extend Options
+        ('extend_30', '➕ Extend 30 Days'),
+        ('extend_60', '➕ Extend 60 Days'), 
+        ('extend_custom', '➕ Extend Custom Days'),
+        
+        # Deduct Options
+        ('deduct_30', '➖ Deduct 30 Days'),
+        ('deduct_60', '➖ Deduct 60 Days'),
+        ('deduct_custom', '➖ Deduct Custom Days'),
+        
+        # Status Management
+        ('suspend', '⏸️ Suspend Subscriptions'),
+        ('unsuspend', '▶️ Unsuspend/Reactivate'),
+        ('reactivate', '🔄 Reactivate All'),
+        
+        # Communication
+        ('send_reminders', '📧 Send Payment Reminders'),
     ]
     
     action = forms.ChoiceField(
@@ -123,25 +137,32 @@ class BulkSubscriptionActionForm(forms.Form):
     )
     
     # Optional fields for specific actions
-    grace_period_days = forms.IntegerField(
+    custom_days = forms.IntegerField(
         required=False,
         min_value=1,
-        max_value=30,
+        max_value=365,
         widget=forms.NumberInput(attrs={
             'class': 'form-control',
-            'placeholder': 'Enter number of days'
+            'placeholder': 'Enter days (1-365)',
+            'min': 1,
+            'max': 365
         }),
-        help_text='Required for "Update Grace Period Days" action'
+        help_text='Number of days to extend or deduct'
     )
     
-    notes = forms.CharField(
-        required=False,
-        widget=forms.Textarea(attrs={
-            'class': 'form-control',
-            'rows': 3,
-            'placeholder': 'Optional notes for this action'
-        })
-    )
+    def clean(self):
+        cleaned_data = super().clean()
+        action = cleaned_data.get('action')
+        custom_days = cleaned_data.get('custom_days')
+        
+        # Validate custom days for custom actions
+        if action in ['extend_custom', 'deduct_custom']:
+            if not custom_days:
+                raise forms.ValidationError('Custom days is required for this action.')
+            if custom_days < 1 or custom_days > 365:
+                raise forms.ValidationError('Custom days must be between 1 and 365.')
+        
+        return cleaned_data
 
 
 class PaymentVerificationForm(forms.Form):

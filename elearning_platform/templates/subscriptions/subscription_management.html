@@ -25,7 +25,7 @@
     .subscription-table {
         background: white;
         border-radius: 8px;
-        overflow: hidden;
+        /* overflow: hidden; */
         box-shadow: 0 2px 4px rgba(0,0,0,0.1);
     }
     
@@ -156,6 +156,50 @@
     .status-pending { background-color: #ffc107; }
     .status-suspended { background-color: #dc3545; }
     .status-expired { background-color: #6c757d; }
+
+    .table-responsive {
+    overflow-x: auto;
+    overflow-y: visible; /* Allow dropdowns to show */
+}
+
+/* Fix dropdown positioning */
+.action-buttons {
+    position: relative;
+    z-index: 1000;
+}
+
+.action-buttons .dropdown-menu {
+    position: absolute !important;
+    z-index: 1050 !important;
+    /* Ensure dropdown appears above table */
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.175) !important;
+    border: 1px solid rgba(0,0,0,.15);
+    background: white;
+    min-width: 200px;
+}
+
+/* For the last few rows, make dropdown appear upward */
+.subscription-table tbody tr:nth-last-child(-n+3) .dropdown-menu {
+    bottom: 100%;
+    top: auto;
+    margin-bottom: 2px;
+}
+
+/* Make sure dropdown items are clickable */
+.dropdown-item {
+    white-space: nowrap;
+    padding: 0.5rem 1rem;
+}
+
+.dropdown-item:hover {
+    background-color: #f8f9fa;
+}
+
+/* Alternative: Add some bottom margin to the table container */
+.subscription-table-container {
+    margin-bottom: 100px; /* Space for dropdowns to appear */
+}
+
 </style>
 {% endblock %}
 
@@ -259,7 +303,7 @@
     <form method="post" action="{% url 'subscriptions:bulk_subscription_action' %}" id="bulkForm">
         {% csrf_token %}
         <div class="row align-items-center">
-            <div class="col-md-6">
+            <div class="col-md-4">
                 <div class="form-check">
                     <input class="form-check-input" type="checkbox" id="selectAll">
                     <label class="form-check-label" for="selectAll">
@@ -267,150 +311,226 @@
                     </label>
                 </div>
             </div>
-            <div class="col-md-6">
-                <div class="d-flex gap-2 justify-content-end">
-                    <select name="action" class="form-select" style="width: auto;" required>
+            <div class="col-md-8">
+                <div class="d-flex gap-2 justify-content-end align-items-center flex-wrap">
+                    <select name="action" class="form-select" style="width: auto;" required id="actionSelect">
                         <option value="">Choose Action...</option>
-                        <option value="extend_30">Extend 30 Days</option>
-                        <option value="extend_60">Extend 60 Days</option>
-                        <option value="send_reminders">Send Payment Reminders</option>
-                        <option value="suspend">Suspend Subscriptions</option>
+                        
+                        <!-- Extend Options -->
+                        <optgroup label="Extend Billing Date">
+                            <option value="extend_30">➕ Extend 30 Days</option>
+                            <option value="extend_60">➕ Extend 60 Days</option>
+                            <option value="extend_custom">➕ Extend Custom Days</option>
+                        </optgroup>
+                        
+                        <!-- Deduct Options -->
+                        <optgroup label="Deduct from Billing Date">
+                            <option value="deduct_30">➖ Deduct 30 Days</option>
+                            <option value="deduct_60">➖ Deduct 60 Days</option>
+                            <option value="deduct_custom">➖ Deduct Custom Days</option>
+                        </optgroup>
+                        
+                        <!-- Status Management -->
+                        <optgroup label="Status Management">
+                            <option value="suspend">⏸️ Suspend Subscriptions</option>
+                            <option value="unsuspend">▶️ Unsuspend/Reactivate</option>
+                            <option value="reactivate">🔄 Reactivate All</option>
+                        </optgroup>
+                        
+                        <!-- Communication -->
+                        <optgroup label="Communication">
+                            <option value="send_reminders">📧 Send Payment Reminders</option>
+                        </optgroup>
                     </select>
+                    
+                    <!-- Custom days input (hidden by default) -->
+                    <input type="number" 
+                           name="custom_days" 
+                           id="customDaysInput"
+                           class="form-control" 
+                           placeholder="Days" 
+                           min="1" 
+                           max="365"
+                           style="width: 80px; display: none;">
+                    
                     <button type="submit" class="btn btn-warning" onclick="return confirmBulkAction()">
                         <i class="bi bi-lightning me-1"></i>Apply
                     </button>
                 </div>
             </div>
         </div>
+        
+        <!-- Hidden field to collect selected subscription IDs -->
+        <input type="hidden" name="subscription_ids" id="selectedSubscriptionIds">
     </form>
 </div>
 
+<!-- Help text for bulk actions -->
+<!-- <div class="alert alert-info alert-dismissible fade show" role="alert" style="font-size: 0.9rem;">
+    <i class="bi bi-info-circle me-2"></i>
+    <strong>Bulk Actions Help:</strong>
+    Select subscriptions using checkboxes, choose an action, and click Apply.
+    <strong>Extend/Deduct:</strong> Modify billing dates.
+    <strong>Suspend:</strong> Temporarily disable access.
+    <strong>Unsuspend:</strong> Reactivate suspended subscriptions.
+    <strong>Reminders:</strong> Send payment notifications to paying students only.
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div> -->
+
+<!-- Replace the Subscriptions Table section with this fixed version: -->
+
 <!-- Subscriptions Table -->
-<div class="subscription-table">
-    <table class="table table-hover mb-0">
-        <thead>
-            <tr>
-                <th style="width: 40px;">
-                    <input type="checkbox" id="selectAllTable" class="form-check-input">
-                </th>
-                <th>Student</th>
-                <th>Course</th>
-                <th>Level</th>
-                <th>Monthly Price</th>
-                <th>Next Billing</th>
-                <th>Status</th>
-                <th style="width: 150px;">Actions</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for subscription in subscriptions %}
-            <tr class="subscription-row">
-                <td>
-                    <input type="checkbox" name="subscription_ids" value="{{ subscription.id }}" 
-                           class="form-check-input subscription-checkbox">
-                </td>
-                <td>
-                    <div class="student-info">
-                        <div class="student-avatar">
-                            {{ subscription.student.first_name.0|default:subscription.student.username.0|upper }}{{ subscription.student.last_name.0|default:""|upper }}
+<div class="subscription-table-container">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 subscription-table">
+            <thead>
+                <tr>
+                    <th style="width: 40px;">
+                        <input type="checkbox" id="selectAllTable" class="form-check-input">
+                    </th>
+                    <th>Student</th>
+                    <th>Course</th>
+                    <th>Level</th>
+                    <th>Monthly Price</th>
+                    <th>Next Billing</th>
+                    <th>Status</th>
+                    <th style="width: 150px;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for subscription in subscriptions %}
+                <tr class="subscription-row">
+                    <td>
+                        <input type="checkbox" name="subscription_ids" value="{{ subscription.id }}" 
+                               class="form-check-input subscription-checkbox">
+                    </td>
+                    <td>
+                        <div class="student-info">
+                            <div class="student-avatar">
+                                {{ subscription.student.first_name.0|default:subscription.student.username.0|upper }}{{ subscription.student.last_name.0|default:""|upper }}
+                            </div>
+                            <div class="student-details">
+                                <h6>{{ subscription.student.get_full_name|default:subscription.student.username }}</h6>
+                                <small>{{ subscription.student.email }}</small>
+                            </div>
                         </div>
-                        <div class="student-details">
-                            <h6>{{ subscription.student.get_full_name|default:subscription.student.username }}</h6>
-                            <small>{{ subscription.student.email }}</small>
+                    </td>
+                    <td>
+                        <div class="course-info">
+                            <div class="course-title">{{ subscription.course.title }}</div>
+                            <div class="subscription-meta">
+                                Created: {{ subscription.created_at|date:"M d, Y" }}
+                            </div>
                         </div>
-                    </div>
-                </td>
-                <td>
-                    <div class="course-info">
-                        <div class="course-title">{{ subscription.course.title }}</div>
-                        <div class="subscription-meta">
-                            Created: {{ subscription.created_at|date:"M d, Y" }}
+                    </td>
+                    <td>
+                        {{ subscription.proficiency_level|course_level_badge }}
+                    </td>
+                    <td>
+                        <div class="price-display">
+                            {{ subscription.monthly_price|currency_format }}
                         </div>
-                    </div>
-                </td>
-                <td>
-                    {{ subscription.proficiency_level|course_level_badge }}
-                </td>
-                <td>
-                    <div class="price-display">
-                        {{ subscription.monthly_price|currency_format }}
-                    </div>
-                </td>
-                <td>
-                    {% if subscription.next_billing_date %}
-                        <div>{{ subscription.next_billing_date|date:"M d, Y" }}</div>
-                        <small class="text-muted">
-                            ({{ subscription.next_billing_date|days_until_expiry }} days)
-                        </small>
-                    {% else %}
-                        <span class="text-muted">Not scheduled</span>
-                    {% endif %}
-                </td>
-                <td>
-                    <div class="d-flex align-items-center">
-                        <span class="status-indicator status-{{ subscription.status }}"></span>
-                        {{ subscription.status|subscription_status_badge }}
-                    </div>
-                </td>
-                <td>
-                    <div class="action-buttons">
-                        <div class="btn-group" role="group">
-                            <button type="button" class="btn btn-outline-primary btn-sm dropdown-toggle" 
-                                    data-bs-toggle="dropdown">
-                                Actions
-                            </button>
-                            <ul class="dropdown-menu">
-                                <li>
-                                    <a class="dropdown-item" href="#" onclick="editSubscription({{ subscription.id }})">
-                                        <i class="bi bi-pencil me-2"></i>Edit
-                                    </a>
-                                </li>
-                                <li>
-                                    <a class="dropdown-item" href="#" onclick="extendSubscription({{ subscription.id }})">
-                                        <i class="bi bi-calendar-plus me-2"></i>Extend
-                                    </a>
-                                </li>
-                                <li>
-                                    <a class="dropdown-item" href="#" onclick="sendReminder({{ subscription.id }})">
-                                        <i class="bi bi-envelope me-2"></i>Send Reminder
-                                    </a>
-                                </li>
-                                <li><hr class="dropdown-divider"></li>
-                                <li>
-                                    <a class="dropdown-item text-warning" href="#" onclick="suspendSubscription({{ subscription.id }})">
-                                        <i class="bi bi-pause-circle me-2"></i>Suspend
-                                    </a>
-                                </li>
-                                <li>
-                                    <a class="dropdown-item text-danger" href="#" onclick="cancelSubscription({{ subscription.id }})">
-                                        <i class="bi bi-x-circle me-2"></i>Cancel
-                                    </a>
-                                </li>
-                            </ul>
-                        </div>
-                    </div>
-                </td>
-            </tr>
-            {% empty %}
-            <tr>
-                <td colspan="8" class="text-center py-5">
-                    <div class="text-muted">
-                        <i class="bi bi-inbox display-4 mb-3"></i>
-                        <h5>No subscriptions found</h5>
-                        {% if search or status_filter or course_filter or level_filter %}
-                            <p>Try adjusting your filters to see more results.</p>
-                            <a href="{% url 'subscriptions:subscription_management' %}" class="btn btn-outline-primary">
-                                Clear Filters
-                            </a>
+                    </td>
+                    <td>
+                        {% if subscription.next_billing_date %}
+                            <div>{{ subscription.next_billing_date|date:"M d, Y" }}</div>
+                            <small class="text-muted">
+                                ({{ subscription.next_billing_date|days_until_expiry }} days)
+                            </small>
                         {% else %}
-                            <p>Subscriptions will appear here once students start subscribing.</p>
+                            <span class="text-muted">Not scheduled</span>
                         {% endif %}
-                    </div>
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+                    </td>
+                    <td>
+                        <div class="d-flex align-items-center">
+                            <span class="status-indicator status-{{ subscription.status }}"></span>
+                            {{ subscription.status|subscription_status_badge }}
+                        </div>
+                    </td>
+                    <td>
+                        <div class="action-buttons">
+                            <div class="btn-group dropstart">
+                                <button class="btn btn-sm btn-outline-primary dropdown-toggle" 
+                                        type="button" 
+                                        data-bs-toggle="dropdown" 
+                                        data-bs-auto-close="true"
+                                        aria-expanded="false">
+                                    Actions
+                                </button>
+                                <ul class="dropdown-menu">
+                                    <!-- View/Edit -->
+                                    <li>
+                                        <a class="dropdown-item" href="#" onclick="editSubscription({{ subscription.id }})">
+                                            <i class="bi bi-eye me-2"></i>View Details
+                                        </a>
+                                    </li>
+                                    <li><hr class="dropdown-divider"></li>
+                                    
+                                    <!-- Time Management -->
+                                    <li>
+                                        <a class="dropdown-item text-success" href="#" onclick="extendSubscription({{ subscription.id }})">
+                                            <i class="bi bi-calendar-plus me-2"></i>Extend Time
+                                        </a>
+                                    </li>
+                                    
+                                    <!-- Status Management -->
+                                    {% if subscription.status == 'suspended' %}
+                                        <li>
+                                            <a class="dropdown-item text-success" href="#" onclick="unsuspendSubscription({{ subscription.id }})">
+                                                <i class="bi bi-play-circle me-2"></i>Unsuspend/Reactivate
+                                            </a>
+                                        </li>
+                                    {% else %}
+                                        <li>
+                                            <a class="dropdown-item text-warning" href="#" onclick="suspendSubscription({{ subscription.id }})">
+                                                <i class="bi bi-pause-circle me-2"></i>Suspend
+                                            </a>
+                                        </li>
+                                    {% endif %}
+                                    
+                                    <!-- Communication -->
+                                    {% if not subscription.is_organization_student %}
+                                        <li>
+                                            <a class="dropdown-item text-info" href="#" onclick="sendReminder({{ subscription.id }})">
+                                                <i class="bi bi-envelope me-2"></i>Send Reminder
+                                            </a>
+                                        </li>
+                                    {% endif %}
+                                    
+                                    <li><hr class="dropdown-divider"></li>
+                                    
+                                    <!-- Destructive Actions -->
+                                    <li>
+                                        <a class="dropdown-item text-danger" href="#" onclick="cancelSubscription({{ subscription.id }})">
+                                            <i class="bi bi-x-circle me-2"></i>Cancel
+                                        </a>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="8" class="text-center py-5">
+                        <div class="text-muted">
+                            <i class="bi bi-inbox display-4 mb-3"></i>
+                            <h5>No subscriptions found</h5>
+                            {% if search or status_filter or course_filter or level_filter %}
+                                <p>Try adjusting your filters to see more results.</p>
+                                <a href="{% url 'subscriptions:subscription_management' %}" class="btn btn-outline-primary">
+                                    Clear Filters
+                                </a>
+                            {% else %}
+                                <p>Subscriptions will appear here once students start subscribing.</p>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
 </div>
 
 <!-- Pagination -->
@@ -460,6 +580,8 @@
 {% endblock %}
 
 {% block extra_js %}
+
+
 <script>
 // Select All functionality
 document.getElementById('selectAll').addEventListener('change', function() {
@@ -469,17 +591,39 @@ document.getElementById('selectAll').addEventListener('change', function() {
     });
 });
 
-document.getElementById('selectAllTable').addEventListener('change', function() {
-    const checkboxes = document.querySelectorAll('.subscription-checkbox');
-    checkboxes.forEach(checkbox => {
-        checkbox.checked = this.checked;
+// Also handle the table header checkbox if it exists
+const selectAllTable = document.getElementById('selectAllTable');
+if (selectAllTable) {
+    selectAllTable.addEventListener('change', function() {
+        const checkboxes = document.querySelectorAll('.subscription-checkbox');
+        checkboxes.forEach(checkbox => {
+            checkbox.checked = this.checked;
+        });
     });
+}
+
+// Show/hide custom days input based on selected action
+document.getElementById('actionSelect').addEventListener('change', function() {
+    const customDaysInput = document.getElementById('customDaysInput');
+    const selectedAction = this.value;
+    
+    if (selectedAction === 'extend_custom' || selectedAction === 'deduct_custom') {
+        customDaysInput.style.display = 'inline-block';
+        customDaysInput.required = true;
+        customDaysInput.focus();
+    } else {
+        customDaysInput.style.display = 'none';
+        customDaysInput.required = false;
+        customDaysInput.value = '';
+    }
 });
 
-// Bulk action confirmation
+// Bulk action confirmation and form submission
 function confirmBulkAction() {
-    const selectedCount = document.querySelectorAll('.subscription-checkbox:checked').length;
-    if (selectedCount === 0) {
+    const checkboxes = document.querySelectorAll('.subscription-checkbox:checked');
+    const selectedIds = Array.from(checkboxes).map(cb => cb.value);
+    
+    if (selectedIds.length === 0) {
         alert('Please select at least one subscription.');
         return false;
     }
@@ -490,39 +634,238 @@ function confirmBulkAction() {
         return false;
     }
     
-    return confirm(`Are you sure you want to apply this action to ${selectedCount} subscription(s)?`);
+    // Validate custom days if needed
+    if (action === 'extend_custom' || action === 'deduct_custom') {
+        const customDays = document.getElementById('customDaysInput').value;
+        if (!customDays || customDays < 1 || customDays > 365) {
+            alert('Please enter a valid number of days (1-365).');
+            document.getElementById('customDaysInput').focus();
+            return false;
+        }
+    }
+    
+    // Set the hidden field with selected IDs
+    document.getElementById('selectedSubscriptionIds').value = selectedIds.join(',');
+    
+    // Get action description for confirmation
+    const actionText = document.querySelector('select[name="action"] option:checked').textContent;
+    let confirmMessage;
+    
+    // Customize confirmation message based on action
+    if (action.includes('suspend') && !action.includes('unsuspend')) {
+        confirmMessage = `⚠️ This will SUSPEND ${selectedIds.length} subscription(s), temporarily blocking student access.\n\nAre you sure you want to continue?`;
+    } else if (action.includes('unsuspend') || action.includes('reactivate')) {
+        confirmMessage = `✅ This will REACTIVATE ${selectedIds.length} subscription(s), restoring student access.\n\nAre you sure you want to continue?`;
+    } else if (action.includes('deduct')) {
+        confirmMessage = `⚠️ This will REDUCE billing dates for ${selectedIds.length} subscription(s).\n\nNote: Billing dates won't be set to past dates.\n\nContinue?`;
+    } else if (action.includes('extend')) {
+        confirmMessage = `✅ This will EXTEND billing dates for ${selectedIds.length} subscription(s).\n\nContinue?`;
+    } else {
+        confirmMessage = `Are you sure you want to "${actionText}" for ${selectedIds.length} subscription(s)?`;
+    }
+    
+    return confirm(confirmMessage);
 }
 
-// Individual action functions
+// Update the bulk form to handle multiple IDs properly
+document.getElementById('bulkForm').addEventListener('submit', function(e) {
+    const checkboxes = document.querySelectorAll('.subscription-checkbox:checked');
+    const selectedIds = Array.from(checkboxes).map(cb => cb.value);
+    
+    if (selectedIds.length === 0) {
+        e.preventDefault();
+        alert('Please select at least one subscription.');
+        return false;
+    }
+    
+    // Clear existing hidden inputs
+    const existingHiddenInputs = this.querySelectorAll('input[name="subscription_ids"]');
+    existingHiddenInputs.forEach(input => {
+        if (input.id !== 'selectedSubscriptionIds') {
+            input.remove();
+        }
+    });
+    
+    // Add hidden inputs for each selected ID
+    selectedIds.forEach(id => {
+        const hiddenInput = document.createElement('input');
+        hiddenInput.type = 'hidden';
+        hiddenInput.name = 'subscription_ids';
+        hiddenInput.value = id;
+        this.appendChild(hiddenInput);
+    });
+});
+
+// Individual action functions (enhanced)
 function editSubscription(id) {
-    // Implement edit functionality
-    console.log('Edit subscription:', id);
+    // Use the admin-specific subscription detail URL
+    window.location.href = `/subscriptions/admin/subscription/${id}/`;
 }
 
 function extendSubscription(id) {
-    // Implement extend functionality
-    console.log('Extend subscription:', id);
+    const days = prompt('How many days would you like to extend this subscription?', '30');
+    if (days && !isNaN(days) && days > 0) {
+        // Create a mini form to submit the extension
+        const form = document.createElement('form');
+        form.method = 'post';
+        form.action = '{% url "subscriptions:bulk_subscription_action" %}';
+        
+        // Add CSRF token
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+        const csrfInput = document.createElement('input');
+        csrfInput.type = 'hidden';
+        csrfInput.name = 'csrfmiddlewaretoken';
+        csrfInput.value = csrfToken;
+        form.appendChild(csrfInput);
+        
+        // Add action
+        const actionInput = document.createElement('input');
+        actionInput.type = 'hidden';
+        actionInput.name = 'action';
+        actionInput.value = 'extend_custom';
+        form.appendChild(actionInput);
+        
+        // Add subscription ID
+        const idInput = document.createElement('input');
+        idInput.type = 'hidden';
+        idInput.name = 'subscription_ids';
+        idInput.value = id;
+        form.appendChild(idInput);
+        
+        // Add custom days
+        const daysInput = document.createElement('input');
+        daysInput.type = 'hidden';
+        daysInput.name = 'custom_days';
+        daysInput.value = days;
+        form.appendChild(daysInput);
+        
+        document.body.appendChild(form);
+        form.submit();
+    }
 }
 
 function sendReminder(id) {
     if (confirm('Send payment reminder to this student?')) {
-        // Implement reminder functionality
-        console.log('Send reminder for subscription:', id);
+        // Create a mini form to send reminder
+        const form = document.createElement('form');
+        form.method = 'post';
+        form.action = '{% url "subscriptions:bulk_subscription_action" %}';
+        
+        // Add CSRF token
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+        const csrfInput = document.createElement('input');
+        csrfInput.type = 'hidden';
+        csrfInput.name = 'csrfmiddlewaretoken';
+        csrfInput.value = csrfToken;
+        form.appendChild(csrfInput);
+        
+        // Add action
+        const actionInput = document.createElement('input');
+        actionInput.type = 'hidden';
+        actionInput.name = 'action';
+        actionInput.value = 'send_reminders';
+        form.appendChild(actionInput);
+        
+        // Add subscription ID
+        const idInput = document.createElement('input');
+        idInput.type = 'hidden';
+        idInput.name = 'subscription_ids';
+        idInput.value = id;
+        form.appendChild(idInput);
+        
+        document.body.appendChild(form);
+        form.submit();
     }
 }
 
 function suspendSubscription(id) {
-    if (confirm('Are you sure you want to suspend this subscription?')) {
-        // Implement suspend functionality
-        console.log('Suspend subscription:', id);
+    if (confirm('⚠️ Are you sure you want to suspend this subscription?\n\nThis will temporarily block student access.')) {
+        // Create a mini form to suspend
+        const form = document.createElement('form');
+        form.method = 'post';
+        form.action = '{% url "subscriptions:bulk_subscription_action" %}';
+        
+        // Add CSRF token
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+        const csrfInput = document.createElement('input');
+        csrfInput.type = 'hidden';
+        csrfInput.name = 'csrfmiddlewaretoken';
+        csrfInput.value = csrfToken;
+        form.appendChild(csrfInput);
+        
+        // Add action
+        const actionInput = document.createElement('input');
+        actionInput.type = 'hidden';
+        actionInput.name = 'action';
+        actionInput.value = 'suspend';
+        form.appendChild(actionInput);
+        
+        // Add subscription ID
+        const idInput = document.createElement('input');
+        idInput.type = 'hidden';
+        idInput.name = 'subscription_ids';
+        idInput.value = id;
+        form.appendChild(idInput);
+        
+        document.body.appendChild(form);
+        form.submit();
+    }
+}
+
+function unsuspendSubscription(id) {
+    if (confirm('✅ Reactivate this subscription?\n\nThis will restore student access.')) {
+        // Create a mini form to unsuspend
+        const form = document.createElement('form');
+        form.method = 'post';
+        form.action = '{% url "subscriptions:bulk_subscription_action" %}';
+        
+        // Add CSRF token
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+        const csrfInput = document.createElement('input');
+        csrfInput.type = 'hidden';
+        csrfInput.name = 'csrfmiddlewaretoken';
+        csrfInput.value = csrfToken;
+        form.appendChild(csrfInput);
+        
+        // Add action
+        const actionInput = document.createElement('input');
+        actionInput.type = 'hidden';
+        actionInput.name = 'action';
+        actionInput.value = 'unsuspend';
+        form.appendChild(actionInput);
+        
+        // Add subscription ID
+        const idInput = document.createElement('input');
+        idInput.type = 'hidden';
+        idInput.name = 'subscription_ids';
+        idInput.value = id;
+        form.appendChild(idInput);
+        
+        document.body.appendChild(form);
+        form.submit();
     }
 }
 
 function cancelSubscription(id) {
-    if (confirm('Are you sure you want to cancel this subscription? This action cannot be undone.')) {
-        // Implement cancel functionality
+    if (confirm('⚠️ Are you sure you want to cancel this subscription?\n\nThis action cannot be easily undone.')) {
+        // You would implement cancel functionality here
         console.log('Cancel subscription:', id);
+        alert('Cancel functionality would be implemented here.');
     }
 }
+
+// Add visual feedback when actions are being processed
+document.addEventListener('DOMContentLoaded', function() {
+    const forms = document.querySelectorAll('form');
+    forms.forEach(form => {
+        form.addEventListener('submit', function() {
+            const submitBtn = form.querySelector('button[type="submit"]');
+            if (submitBtn) {
+                submitBtn.innerHTML = '<i class="spinner-border spinner-border-sm me-2"></i>Processing...';
+                submitBtn.disabled = true;
+            }
+        });
+    });
+});
 </script>
 {% endblock %}

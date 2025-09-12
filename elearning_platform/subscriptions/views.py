@@ -16,7 +16,8 @@ from .models import (
     PaymentReminder,
     SubscriptionSettings
 )
-from .forms import MonthlyPaymentForm, SubscriptionSettingsForm
+from .forms import MonthlyPaymentForm
+from .admin import SubscriptionSettingsForm
 from .utils import create_monthly_payment, get_subscription_statistics, check_overdue_subscriptions
 from courses.models import PaymentSettings
 
@@ -428,3 +429,296 @@ def check_overdue_ajax(request):
             'status': 'error',
             'message': str(e)
         }, status=500)
+    
+
+@login_required
+@user_passes_test(is_admin)
+def bulk_subscription_action(request):
+    """Handle bulk actions on subscriptions"""
+    if request.method == 'POST':
+        action = request.POST.get('action')
+        subscription_ids = request.POST.getlist('subscription_ids')
+        custom_days = request.POST.get('custom_days')  # For custom extend/deduct
+        
+        if not action or not subscription_ids:
+            messages.error(request, 'No action selected or no subscriptions selected.')
+            return redirect('subscriptions:subscription_management')
+        
+        # Get selected subscriptions
+        subscriptions = MonthlySubscription.objects.filter(
+            id__in=subscription_ids
+        ).select_related('student', 'course')
+        
+        if not subscriptions.exists():
+            messages.error(request, 'No valid subscriptions found.')
+            return redirect('subscriptions:subscription_management')
+        
+        success_count = 0
+        error_count = 0
+        
+        try:
+            # Process bulk actions
+            if action == 'extend_30':
+                # Extend billing date by 30 days
+                for subscription in subscriptions:
+                    try:
+                        subscription.next_billing_date = subscription.next_billing_date + timedelta(days=30)
+                        subscription.save()
+                        success_count += 1
+                    except Exception as e:
+                        error_count += 1
+                        print(f"Error extending subscription {subscription.id}: {e}")
+                
+                messages.success(request, f'Extended {success_count} subscription(s) by 30 days.')
+                
+            elif action == 'extend_60':
+                # Extend billing date by 60 days
+                for subscription in subscriptions:
+                    try:
+                        subscription.next_billing_date = subscription.next_billing_date + timedelta(days=60)
+                        subscription.save()
+                        success_count += 1
+                    except Exception as e:
+                        error_count += 1
+                        print(f"Error extending subscription {subscription.id}: {e}")
+                
+                messages.success(request, f'Extended {success_count} subscription(s) by 60 days.')
+                
+            elif action == 'extend_custom':
+                # Extend billing date by custom number of days
+                if not custom_days:
+                    messages.error(request, 'Please specify the number of days to extend.')
+                    return redirect('subscriptions:subscription_management')
+                
+                try:
+                    days_to_extend = int(custom_days)
+                    if days_to_extend <= 0:
+                        messages.error(request, 'Number of days must be greater than 0.')
+                        return redirect('subscriptions:subscription_management')
+                        
+                    for subscription in subscriptions:
+                        try:
+                            subscription.next_billing_date = subscription.next_billing_date + timedelta(days=days_to_extend)
+                            subscription.save()
+                            success_count += 1
+                        except Exception as e:
+                            error_count += 1
+                            print(f"Error extending subscription {subscription.id}: {e}")
+                    
+                    messages.success(request, f'Extended {success_count} subscription(s) by {days_to_extend} days.')
+                    
+                except ValueError:
+                    messages.error(request, 'Please enter a valid number of days.')
+                    return redirect('subscriptions:subscription_management')
+                    
+            elif action == 'deduct_30':
+                # Deduct 30 days from billing date
+                for subscription in subscriptions:
+                    try:
+                        new_date = subscription.next_billing_date - timedelta(days=30)
+                        # Don't allow deducting to a past date before today
+                        if new_date < timezone.now().date():
+                            new_date = timezone.now().date()
+                        subscription.next_billing_date = new_date
+                        subscription.save()
+                        success_count += 1
+                    except Exception as e:
+                        error_count += 1
+                        print(f"Error deducting from subscription {subscription.id}: {e}")
+                
+                messages.success(request, f'Deducted 30 days from {success_count} subscription(s).')
+                
+            elif action == 'deduct_60':
+                # Deduct 60 days from billing date
+                for subscription in subscriptions:
+                    try:
+                        new_date = subscription.next_billing_date - timedelta(days=60)
+                        # Don't allow deducting to a past date before today
+                        if new_date < timezone.now().date():
+                            new_date = timezone.now().date()
+                        subscription.next_billing_date = new_date
+                        subscription.save()
+                        success_count += 1
+                    except Exception as e:
+                        error_count += 1
+                        print(f"Error deducting from subscription {subscription.id}: {e}")
+                
+                messages.success(request, f'Deducted 60 days from {success_count} subscription(s).')
+                
+            elif action == 'deduct_custom':
+                # Deduct custom number of days from billing date
+                if not custom_days:
+                    messages.error(request, 'Please specify the number of days to deduct.')
+                    return redirect('subscriptions:subscription_management')
+                
+                try:
+                    days_to_deduct = int(custom_days)
+                    if days_to_deduct <= 0:
+                        messages.error(request, 'Number of days must be greater than 0.')
+                        return redirect('subscriptions:subscription_management')
+                        
+                    for subscription in subscriptions:
+                        try:
+                            new_date = subscription.next_billing_date - timedelta(days=days_to_deduct)
+                            # Don't allow deducting to a past date before today
+                            if new_date < timezone.now().date():
+                                new_date = timezone.now().date()
+                            subscription.next_billing_date = new_date
+                            subscription.save()
+                            success_count += 1
+                        except Exception as e:
+                            error_count += 1
+                            print(f"Error deducting from subscription {subscription.id}: {e}")
+                    
+                    messages.success(request, f'Deducted {days_to_deduct} days from {success_count} subscription(s).')
+                    
+                except ValueError:
+                    messages.error(request, 'Please enter a valid number of days.')
+                    return redirect('subscriptions:subscription_management')
+                    
+            elif action == 'send_reminders':
+                # Send payment reminders
+                from .notifications import send_payment_reminder
+                
+                for subscription in subscriptions:
+                    try:
+                        # Only send reminders to paying students who need reminders
+                        if (not subscription.is_organization_student and 
+                            subscription.status in ['pending_payment', 'grace_period']):
+                            
+                            # Determine reminder type based on current status
+                            if subscription.next_billing_date <= timezone.now().date():
+                                reminder_type = 'due_today'
+                            else:
+                                reminder_type = 'upcoming'
+                            
+                            if send_payment_reminder(subscription, reminder_type):
+                                success_count += 1
+                            else:
+                                error_count += 1
+                        else:
+                            # Skip organization students or those who don't need reminders
+                            continue
+                    except Exception as e:
+                        error_count += 1
+                        print(f"Error sending reminder for subscription {subscription.id}: {e}")
+                
+                if success_count > 0:
+                    messages.success(request, f'Sent payment reminders to {success_count} student(s).')
+                if error_count > 0:
+                    messages.warning(request, f'Failed to send {error_count} reminder(s).')
+                    
+            elif action == 'suspend':
+                # Suspend subscriptions
+                for subscription in subscriptions:
+                    try:
+                        if subscription.status not in ['cancelled', 'suspended']:
+                            subscription.status = 'suspended'
+                            subscription.suspension_date = timezone.now().date()
+                            subscription.save()
+                            success_count += 1
+                        else:
+                            # Already suspended or cancelled
+                            continue
+                    except Exception as e:
+                        error_count += 1
+                        print(f"Error suspending subscription {subscription.id}: {e}")
+                
+                messages.success(request, f'Suspended {success_count} subscription(s).')
+                
+            elif action == 'unsuspend':
+                # Unsuspend (reactivate) subscriptions
+                for subscription in subscriptions:
+                    try:
+                        if subscription.status == 'suspended':
+                            # Determine new status based on payment situation
+                            if subscription.next_billing_date <= timezone.now().date():
+                                subscription.status = 'pending_payment'
+                            else:
+                                subscription.status = 'active'
+                            
+                            subscription.suspension_date = None
+                            subscription.save()
+                            success_count += 1
+                        else:
+                            # Not suspended, skip
+                            continue
+                    except Exception as e:
+                        error_count += 1
+                        print(f"Error unsuspending subscription {subscription.id}: {e}")
+                
+                messages.success(request, f'Reactivated {success_count} subscription(s).')
+                
+            elif action == 'reactivate':
+                # Reactivate any non-active subscription (alias for unsuspend but broader)
+                for subscription in subscriptions:
+                    try:
+                        if subscription.status in ['suspended', 'cancelled']:
+                            # Determine new status based on payment situation
+                            if subscription.next_billing_date <= timezone.now().date():
+                                subscription.status = 'pending_payment'
+                            else:
+                                subscription.status = 'active'
+                            
+                            subscription.suspension_date = None
+                            subscription.save()
+                            success_count += 1
+                        else:
+                            # Already active, skip
+                            continue
+                    except Exception as e:
+                        error_count += 1
+                        print(f"Error reactivating subscription {subscription.id}: {e}")
+                
+                messages.success(request, f'Reactivated {success_count} subscription(s).')
+                
+            else:
+                messages.error(request, 'Invalid action selected.')
+                
+        except Exception as e:
+            messages.error(request, f'An error occurred: {str(e)}')
+        
+        if error_count > 0:
+            messages.warning(request, f'{error_count} action(s) failed. Check logs for details.')
+    
+    return redirect('subscriptions:subscription_management')
+
+@login_required
+@user_passes_test(is_admin)
+def admin_subscription_detail(request, subscription_id):
+    """Admin view for subscription details"""
+    subscription = get_object_or_404(MonthlySubscription, id=subscription_id)
+    
+    # Get all payments for this subscription
+    payments = subscription.payments.all().order_by('-payment_month')
+    
+    # Paginate payments
+    paginator = Paginator(payments, 12)
+    page = request.GET.get('page')
+    payments_page = paginator.get_page(page)
+    
+    # Get recent reminders
+    recent_reminders = subscription.reminders.all().order_by('-sent_at')[:10]
+    
+    # Calculate statistics
+    total_paid = payments.filter(status='verified').aggregate(
+        total=Sum('amount_paid')
+    )['total'] or 0
+    
+    pending_payments = payments.filter(status='pending').count()
+    overdue_payments = payments.filter(
+        status='pending', 
+        due_date__lt=timezone.now().date()
+    ).count()
+    
+    context = {
+        'subscription': subscription,
+        'payments': payments_page,
+        'recent_reminders': recent_reminders,
+        'total_paid': total_paid,
+        'pending_payments': pending_payments,
+        'overdue_payments': overdue_payments,
+        'is_admin_view': True,  # Flag to customize template behavior
+    }
+    
+    return render(request, 'subscriptions/admin_subscription_detail.html', context)

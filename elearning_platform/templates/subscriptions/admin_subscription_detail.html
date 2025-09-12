@@ -1,0 +1,155 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load subscription_filters %}
+
+{% block title %}Subscription Details - Admin{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2>Subscription Details</h2>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a href="{% url 'subscriptions:admin_dashboard' %}">Dashboard</a></li>
+                    <li class="breadcrumb-item"><a href="{% url 'subscriptions:subscription_management' %}">Subscriptions</a></li>
+                    <li class="breadcrumb-item active">Details</li>
+                </ol>
+            </nav>
+        </div>
+        <a href="{% url 'subscriptions:subscription_management' %}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-2"></i>Back to List
+        </a>
+    </div>
+
+    <div class="row">
+        <!-- Subscription Info -->
+        <div class="col-md-8">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-person-circle me-2"></i>Student Information</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <p><strong>Name:</strong> {{ subscription.student.get_full_name|default:subscription.student.username }}</p>
+                            <p><strong>Email:</strong> {{ subscription.student.email }}</p>
+                            <p><strong>Course:</strong> {{ subscription.course.title }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <p><strong>Level:</strong> {{ subscription.get_proficiency_level_display }}</p>
+                            <p><strong>Status:</strong> {{ subscription.status|subscription_status_badge }}</p>
+                            <p><strong>Monthly Price:</strong> {{ subscription.monthly_price|currency_format }}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Payment History -->
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-credit-card me-2"></i>Payment History</h5>
+                </div>
+                <div class="card-body">
+                    {% if payments %}
+                        <div class="table-responsive">
+                            <table class="table table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>Month</th>
+                                        <th>Amount</th>
+                                        <th>Status</th>
+                                        <th>Submitted</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for payment in payments %}
+                                    <tr>
+                                        <td>{{ payment.payment_month|date:"F Y" }}</td>
+                                        <td>{{ payment.amount_due|currency_format }}</td>
+                                        <td>{{ payment.get_status_display }}</td>
+                                        <td>{{ payment.submitted_at|date:"M d, Y" }}</td>
+                                        <td>
+                                            {% if payment.status == 'pending' %}
+                                                <a href="{% url 'subscriptions:verify_payment' payment.id %}" class="btn btn-sm btn-primary">Review</a>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <p class="text-muted">No payment history available.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Statistics & Actions -->
+        <div class="col-md-4">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h6 class="mb-0">Quick Stats</h6>
+                </div>
+                <div class="card-body">
+                    <p><strong>Total Paid:</strong> {{ total_paid|currency_format }}</p>
+                    <p><strong>Pending Payments:</strong> {{ pending_payments }}</p>
+                    <p><strong>Overdue Payments:</strong> {{ overdue_payments }}</p>
+                </div>
+            </div>
+
+            <!-- <div class="card">
+                <div class="card-header">
+                    <h6 class="mb-0">Actions</h6>
+                </div>
+                <div class="card-body">
+                    <div class="d-grid gap-2">
+                        {% if not subscription.is_organization_student %}
+                            <button class="btn btn-outline-primary" onclick="sendReminder({{ subscription.id }})">
+                                <i class="bi bi-envelope me-2"></i>Send Reminder
+                            </button>
+                        {% endif %}
+                        
+                        {% if subscription.status == 'suspended' %}
+                            <button class="btn btn-success" onclick="unsuspendSubscription({{ subscription.id }})">
+                                <i class="bi bi-play-circle me-2"></i>Reactivate
+                            </button>
+                        {% else %}
+                            <button class="btn btn-warning" onclick="suspendSubscription({{ subscription.id }})">
+                                <i class="bi bi-pause-circle me-2"></i>Suspend
+                            </button>
+                        {% endif %}
+                    </div>
+                </div>
+            </div> -->
+        </div>
+    </div>
+</div>
+
+<script>
+// Include the same action functions from your subscription management template
+function sendReminder(id) {
+    if (confirm('Send payment reminder to this student?')) {
+        // Implementation here
+        window.location.href = `{% url 'subscriptions:subscription_management' %}`;
+    }
+}
+
+function suspendSubscription(id) {
+    if (confirm('Suspend this subscription?')) {
+        // Implementation here
+        window.location.href = `{% url 'subscriptions:subscription_management' %}`;
+    }
+}
+
+function unsuspendSubscription(id) {
+    if (confirm('Reactivate this subscription?')) {
+        // Implementation here
+        window.location.href = `{% url 'subscriptions:subscription_management' %}`;
+    }
+}
+</script>
+{% endblock %}
