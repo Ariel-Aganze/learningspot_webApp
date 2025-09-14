@@ -52,7 +52,7 @@ def check_course_access_required(view_func):
                     else:
                         messages.info(request, 
                             f"You need to take the placement test for {course.title} first. "
-                            f"<a href='/courses/{course.slug}/' class='alert-link fw-bold'>Take placement test</a>"
+                            
                         )
                     
                     return redirect('subscriptions:dashboard')

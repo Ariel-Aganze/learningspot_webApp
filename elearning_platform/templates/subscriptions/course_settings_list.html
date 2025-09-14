@@ -1,0 +1,293 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Course Subscription Settings{% endblock %}
+
+{% block extra_css %}
+<style>
+    .settings-header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 2rem;
+        border-radius: 10px;
+        margin-bottom: 2rem;
+    }
+    
+    .course-card {
+        border: 1px solid #e9ecef;
+        border-radius: 10px;
+        transition: all 0.3s ease;
+        background: white;
+    }
+    
+    .course-card:hover {
+        box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        transform: translateY(-2px);
+    }
+    
+    .course-header {
+        padding: 1.5rem;
+        border-bottom: 1px solid #e9ecef;
+        display: flex;
+        justify-content: between;
+        align-items: center;
+    }
+    
+    .course-body {
+        padding: 1.5rem;
+    }
+    
+    .pricing-display {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1rem;
+        margin-bottom: 1rem;
+    }
+    
+    .price-badge {
+        text-align: center;
+        padding: 0.75rem;
+        border-radius: 8px;
+        font-weight: 600;
+    }
+    
+    .price-beginner { background-color: #e8f5e8; color: #2d5f2f; }
+    .price-intermediate { background-color: #fff3cd; color: #856404; }
+    .price-advanced { background-color: #f8d7da; color: #721c24; }
+    
+    .status-badge {
+        padding: 0.25rem 0.75rem;
+        border-radius: 20px;
+        font-size: 0.875rem;
+        font-weight: 500;
+    }
+    
+    .status-enabled { background-color: #d4edda; color: #155724; }
+    .status-disabled { background-color: #f8d7da; color: #721c24; }
+    .status-custom { background-color: #d1ecf1; color: #0c5460; }
+    .status-default { background-color: #e2e3e5; color: #383d41; }
+    
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 1rem;
+        margin-top: 1rem;
+    }
+    
+    .stat-item {
+        text-align: center;
+        padding: 0.75rem;
+        background-color: #f8f9fa;
+        border-radius: 6px;
+    }
+    
+    .stat-number {
+        font-size: 1.5rem;
+        font-weight: bold;
+        color: #495057;
+    }
+    
+    .stat-label {
+        font-size: 0.875rem;
+        color: #6c757d;
+    }
+    
+    .global-settings-card {
+        background: linear-gradient(135deg, #ffeaa7 0%, #fab1a0 100%);
+        border: none;
+        color: #2d3436;
+    }
+    
+    .action-buttons {
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+    }
+    
+    .btn-sm {
+        padding: 0.375rem 0.75rem;
+        font-size: 0.875rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+    <!-- Header -->
+    <div class="settings-header">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <h1 class="h3 mb-2">Course Subscription Settings</h1>
+                <p class="mb-0 opacity-90">Manage subscription pricing and settings for each course</p>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{% url 'subscriptions:global_settings' %}" class="btn btn-light">
+                    <i class="bi bi-gear me-2"></i>Global Settings
+                </a>
+                <a href="{% url 'subscriptions:admin_dashboard' %}" class="btn btn-outline-light">
+                    <i class="bi bi-arrow-left me-2"></i>Back to Dashboard
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Global Settings Overview -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card global-settings-card">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h5 class="card-title mb-1">
+                                <i class="bi bi-globe me-2"></i>Global Default Settings
+                            </h5>
+                            <p class="card-text mb-0">
+                                Course-specific settings: 
+                                <span class="badge {% if global_settings.enable_course_specific_settings %}bg-success{% else %}bg-secondary{% endif %}">
+                                    {% if global_settings.enable_course_specific_settings %}Enabled{% else %}Disabled{% endif %}
+                                </span>
+                            </p>
+                        </div>
+                        <div class="text-end">
+                            <div class="pricing-display" style="grid-template-columns: repeat(3, 1fr); gap: 0.5rem;">
+                                <div class="price-badge price-beginner">
+                                    <small>Beginner</small><br>
+                                    <strong>RWF {{ global_settings.default_beginner_price|floatformat:0 }}</strong>
+                                </div>
+                                <div class="price-badge price-intermediate">
+                                    <small>Intermediate</small><br>
+                                    <strong>RWF {{ global_settings.default_intermediate_price|floatformat:0 }}</strong>
+                                </div>
+                                <div class="price-badge price-advanced">
+                                    <small>Advanced</small><br>
+                                    <strong>RWF {{ global_settings.default_advanced_price|floatformat:0 }}</strong>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Course Settings List -->
+    <div class="row">
+        {% for course_setting in course_settings %}
+        <div class="col-lg-6 col-xl-4 mb-4">
+            <div class="card course-card h-100">
+                <div class="course-header">
+                    <div class="flex-grow-1">
+                        <h5 class="card-title mb-1">{{ course_setting.course.title }}</h5>
+                        <div class="d-flex gap-2 align-items-center">
+                            {% if course_setting.settings.is_subscription_enabled %}
+                                <span class="status-badge status-enabled">
+                                    <i class="bi bi-check-circle me-1"></i>Enabled
+                                </span>
+                            {% else %}
+                                <span class="status-badge status-disabled">
+                                    <i class="bi bi-x-circle me-1"></i>Disabled
+                                </span>
+                            {% endif %}
+                            
+                            {% if course_setting.has_custom_settings %}
+                                <span class="status-badge status-custom">
+                                    <i class="bi bi-gear me-1"></i>Custom
+                                </span>
+                            {% else %}
+                                <span class="status-badge status-default">
+                                    <i class="bi bi-globe me-1"></i>Default
+                                </span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="course-body">
+                    <!-- Pricing Display -->
+                    <div class="pricing-display">
+                        <div class="price-badge price-beginner">
+                            <small>Beginner</small><br>
+                            <strong>RWF {{ course_setting.settings.beginner_price|floatformat:0 }}</strong>
+                        </div>
+                        <div class="price-badge price-intermediate">
+                            <small>Intermediate</small><br>
+                            <strong>RWF {{ course_setting.settings.intermediate_price|floatformat:0 }}</strong>
+                        </div>
+                        <div class="price-badge price-advanced">
+                            <small>Advanced</small><br>
+                            <strong>RWF {{ course_setting.settings.advanced_price|floatformat:0 }}</strong>
+                        </div>
+                    </div>
+                    
+                    <!-- Statistics -->
+                    <div class="stats-grid">
+                        <div class="stat-item">
+                            <div class="stat-number">{{ course_setting.subscribers_count }}</div>
+                            <div class="stat-label">Active Subscribers</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-number">
+                                {% if course_setting.settings.max_subscribers %}
+                                    {{ course_setting.settings.max_subscribers }}
+                                {% else %}
+                                    ∞
+                                {% endif %}
+                            </div>
+                            <div class="stat-label">Max Subscribers</div>
+                        </div>
+                    </div>
+                    
+                    <!-- Availability Status -->
+                    {% if not course_setting.is_available %}
+                        <div class="alert alert-warning mt-2 mb-2 py-2">
+                            <small><i class="bi bi-exclamation-triangle me-1"></i>Subscriptions not available</small>
+                        </div>
+                    {% endif %}
+                    
+                    <!-- Action Buttons -->
+                    <div class="action-buttons mt-3">
+                        <a href="{% url 'subscriptions:course_settings_detail' course_setting.course.id %}" class="btn btn-primary btn-sm">
+                            <i class="bi bi-gear me-1"></i>Configure
+                        </a>
+                        
+                        {% if course_setting.has_custom_settings %}
+                            <form method="post" action="{% url 'subscriptions:reset_course_settings' course_setting.course.id %}" class="d-inline">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-outline-secondary btn-sm" 
+                                        onclick="return confirm('Reset to global defaults?')">
+                                    <i class="bi bi-arrow-clockwise me-1"></i>Reset
+                                </button>
+                            </form>
+                        {% endif %}
+                        
+                        <a href="{% url 'subscriptions:subscription_management' %}?course={{ course_setting.course.id }}" 
+                           class="btn btn-outline-info btn-sm">
+                            <i class="bi bi-people me-1"></i>Subscribers
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12">
+            <div class="alert alert-info text-center">
+                <i class="bi bi-info-circle me-2"></i>
+                No courses found. <a href="{% url 'courses:course_list' %}">Create a course first</a>.
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Add any JavaScript functionality here
+document.addEventListener('DOMContentLoaded', function() {
+    // Auto-refresh every 5 minutes to keep subscriber counts current
+    setTimeout(function() {
+        location.reload();
+    }, 300000); // 5 minutes
+});
+</script>
+{% endblock %}

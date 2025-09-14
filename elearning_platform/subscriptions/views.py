@@ -17,9 +17,13 @@ from .models import (
     SubscriptionSettings
 )
 from .forms import MonthlyPaymentForm
-from .admin import SubscriptionSettingsForm
+from .forms import SubscriptionSettingsForm
 from .utils import create_monthly_payment, get_subscription_statistics, check_overdue_subscriptions
 from courses.models import PaymentSettings
+from .models import CourseSubscriptionSettings, get_effective_subscription_settings
+from .forms import CourseSubscriptionSettingsForm, GlobalSubscriptionSettingsForm
+from courses.models import Course
+
 
 def is_admin(user):
     """Check if user is admin"""
@@ -392,24 +396,8 @@ def subscription_management(request):
 @login_required
 @user_passes_test(is_admin)
 def subscription_settings(request):
-    """Manage subscription settings"""
-    settings = SubscriptionSettings.get_settings()
-    
-    if request.method == 'POST':
-        form = SubscriptionSettingsForm(request.POST, instance=settings)
-        if form.is_valid():
-            form.save()
-            messages.success(request, 'Subscription settings updated successfully!')
-            return redirect('subscriptions:settings')
-    else:
-        form = SubscriptionSettingsForm(instance=settings)
-    
-    context = {
-        'form': form,
-        'settings': settings,
-    }
-    
-    return render(request, 'subscriptions/settings.html', context)
+    """Redirect to new course settings system"""
+    return redirect('subscriptions:course_settings_list')
 
 # ===== AJAX VIEWS =====
 
@@ -722,3 +710,185 @@ def admin_subscription_detail(request, subscription_id):
     }
     
     return render(request, 'subscriptions/admin_subscription_detail.html', context)
+
+# Add these new views to your subscriptions/views.py file
+
+
+@login_required
+@user_passes_test(is_admin)
+def course_settings_list(request):
+    """List all courses with their subscription settings"""
+    courses = Course.objects.all().order_by('title')
+    
+    # Get settings for each course
+    course_settings = []
+    for course in courses:
+        settings = get_effective_subscription_settings(course)
+        course_settings.append({
+            'course': course,
+            'settings': settings,
+            'has_custom_settings': hasattr(course, 'subscription_settings'),
+            'subscribers_count': settings.get_current_subscribers_count(),
+            'is_available': settings.is_subscription_available(),
+        })
+    
+    context = {
+        'course_settings': course_settings,
+        'global_settings': SubscriptionSettings.get_settings(),
+    }
+    
+    return render(request, 'subscriptions/course_settings_list.html', context)
+
+
+@login_required
+@user_passes_test(is_admin)
+def course_settings_detail(request, course_id):
+    """Manage subscription settings for a specific course"""
+    course = get_object_or_404(Course, id=course_id)
+    
+    # Get or create course-specific settings
+    try:
+        course_settings = course.subscription_settings
+    except CourseSubscriptionSettings.DoesNotExist:
+        course_settings = CourseSubscriptionSettings.get_or_create_for_course(course)
+    
+    if request.method == 'POST':
+        form = CourseSubscriptionSettingsForm(request.POST, instance=course_settings)
+        if form.is_valid():
+            form.save()
+            messages.success(request, f'Settings for {course.title} updated successfully!')
+            return redirect('subscriptions:course_settings_detail', course_id=course.id)
+    else:
+        form = CourseSubscriptionSettingsForm(instance=course_settings)
+    
+    # Get statistics
+    subscribers = course.subscriptions.all().order_by('-created_at')
+    active_subscribers = subscribers.filter(status__in=['active', 'pending_payment', 'grace_period'])
+    recent_payments = MonthlyPayment.objects.filter(
+        subscription__course=course
+    ).order_by('-submitted_at')[:10]
+    
+    # Calculate revenue
+    monthly_revenue = active_subscribers.aggregate(
+        total=Sum('monthly_price')
+    )['total'] or 0
+    
+    context = {
+        'course': course,
+        'form': form,
+        'course_settings': course_settings,
+        'subscribers': subscribers[:10],  # Show recent 10
+        'active_subscribers_count': active_subscribers.count(),
+        'total_subscribers_count': subscribers.count(),
+        'monthly_revenue': monthly_revenue,
+        'recent_payments': recent_payments,
+        'is_subscription_available': course_settings.is_subscription_available(),
+    }
+    
+    return render(request, 'subscriptions/course_settings_detail.html', context)
+
+
+@login_required
+@user_passes_test(is_admin)
+def global_settings(request):
+    """Manage global subscription settings (defaults)"""
+    settings = SubscriptionSettings.get_settings()
+    
+    if request.method == 'POST':
+        form = GlobalSubscriptionSettingsForm(request.POST, instance=settings)
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Global subscription settings updated successfully!')
+            return redirect('subscriptions:global_settings')
+    else:
+        form = GlobalSubscriptionSettingsForm(instance=settings)
+    
+    # Get statistics
+    total_courses = Course.objects.count()
+    courses_with_custom_settings = CourseSubscriptionSettings.objects.count()
+    courses_using_defaults = total_courses - courses_with_custom_settings
+    
+    context = {
+        'form': form,
+        'settings': settings,
+        'total_courses': total_courses,
+        'courses_with_custom_settings': courses_with_custom_settings,
+        'courses_using_defaults': courses_using_defaults,
+    }
+    
+    return render(request, 'subscriptions/global_settings.html', context)
+
+
+@login_required
+@user_passes_test(is_admin)
+def reset_course_settings(request, course_id):
+    """Reset course to use global default settings"""
+    if request.method == 'POST':
+        course = get_object_or_404(Course, id=course_id)
+        
+        try:
+            course.subscription_settings.delete()
+            messages.success(request, f'{course.title} now uses global default settings.')
+        except CourseSubscriptionSettings.DoesNotExist:
+            messages.info(request, f'{course.title} already uses global default settings.')
+        
+        return redirect('subscriptions:course_settings_list')
+    
+    return redirect('subscriptions:course_settings_list')
+
+
+@login_required
+@user_passes_test(is_admin)
+def copy_settings_to_course(request, source_course_id, target_course_id):
+    """Copy settings from one course to another"""
+    if request.method == 'POST':
+        source_course = get_object_or_404(Course, id=source_course_id)
+        target_course = get_object_or_404(Course, id=target_course_id)
+        
+        try:
+            source_settings = source_course.subscription_settings
+            
+            # Create or update target course settings
+            target_settings, created = CourseSubscriptionSettings.objects.get_or_create(
+                course=target_course,
+                defaults={
+                    'beginner_price': source_settings.beginner_price,
+                    'intermediate_price': source_settings.intermediate_price,
+                    'advanced_price': source_settings.advanced_price,
+                    'mtn_payment_number': source_settings.mtn_payment_number,
+                    'mtn_merchant_code': source_settings.mtn_merchant_code,
+                    'mtn_payment_instructions': source_settings.mtn_payment_instructions,
+                    'default_grace_period_days': source_settings.default_grace_period_days,
+                    'reminder_days_before': source_settings.reminder_days_before,
+                    'first_overdue_reminder_days': source_settings.first_overdue_reminder_days,
+                    'final_notice_days': source_settings.final_notice_days,
+                    'auto_suspend_after_grace': source_settings.auto_suspend_after_grace,
+                    'allow_partial_payments': source_settings.allow_partial_payments,
+                    'is_subscription_enabled': source_settings.is_subscription_enabled,
+                    'max_subscribers': source_settings.max_subscribers,
+                    'subscription_start_date': source_settings.subscription_start_date,
+                    'subscription_end_date': source_settings.subscription_end_date,
+                }
+            )
+            
+            if not created:
+                # Update existing settings
+                for field in ['beginner_price', 'intermediate_price', 'advanced_price',
+                            'mtn_payment_number', 'mtn_merchant_code', 'mtn_payment_instructions',
+                            'default_grace_period_days', 'reminder_days_before',
+                            'first_overdue_reminder_days', 'final_notice_days',
+                            'auto_suspend_after_grace', 'allow_partial_payments',
+                            'is_subscription_enabled', 'max_subscribers',
+                            'subscription_start_date', 'subscription_end_date']:
+                    setattr(target_settings, field, getattr(source_settings, field))
+                target_settings.save()
+            
+            action = "Created" if created else "Updated"
+            messages.success(request, f'{action} settings for {target_course.title} copied from {source_course.title}.')
+            
+        except CourseSubscriptionSettings.DoesNotExist:
+            messages.error(request, f'{source_course.title} does not have custom settings to copy.')
+    
+    return redirect('subscriptions:course_settings_list')
+
+

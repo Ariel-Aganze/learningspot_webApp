@@ -209,10 +209,10 @@ EMAIL_PORT = 587
 EMAIL_USE_TLS = True
 EMAIL_HOST_USER = 'appdevmailfortesting@gmail.com'  # Use a real email address
 EMAIL_HOST_PASSWORD = 'lyxs qnlg ougd ksoa'  # Use an app password for Gmail
-DEFAULT_FROM_EMAIL = 'LearningSpot <arielaganze@gmail.com>'
+DEFAULT_FROM_EMAIL = 'Learning Spot <appdevmailfortesting@gmail.com>'
 SITE_NAME = 'LearningSpot'
 
-
+SITE_URL = 'http://192.168.1.68:8000'
 
 # ===== SESSION SECURITY CONFIGURATION =====
 

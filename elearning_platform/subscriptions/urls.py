@@ -17,9 +17,19 @@ urlpatterns = [
     path('admin/verification-queue/', views.payment_verification_queue, name='verification_queue'),
     path('admin/verify-payment/<int:payment_id>/', views.verify_payment, name='verify_payment'),
     path('admin/subscriptions/', views.subscription_management, name='subscription_management'),
-    path('admin/subscription/<int:subscription_id>/', views.admin_subscription_detail, name='admin_subscription_detail'),  # ADD THIS
+    path('admin/subscription/<int:subscription_id>/', views.admin_subscription_detail, name='admin_subscription_detail'),
     path('admin/bulk-action/', views.bulk_subscription_action, name='bulk_subscription_action'),
-    path('admin/settings/', views.subscription_settings, name='settings'),
+    
+    # New Course-Specific Settings URLs
+    path('admin/settings/', views.course_settings_list, name='settings'),  # Updated main settings URL
+    path('admin/settings/courses/', views.course_settings_list, name='course_settings_list'),
+    path('admin/settings/course/<int:course_id>/', views.course_settings_detail, name='course_settings_detail'),
+    path('admin/settings/global/', views.global_settings, name='global_settings'),
+    path('admin/settings/course/<int:course_id>/reset/', views.reset_course_settings, name='reset_course_settings'),
+    path('admin/settings/copy/<int:source_course_id>/<int:target_course_id>/', views.copy_settings_to_course, name='copy_settings_to_course'),
+    
+    # Legacy redirect (for backwards compatibility)
+    path('admin/subscription-settings/', views.subscription_settings, name='subscription_settings_legacy'),
     
     # AJAX endpoints
     path('ajax/check-overdue/', views.check_overdue_ajax, name='check_overdue_ajax'),

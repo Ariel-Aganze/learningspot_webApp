@@ -8,26 +8,30 @@ from .models import MonthlySubscription, MonthlyPayment, PaymentReminder, Subscr
 @admin.register(SubscriptionSettings)
 class SubscriptionSettingsAdmin(admin.ModelAdmin):
     list_display = [
-        'beginner_price', 'intermediate_price', 'advanced_price',
-        'default_grace_period_days', 'reminder_days_before'
+        'default_beginner_price', 'default_intermediate_price', 'default_advanced_price',
+        'default_grace_period_days', 'default_reminder_days_before'
     ]
     
     fieldsets = (
-        ('Pricing Settings', {
-            'fields': ('beginner_price', 'intermediate_price', 'advanced_price'),
-            'description': 'Set monthly prices for each proficiency level'
+        ('System Settings', {
+            'fields': ('enable_course_specific_settings',),
+            'description': 'Global system configuration'
         }),
-        ('Grace Period Settings', {
-            'fields': ('default_grace_period_days', 'auto_suspend_after_grace'),
-            'description': 'Configure grace period for late payments'
+        ('Default Pricing Settings', {
+            'fields': ('default_beginner_price', 'default_intermediate_price', 'default_advanced_price'),
+            'description': 'Set default monthly prices for each proficiency level'
         }),
-        ('Reminder Settings', {
-            'fields': ('reminder_days_before', 'first_overdue_reminder_days', 'final_notice_days'),
+        ('Default Grace Period Settings', {
+            'fields': ('default_grace_period_days', 'default_auto_suspend_after_grace'),
+            'description': 'Configure default grace period for late payments'
+        }),
+        ('Default Reminder Settings', {
+            'fields': ('default_reminder_days_before', 'default_first_overdue_reminder_days', 'default_final_notice_days'),
             'description': 'Configure when to send payment reminders'
         }),
-        ('Payment Settings', {
-            'fields': ('allow_partial_payments',),
-            'description': 'Additional payment options'
+        ('Default Payment Settings', {
+            'fields': ('default_allow_partial_payments', 'default_mtn_payment_number', 'default_mtn_merchant_code', 'default_mtn_payment_instructions'),
+            'description': 'Default payment options and MTN settings'
         })
     )
     
@@ -216,181 +220,3 @@ class PaymentReminderAdmin(admin.ModelAdmin):
     def course_name(self, obj):
         return obj.subscription.course.title
     course_name.short_description = "Course"
-
-
-# subscriptions/forms.py
-from django import forms
-from .models import MonthlyPayment, SubscriptionSettings
-
-class MonthlyPaymentForm(forms.ModelForm):
-    """Form for students to submit monthly payment proof"""
-    
-    class Meta:
-        model = MonthlyPayment
-        fields = ['payment_proof', 'payment_reference']
-        widgets = {
-            'payment_proof': forms.FileInput(attrs={
-                'class': 'form-control',
-                'accept': 'image/*',
-                'required': True
-            }),
-            'payment_reference': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Enter MTN Mobile Money transaction reference',
-                'required': True
-            })
-        }
-        labels = {
-            'payment_proof': 'Payment Screenshot/Photo',
-            'payment_reference': 'Transaction Reference'
-        }
-        help_texts = {
-            'payment_proof': 'Upload a clear screenshot or photo of your MTN Mobile Money transaction receipt',
-            'payment_reference': 'Enter the transaction reference number from your payment receipt'
-        }
-    
-    def clean_payment_proof(self):
-        payment_proof = self.cleaned_data.get('payment_proof')
-        if payment_proof:
-            # Check file size (max 5MB)
-            if payment_proof.size > 5 * 1024 * 1024:
-                raise forms.ValidationError('File size must be less than 5MB')
-            
-            # Check file type
-            if not payment_proof.content_type.startswith('image/'):
-                raise forms.ValidationError('Please upload an image file')
-        
-        return payment_proof
-    
-    def clean_payment_reference(self):
-        payment_reference = self.cleaned_data.get('payment_reference')
-        if payment_reference:
-            # Remove spaces and validate length
-            payment_reference = payment_reference.strip()
-            if len(payment_reference) < 5:
-                raise forms.ValidationError('Payment reference must be at least 5 characters long')
-        
-        return payment_reference
-
-
-class SubscriptionSettingsForm(forms.ModelForm):
-    """Form for admin to manage subscription settings"""
-    
-    class Meta:
-        model = SubscriptionSettings
-        fields = [
-            'beginner_price',
-            'intermediate_price', 
-            'advanced_price',
-            'mtn_payment_number',
-            'mtn_merchant_code',
-            'mtn_payment_instructions',
-            'default_grace_period_days',
-            'reminder_days_before',
-            'first_overdue_reminder_days',
-            'final_notice_days',
-            'auto_suspend_after_grace',
-            'allow_partial_payments'
-        ]
-        widgets = {
-            'beginner_price': forms.NumberInput(attrs={
-                'class': 'form-control form-control-custom',
-                'min': 0,
-                'step': '100',
-                'id': 'id_beginner_price'
-            }),
-            'intermediate_price': forms.NumberInput(attrs={
-                'class': 'form-control form-control-custom',
-                'min': 0,
-                'step': '100',
-                'id': 'id_intermediate_price'
-            }),
-            'advanced_price': forms.NumberInput(attrs={
-                'class': 'form-control form-control-custom',
-                'min': 0,
-                'step': '100',
-                'id': 'id_advanced_price'
-            }),
-            'mtn_payment_number': forms.TextInput(attrs={
-                'class': 'form-control form-control-custom',
-                'placeholder': 'e.g., *182*8*1# or +250788123456'
-            }),
-            'mtn_merchant_code': forms.TextInput(attrs={
-                'class': 'form-control form-control-custom',
-                'placeholder': 'Optional merchant code'
-            }),
-            'mtn_payment_instructions': forms.Textarea(attrs={
-                'class': 'form-control form-control-custom',
-                'rows': 3,
-                'placeholder': 'Instructions for students on how to make payments...'
-            }),
-            'default_grace_period_days': forms.NumberInput(attrs={
-                'class': 'form-control form-control-custom',
-                'min': 1,
-                'max': 30
-            }),
-            'reminder_days_before': forms.NumberInput(attrs={
-                'class': 'form-control form-control-custom',
-                'min': 1,
-                'max': 14
-            }),
-            'first_overdue_reminder_days': forms.NumberInput(attrs={
-                'class': 'form-control form-control-custom',
-                'min': 1,
-                'max': 7
-            }),
-            'final_notice_days': forms.NumberInput(attrs={
-                'class': 'form-control form-control-custom',
-                'min': 3,
-                'max': 14
-            }),
-            'auto_suspend_after_grace': forms.CheckboxInput(attrs={
-                'class': 'form-check-input'
-            }),
-            'allow_partial_payments': forms.CheckboxInput(attrs={
-                'class': 'form-check-input'
-            })
-        }
-        labels = {
-            'beginner_price': 'Beginner Level Monthly Price (RWF)',
-            'intermediate_price': 'Intermediate Level Monthly Price (RWF)',
-            'advanced_price': 'Advanced Level Monthly Price (RWF)',
-            'mtn_payment_number': 'MTN Mobile Money Number/Code',
-            'mtn_merchant_code': 'MTN Merchant Code (Optional)',
-            'mtn_payment_instructions': 'Payment Instructions for Students',
-            'default_grace_period_days': 'Default Grace Period (Days)',
-            'reminder_days_before': 'Days Before Due Date to Send Reminder',
-            'first_overdue_reminder_days': 'Days After Due Date for First Overdue Notice',
-            'final_notice_days': 'Days After Due Date for Final Notice',
-            'auto_suspend_after_grace': 'Automatically Suspend After Grace Period',
-            'allow_partial_payments': 'Allow Partial Payments'
-        }
-        help_texts = {
-            'beginner_price': 'Monthly fee for beginner level students',
-            'intermediate_price': 'Monthly fee for intermediate level students', 
-            'advanced_price': 'Monthly fee for advanced level students',
-            'mtn_payment_number': 'The number or USSD code students should use to make payments',
-            'mtn_merchant_code': 'Your MTN Mobile Money merchant code if you have one',
-            'mtn_payment_instructions': 'Clear instructions to help students make payments successfully',
-            'default_grace_period_days': 'Number of days after due date before suspension',
-            'reminder_days_before': 'Send payment reminder this many days before due date',
-            'first_overdue_reminder_days': 'Send first overdue notice this many days after due date',
-            'final_notice_days': 'Send final notice this many days after due date',
-            'auto_suspend_after_grace': 'Automatically suspend access when grace period expires',
-            'allow_partial_payments': 'Allow students to make partial monthly payments'
-        }
-    
-    def clean(self):
-        cleaned_data = super().clean()
-        beginner_price = cleaned_data.get('beginner_price')
-        intermediate_price = cleaned_data.get('intermediate_price')
-        advanced_price = cleaned_data.get('advanced_price')
-        
-        # # Validate that prices are logical (optional warning)
-        # if beginner_price and intermediate_price and advanced_price:
-        #     if intermediate_price < beginner_price:
-        #         self.add_error('intermediate_price', 'Intermediate price is usually higher than beginner price')
-        #     if advanced_price < intermediate_price:
-        #         self.add_error('advanced_price', 'Advanced price is usually higher than intermediate price')
-        
-        return cleaned_data

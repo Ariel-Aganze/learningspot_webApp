@@ -9,73 +9,79 @@ from decimal import Decimal
 User = get_user_model()
 
 class SubscriptionSettings(models.Model):
-    """Global settings for subscription management"""
+    """Global default settings for subscription management"""
     
-    # Pricing per level
-    beginner_price = models.DecimalField(
+    # Global default pricing (used when course-specific settings don't exist)
+    default_beginner_price = models.DecimalField(
         max_digits=10, 
         decimal_places=2, 
         default=5000,
-        help_text="Monthly price for beginner level (RWF)"
+        help_text="Default monthly price for beginner level (RWF)"
     )
-    intermediate_price = models.DecimalField(
+    default_intermediate_price = models.DecimalField(
         max_digits=10, 
         decimal_places=2, 
         default=7500,
-        help_text="Monthly price for intermediate level (RWF)"
+        help_text="Default monthly price for intermediate level (RWF)"
     )
-    advanced_price = models.DecimalField(
+    default_advanced_price = models.DecimalField(
         max_digits=10, 
         decimal_places=2, 
         default=10000,
-        help_text="Monthly price for advanced level (RWF)"
+        help_text="Default monthly price for advanced level (RWF)"
     )
     
-    # MTN Mobile Money Settings
-    mtn_payment_number = models.CharField(
+    # Global MTN Mobile Money Settings
+    default_mtn_payment_number = models.CharField(
         max_length=20,
         default="*182*8*1#",
-        help_text="MTN Mobile Money payment number or USSD code"
+        help_text="Default MTN Mobile Money payment number or USSD code"
     )
-    mtn_merchant_code = models.CharField(
+    default_mtn_merchant_code = models.CharField(
         max_length=50,
         blank=True,
         null=True,
-        help_text="MTN Mobile Money merchant code (if applicable)"
+        help_text="Default MTN Mobile Money merchant code (if applicable)"
     )
-    mtn_payment_instructions = models.TextField(
+    default_mtn_payment_instructions = models.TextField(
         default="Dial *182*8*1# and follow the prompts to send money",
-        help_text="Instructions for students on how to make MTN payments"
+        help_text="Default instructions for students on how to make MTN payments"
     )
     
-    # Grace period settings
+    # Global grace period settings
     default_grace_period_days = models.PositiveIntegerField(
         default=7,
         help_text="Default grace period in days after payment due date"
     )
     
-    # Reminder settings
-    reminder_days_before = models.PositiveIntegerField(
+    # Global reminder settings
+    default_reminder_days_before = models.PositiveIntegerField(
         default=3,
-        help_text="Days before due date to send payment reminder"
+        help_text="Default days before due date to send payment reminder"
     )
-    first_overdue_reminder_days = models.PositiveIntegerField(
+    default_first_overdue_reminder_days = models.PositiveIntegerField(
         default=1,
-        help_text="Days after due date to send first overdue reminder"
+        help_text="Default days after due date to send first overdue reminder"
     )
-    final_notice_days = models.PositiveIntegerField(
+    default_final_notice_days = models.PositiveIntegerField(
         default=5,
-        help_text="Days after due date to send final notice"
+        help_text="Default days after due date to send final notice"
     )
     
-    # Billing settings
-    auto_suspend_after_grace = models.BooleanField(
+    # Global billing settings
+    default_auto_suspend_after_grace = models.BooleanField(
         default=True,
-        help_text="Automatically suspend access after grace period"
+        help_text="Default: automatically suspend access after grace period"
     )
-    allow_partial_payments = models.BooleanField(
+    default_allow_partial_payments = models.BooleanField(
         default=False,
-        help_text="Allow students to make partial payments"
+        help_text="Default: allow students to make partial payments"
+    )
+    
+    # System settings
+    enable_course_specific_settings = models.BooleanField(
+        default=True,
+        help_text="Allow each course to have its own subscription settings"
     )
     
     # Metadata
@@ -83,26 +89,27 @@ class SubscriptionSettings(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
     
     class Meta:
-        verbose_name = "Subscription Settings"
-        verbose_name_plural = "Subscription Settings"
+        verbose_name = "Global Subscription Settings"
+        verbose_name_plural = "Global Subscription Settings"
     
     def __str__(self):
-        return f"Subscription Settings (Beginner: {self.beginner_price}, Intermediate: {self.intermediate_price}, Advanced: {self.advanced_price})"
+        return f"Global Settings (Default Beginner: {self.default_beginner_price})"
     
     @classmethod
     def get_settings(cls):
-        """Get or create subscription settings"""
+        """Get or create global subscription settings"""
         settings, created = cls.objects.get_or_create(pk=1)
         return settings
     
-    def get_price_for_level(self, level):
-        """Get price for specific level"""
+    def get_default_price_for_level(self, level):
+        """Get default price for specific level"""
         prices = {
-            'beginner': self.beginner_price,
-            'intermediate': self.intermediate_price,
-            'advanced': self.advanced_price
+            'beginner': self.default_beginner_price,
+            'intermediate': self.default_intermediate_price,
+            'advanced': self.default_advanced_price
         }
-        return prices.get(level, self.beginner_price)
+        return prices.get(level, self.default_beginner_price)
+
 
 class MonthlySubscription(models.Model):
     """Track monthly subscriptions for students"""
@@ -445,3 +452,215 @@ class PaymentReminder(models.Model):
     
     def __str__(self):
         return f"{self.subscription.student.username} - {self.get_reminder_type_display()}"
+    
+class CourseSubscriptionSettings(models.Model):
+    """Course-specific subscription settings and pricing"""
+    
+    course = models.OneToOneField(
+        'courses.Course',
+        on_delete=models.CASCADE,
+        related_name='subscription_settings'
+    )
+    
+    # Course-specific pricing
+    beginner_price = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=5000,
+        help_text="Monthly price for beginner level (RWF)"
+    )
+    intermediate_price = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=7500,
+        help_text="Monthly price for intermediate level (RWF)"
+    )
+    advanced_price = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=10000,
+        help_text="Monthly price for advanced level (RWF)"
+    )
+    
+    # Course-specific MTN Mobile Money Settings
+    mtn_payment_number = models.CharField(
+        max_length=20,
+        default="*182*8*1#",
+        help_text="MTN Mobile Money payment number or USSD code for this course"
+    )
+    mtn_merchant_code = models.CharField(
+        max_length=50,
+        blank=True,
+        null=True,
+        help_text="MTN Mobile Money merchant code (if applicable)"
+    )
+    mtn_payment_instructions = models.TextField(
+        default="Dial *182*8*1# and follow the prompts to send money",
+        help_text="Course-specific instructions for students on how to make MTN payments"
+    )
+    
+    # Course-specific grace period settings
+    default_grace_period_days = models.PositiveIntegerField(
+        default=7,
+        help_text="Grace period in days after payment due date for this course"
+    )
+    
+    # Course-specific reminder settings
+    reminder_days_before = models.PositiveIntegerField(
+        default=3,
+        help_text="Days before due date to send payment reminder for this course"
+    )
+    first_overdue_reminder_days = models.PositiveIntegerField(
+        default=1,
+        help_text="Days after due date to send first overdue reminder"
+    )
+    final_notice_days = models.PositiveIntegerField(
+        default=5,
+        help_text="Days after due date to send final notice"
+    )
+    
+    # Course-specific billing settings
+    auto_suspend_after_grace = models.BooleanField(
+        default=True,
+        help_text="Automatically suspend access after grace period for this course"
+    )
+    allow_partial_payments = models.BooleanField(
+        default=False,
+        help_text="Allow students to make partial payments for this course"
+    )
+    
+    # Course subscription settings
+    is_subscription_enabled = models.BooleanField(
+        default=True,
+        help_text="Enable monthly subscriptions for this course"
+    )
+    max_subscribers = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text="Maximum number of subscribers for this course (optional)"
+    )
+    subscription_start_date = models.DateField(
+        null=True,
+        blank=True,
+        help_text="Date when subscriptions become available for this course"
+    )
+    subscription_end_date = models.DateField(
+        null=True,
+        blank=True,
+        help_text="Date when subscriptions close for this course (optional)"
+    )
+    
+    # Metadata
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    class Meta:
+        verbose_name = "Course Subscription Settings"
+        verbose_name_plural = "Course Subscription Settings"
+    
+    def __str__(self):
+        return f"{self.course.title} - Subscription Settings"
+    
+    @classmethod
+    def get_or_create_for_course(cls, course):
+        """Get or create settings for a specific course"""
+        settings, created = cls.objects.get_or_create(
+            course=course,
+            defaults={
+                'beginner_price': 5000,
+                'intermediate_price': 7500,
+                'advanced_price': 10000,
+            }
+        )
+        return settings
+    
+    def get_price_for_level(self, level):
+        """Get price for specific level for this course"""
+        prices = {
+            'beginner': self.beginner_price,
+            'intermediate': self.intermediate_price,
+            'advanced': self.advanced_price
+        }
+        return prices.get(level, self.beginner_price)
+    
+    def is_subscription_available(self):
+        """Check if subscriptions are currently available for this course"""
+        if not self.is_subscription_enabled:
+            return False
+        
+        today = timezone.now().date()
+        
+        # Check start date
+        if self.subscription_start_date and today < self.subscription_start_date:
+            return False
+        
+        # Check end date
+        if self.subscription_end_date and today > self.subscription_end_date:
+            return False
+        
+        # Check max subscribers
+        if self.max_subscribers:
+            current_subscribers = self.course.subscriptions.filter(
+                status__in=['active', 'pending_payment', 'grace_period']
+            ).count()
+            if current_subscribers >= self.max_subscribers:
+                return False
+        
+        return True
+    
+    def get_current_subscribers_count(self):
+        """Get current number of active subscribers"""
+        return self.course.subscriptions.filter(
+            status__in=['active', 'pending_payment', 'grace_period']
+        ).count()
+
+# Helper function to get effective settings for a course
+def get_effective_subscription_settings(course):
+    """Get effective subscription settings for a course (course-specific or global defaults)"""
+    global_settings = SubscriptionSettings.get_settings()
+    
+    if global_settings.enable_course_specific_settings:
+        try:
+            return course.subscription_settings
+        except CourseSubscriptionSettings.DoesNotExist:
+            # Create course-specific settings with global defaults
+            return CourseSubscriptionSettings.get_or_create_for_course(course)
+    else:
+        # Return a mock object with global settings
+        class GlobalSettingsAdapter:
+            def __init__(self, global_settings):
+                self.course = course
+                self.beginner_price = global_settings.default_beginner_price
+                self.intermediate_price = global_settings.default_intermediate_price
+                self.advanced_price = global_settings.default_advanced_price
+                self.mtn_payment_number = global_settings.default_mtn_payment_number
+                self.mtn_merchant_code = global_settings.default_mtn_merchant_code
+                self.mtn_payment_instructions = global_settings.default_mtn_payment_instructions
+                self.default_grace_period_days = global_settings.default_grace_period_days
+                self.reminder_days_before = global_settings.default_reminder_days_before
+                self.first_overdue_reminder_days = global_settings.default_first_overdue_reminder_days
+                self.final_notice_days = global_settings.default_final_notice_days
+                self.auto_suspend_after_grace = global_settings.default_auto_suspend_after_grace
+                self.allow_partial_payments = global_settings.default_allow_partial_payments
+                self.is_subscription_enabled = True
+                self.max_subscribers = None
+                self.subscription_start_date = None
+                self.subscription_end_date = None
+            
+            def get_price_for_level(self, level):
+                prices = {
+                    'beginner': self.beginner_price,
+                    'intermediate': self.intermediate_price,
+                    'advanced': self.advanced_price
+                }
+                return prices.get(level, self.beginner_price)
+            
+            def is_subscription_available(self):
+                return True
+            
+            def get_current_subscribers_count(self):
+                return self.course.subscriptions.filter(
+                    status__in=['active', 'pending_payment', 'grace_period']
+                ).count()
+        
+        return GlobalSettingsAdapter(global_settings)
