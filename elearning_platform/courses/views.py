@@ -157,48 +157,101 @@ def course_detail(request, slug):
     
     return render(request, 'courses/course_detail.html', context)
 
+
 @login_required
 def course_enroll(request, course_id):
     """
-    Handle course enrollment with placement test payment
-    UPDATED: Skip enrollment for organization students
+    Handle course enrollment with placement test payment.
+    UPDATED: Now properly handles per-course placement test payments.
     """
     course = get_object_or_404(Course, id=course_id, is_active=True)
     
-    # NEW: Check if user is organization student with access to this course
+    # Check if user is organization student with access to this course
     if check_organization_student_access(request.user, course):
-        # Organization student - ensure approval exists and redirect to course
-        ensure_organization_course_approval(request.user, course)
-        messages.success(request, f'You have been granted access to {course.title} through your organization.')
+        # Organization student - create course-specific approval
+        from accounts.models import CourseApproval
+        approval, created = CourseApproval.objects.get_or_create(
+            student=request.user,
+            course=course,
+            defaults={
+                'is_placement_test_paid': True,
+                'placement_test_payment_date': timezone.now(),
+                'is_organization_student': True,
+                'placement_test_payment_amount': 0.00,
+                'placement_test_payment_reference': f'ORG_FREE_{course.id}'
+            }
+        )
+        
+        if created:
+            messages.success(request, f'You have been granted access to {course.title} through your organization.')
+        
+        # Check if placement test is required
+        placement_test = course.quizzes.filter(is_placement_test=True, is_active=True).first()
+        if placement_test and not approval.placement_test_completed:
+            messages.info(request, 'Please take the placement test to determine your level.')
+            return redirect('take_placement_test', course_id=course.id)
+        
         return redirect('student_course_dashboard', slug=course.slug)
     
-    # Check if user has already submitted payment proof for this course
+    # Regular student enrollment flow
+    # Check for existing course-specific payment proof
     existing_payment = PaymentProof.objects.filter(
         user=request.user, 
         course=course
     ).first()
     
+    # Check for existing course approval
+    from accounts.models import CourseApproval
+    course_approval = CourseApproval.objects.filter(
+        student=request.user,
+        course=course
+    ).first()
+    
+    # Determine enrollment status
+    if course_approval and course_approval.is_placement_test_paid:
+        # Placement test already paid for this course
+        if not course_approval.placement_test_completed:
+            messages.info(request, 'Your placement test payment is approved. Please take the placement test.')
+            return redirect('take_placement_test', course_id=course.id)
+        else:
+            # Placement test completed, check subscription
+            if course_approval.is_subscription_active:
+                messages.info(request, 'You are already enrolled in this course.')
+                return redirect('student_course_dashboard', slug=course.slug)
+            else:
+                messages.info(request, 'Please pay for your subscription to access course content.')
+                return redirect('subscription_payment', course_id=course.id)
+    
+    # Handle existing payment proof statuses
     if existing_payment:
         if existing_payment.status == 'pending':
             messages.info(request, 'Your payment is pending approval. Please wait for admin confirmation.')
+            return redirect('course_detail', slug=course.slug)
         elif existing_payment.status == 'approved':
-            messages.info(request, 'You are already enrolled in this course.')
-            return redirect('student_course_dashboard', slug=course.slug)
+            # Create or update course approval when payment is approved
+            approval, created = CourseApproval.objects.get_or_create(
+                student=request.user,
+                course=course,
+                defaults={
+                    'is_placement_test_paid': True,
+                    'placement_test_payment_date': existing_payment.processed_at or timezone.now(),
+                    'placement_test_payment_amount': course.placement_test_price,
+                    'placement_test_payment_reference': f'PAYMENT_{existing_payment.id}'
+                }
+            )
+            
+            if not approval.placement_test_completed:
+                messages.info(request, 'Your payment is approved. Please take the placement test.')
+                return redirect('take_placement_test', course_id=course.id)
+            else:
+                messages.info(request, 'You are already enrolled in this course.')
+                return redirect('student_course_dashboard', slug=course.slug)
+                
         elif existing_payment.status == 'rejected':
             messages.warning(request, 'Your previous payment was rejected. Please submit a new payment proof.')
-            # Allow resubmission if rejected
-            if request.method != 'POST':
-                existing_payment = None  # Allow form to be shown again
-        
-        if existing_payment and existing_payment.status != 'rejected':
-            return redirect('course_detail', slug=course.slug)
+            existing_payment = None  # Allow form to be shown again
     
-    # Get payment settings
-    try:
-        payment_settings = PaymentSettings.get_settings()
-    except:
-        payment_settings = None
-    
+    # Show payment form for new enrollment
     if request.method == 'POST':
         form = PaymentProofForm(request.POST, request.FILES)
         if form.is_valid():
@@ -207,9 +260,8 @@ def course_enroll(request, course_id):
             payment_proof.course = course
             payment_proof.save()
             
-            # Try to send notifications but don't fail if they don't work
+            # Send notifications
             try:
-                # Send notification to admin about new payment proof
                 from notifications.admin_notifications import payment_approval_notification
                 if hasattr(settings, 'SITE_URL'):
                     payment_approval_notification(payment_proof)
@@ -217,7 +269,6 @@ def course_enroll(request, course_id):
                 print(f"Failed to send payment approval notification: {e}")
             
             try:
-                # Send notification to admin about new course enrollment
                 from notifications.admin_notifications import course_enrollment_notification
                 if hasattr(settings, 'SITE_URL'):
                     course_enrollment_notification(request.user, course)
@@ -229,23 +280,31 @@ def course_enroll(request, course_id):
     else:
         form = PaymentProofForm()
         
-        # Try to send placement test payment notification
+        # Send placement test payment notification
         try:
             from notifications.student_notifications import placement_test_payment_notification
             if hasattr(settings, 'SITE_URL'):
                 placement_test_payment_notification(request.user, course)
         except Exception as e:
-            # Log the error but continue
             print(f"Failed to send placement test payment notification: {e}")
-            # Show info message about payment requirement
-            if course.placement_test_price:
-                messages.info(request, f'Please make a payment of ${course.placement_test_price} for the placement test.')
+        
+        if course.placement_test_price:
+            messages.info(request, f'Please make a payment of RWF {course.placement_test_price} for the placement test.')
     
-    return render(request, 'courses/course_payment.html', {
+    # Get payment settings
+    try:
+        payment_settings = PaymentSettings.get_settings()
+    except:
+        payment_settings = None
+    
+    context = {
         'course': course,
         'form': form,
-        'payment_settings': payment_settings
-    })
+        'payment_settings': payment_settings,
+        'existing_payment': existing_payment,
+    }
+    
+    return render(request, 'courses/course_enrollment.html', context)
 
 
 @login_required
@@ -428,75 +487,66 @@ def course_detail_by_id(request, course_id):
 @check_course_access_required
 def student_course_dashboard(request, slug):
     """
-    Student course dashboard with organization support and deadline filtering
+    Dashboard view for students to access course materials.
+    UPDATED: Now checks course-specific placement test completion.
     """
-    from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
-    from django.utils import timezone
-    from datetime import timedelta
-    from django.contrib import messages
-    from django.shortcuts import redirect
-    
     course = get_object_or_404(Course, slug=slug, is_active=True)
     
-    # Check if student has access to this course
+    # Import models
+    from accounts.models import CourseApproval, StudentCourseAssignment
+    
+    # Check if user has access to this course
     has_access = False
     is_organization_student = False
+    course_approval = None
     
-    # Import organization models with error handling
+    # Check for CourseApproval
     try:
-        from accounts.models import StudentCourseAssignment, CourseApproval
-        HAS_ORGANIZATION_MODELS = True
-    except ImportError:
-        HAS_ORGANIZATION_MODELS = False
-    
-    # Method 1: Check if organization student with assignment
-    if HAS_ORGANIZATION_MODELS and hasattr(request.user, 'student_profile'):
-        try:
+        course_approval = CourseApproval.objects.get(
+            student=request.user,
+            course=course
+        )
+        
+        # Check if this is an organization student
+        if hasattr(request.user, 'student_profile'):
             student_profile = request.user.student_profile
-            if (student_profile.organization and 
-                StudentCourseAssignment.objects.filter(
+            if student_profile.organization:
+                # Check for organization course assignment
+                if StudentCourseAssignment.objects.filter(
                     student=request.user,
                     course=course,
                     organization=student_profile.organization,
                     is_active=True
-                ).exists()):
+                ).exists():
+                    is_organization_student = True
+                    # Organization students only need placement test completion
+                    if course_approval.is_placement_test_paid:
+                        has_access = True
+        
+        # Regular students need both placement test and subscription
+        if not is_organization_student:
+            if course_approval.is_placement_test_paid and course_approval.is_subscription_active:
                 has_access = True
-                is_organization_student = True
-                
-                # Ensure course approval exists for organization student
-                CourseApproval.objects.get_or_create(
-                    student=request.user,
-                    course=course,
-                    defaults={
-                        'is_placement_test_paid': True,
-                        'approved_by': None,
-                        'payment_amount': 0.00,
-                        'payment_reference': f'ORG_{student_profile.organization.id}_COURSE_{course.id}_FREE',
-                        'is_organization_student': True
-                    }
-                )
-        except (AttributeError, Exception):
-            pass
     
-    # Method 2: Check if regular student with approved payment
-    if not has_access:
+    except CourseApproval.DoesNotExist:
+        # Check if regular student with approved payment (legacy support)
         try:
-            PaymentProof.objects.get(user=request.user, course=course, status='approved')
-            has_access = True
-        except PaymentProof.DoesNotExist:
-            pass
-    
-    # Method 3: Check if student has CourseApproval (for existing organization students)
-    if not has_access and HAS_ORGANIZATION_MODELS:
-        try:
-            if CourseApproval.objects.filter(
+            payment = PaymentProof.objects.get(
+                user=request.user,
+                course=course,
+                status='approved'
+            )
+            # Create CourseApproval for legacy payments
+            course_approval = CourseApproval.objects.create(
                 student=request.user,
                 course=course,
-                is_placement_test_paid=True
-            ).exists():
-                has_access = True
-                is_organization_student = True
-        except Exception:
+                is_placement_test_paid=True,
+                placement_test_payment_date=payment.processed_at or timezone.now(),
+                placement_test_payment_amount=course.placement_test_price,
+                placement_test_payment_reference=f'LEGACY_PAYMENT_{payment.id}'
+            )
+            has_access = True
+        except PaymentProof.DoesNotExist:
             pass
     
     # Deny access if no valid enrollment found
@@ -504,223 +554,95 @@ def student_course_dashboard(request, slug):
         messages.error(request, "You don't have access to this course. Please enroll and complete payment first.")
         return redirect('course_detail', slug=course.slug)
     
-    # Get or create course progress
-    progress, created = CourseProgress.objects.get_or_create(
+    # Check if placement test is required and not completed
+    if course_approval and course_approval.is_placement_test_paid and not course_approval.placement_test_completed:
+        placement_test = course.quizzes.filter(is_placement_test=True, is_active=True).first()
+        if placement_test:
+            # Check if student has already taken the placement test
+            from quizzes.models import QuizAttempt
+            existing_attempt = QuizAttempt.objects.filter(
+                student=request.user,
+                quiz=placement_test,
+                completed=True
+            ).first()
+            
+            if existing_attempt:
+                # Update course approval with placement test completion
+                course_approval.placement_test_completed = True
+                course_approval.placement_test_completion_date = existing_attempt.completed_at
+                course_approval.placement_test_score = existing_attempt.score
+                
+                # Get the proficiency level from student profile
+                if hasattr(request.user, 'student_profile'):
+                    course_approval.placement_test_level = request.user.student_profile.proficiency_level
+                
+                course_approval.save()
+                
+                # For organization students, activate subscription automatically
+                if is_organization_student:
+                    course_approval.is_subscription_active = True
+                    course_approval.subscription_start_date = timezone.now()
+                    course_approval.save()
+            else:
+                messages.warning(request, 'Please complete the placement test before accessing course materials.')
+                return redirect('take_placement_test', course_id=course.id)
+    
+    # Check subscription status for regular students
+    if not is_organization_student and course_approval:
+        if course_approval.placement_test_completed and not course_approval.is_subscription_active:
+            messages.warning(request, 'Your subscription has expired. Please renew to continue accessing course materials.')
+            return redirect('subscription_payment', course_id=course.id)
+    
+    # Get course progress
+    from courses.models import CourseProgress, Module, Lesson
+    course_progress, created = CourseProgress.objects.get_or_create(
         user=request.user,
         course=course,
         defaults={'progress_percentage': 0}
     )
     
-    # Get the last login time to determine new content
-    last_login = request.user.last_login or (timezone.now() - timedelta(days=7))
+    # Get modules and lessons
+    modules = Module.objects.filter(course=course, is_active=True).order_by('order')
     
-    # Get current time for deadline filtering
-    now = timezone.now()
+    # Get completed lessons
+    completed_lessons = course_progress.completed_lessons.all()
     
-    # ===== MATERIALS SECTION =====
-    # Get all course materials (no deadline filtering needed)
-    all_materials = course.materials.all().order_by('order')
-    materials_count = all_materials.count()
+    # Calculate progress for each module
+    for module in modules:
+        module.lessons_list = Lesson.objects.filter(module=module, is_active=True).order_by('order')
+        module.completed_count = 0
+        for lesson in module.lessons_list:
+            lesson.is_completed = lesson in completed_lessons
+            if lesson.is_completed:
+                module.completed_count += 1
+        module.total_lessons = module.lessons_list.count()
+        module.progress_percentage = (module.completed_count / module.total_lessons * 100) if module.total_lessons > 0 else 0
     
-    # Get viewed material IDs
-    viewed_material_ids = ContentView.objects.filter(
-        user=request.user,
+    # Get assignments
+    from courses.models import Assignment
+    assignments = Assignment.objects.filter(course=course, is_active=True).order_by('-created_at')[:5]
+    
+    # Get quizzes
+    from quizzes.models import Quiz
+    quizzes = Quiz.objects.filter(
         course=course,
-        content_type='material'
-    ).values_list('content_id', flat=True)
+        is_active=True,
+        is_placement_test=False
+    ).order_by('-created_at')[:5]
     
-    # Mark materials as new if created after last login and not viewed
-    for material in all_materials:
-        material.is_new = (
-            material.created_at > last_login and 
-            material.id not in viewed_material_ids
-        )
+    # Get announcements
+    announcements = course.announcements.filter(is_active=True).order_by('-created_at')[:3]
     
-    # Count new materials
-    new_materials_count = sum(1 for m in all_materials if getattr(m, 'is_new', False))
-    
-    # ===== ASSIGNMENTS SECTION =====
-    # Get assignments - ONLY SHOW ASSIGNMENTS WITH FUTURE DUE DATES
-    all_assignments = course.assignments.filter(
-        status='published',
-        due_date__gt=now  # Only assignments with future due dates
-    ).order_by('-due_date')
-    assignments_count = all_assignments.count()
-    
-    # Get viewed assignment IDs
-    viewed_assignment_ids = ContentView.objects.filter(
-        user=request.user,
-        course=course,
-        content_type='assignment'
-    ).values_list('content_id', flat=True)
-    
-    # Mark assignments as new and add past due status
-    for assignment in all_assignments:
-        assignment.is_new = (
-            assignment.created_at > last_login and 
-            assignment.id not in viewed_assignment_ids
-        )
-        assignment.is_past_due = assignment.due_date <= now
-    
-    # Count new assignments
-    new_assignments_count = sum(1 for a in all_assignments if getattr(a, 'is_new', False))
-    
-    # Get assignment submissions for this user
-    assignment_submissions = AssignmentSubmission.objects.filter(
-        student=request.user,
-        assignment__course=course
-    ).select_related('assignment')
-    
-    # Create submissions dictionary for template
-    submissions_dict = {}
-    for submission in assignment_submissions:
-        submissions_dict[submission.assignment_id] = submission
-    
-    # ===== QUIZZES SECTION =====
-    # Get quizzes - ONLY SHOW AVAILABLE QUIZZES (not past deadline)
-    initial_quizzes = Quiz.objects.filter(course=course, is_active=True).order_by('-created_at')
-    
-    # Filter out quizzes that have passed their deadline
-    available_quiz_ids = []
-    for quiz in initial_quizzes:
-        # Include quiz if:
-        # 1. No deadline set (always available)
-        # 2. Deadline hasn't passed yet
-        # 3. Deadline passed but late submission allowed and still within grace period
-        if not hasattr(quiz, 'available_until') or not quiz.available_until:
-            # No deadline, always available
-            available_quiz_ids.append(quiz.id)
-        elif quiz.available_until > now:
-            # Deadline hasn't passed
-            available_quiz_ids.append(quiz.id)
-        elif (hasattr(quiz, 'late_submission_allowed') and 
-              quiz.late_submission_allowed and
-              hasattr(quiz, 'is_late_submission_allowed_now')):
-            # Check if still within late submission period
-            try:
-                if quiz.is_late_submission_allowed_now():
-                    available_quiz_ids.append(quiz.id)
-            except Exception:
-                # If method fails, don't include quiz
-                pass
-    
-    # Get the filtered queryset of available quizzes
-    all_quizzes = Quiz.objects.filter(
-        id__in=available_quiz_ids, 
-        course=course
-    ).order_by('-created_at')
-    quizzes_count = all_quizzes.count()
-    
-    # Get viewed quiz IDs
-    viewed_quiz_ids = ContentView.objects.filter(
-        user=request.user,
-        course=course,
-        content_type='quiz'
-    ).values_list('content_id', flat=True)
-    
-    # Mark quizzes as new
-    for quiz in all_quizzes:
-        quiz.is_new = (
-            quiz.created_at > last_login and 
-            quiz.id not in viewed_quiz_ids
-        )
-    
-    # Count new quizzes
-    new_quizzes_count = sum(1 for q in all_quizzes if getattr(q, 'is_new', False))
-    
-    # Get quiz attempts for this user
-    quiz_attempts = QuizAttempt.objects.filter(
-        student=request.user,
-        quiz__in=all_quizzes
-    ).select_related('quiz')
-    
-    # Create attempts dictionary for template
-    attempts_dict = {}
-    for attempt in quiz_attempts:
-        attempts_dict[attempt.quiz_id] = attempt
-    
-    # ===== PAGINATION =====
-    # Pagination for materials
-    materials_paginator = Paginator(all_materials, 10)
-    materials_page = request.GET.get('materials_page', 1)
-    
-    try:
-        materials = materials_paginator.page(materials_page)
-    except PageNotAnInteger:
-        materials = materials_paginator.page(1)
-    except EmptyPage:
-        materials = materials_paginator.page(materials_paginator.num_pages)
-    
-    # Pagination for assignments
-    assignments_paginator = Paginator(all_assignments, 5)
-    assignments_page = request.GET.get('assignments_page', 1)
-    
-    try:
-        assignments = assignments_paginator.page(assignments_page)
-    except PageNotAnInteger:
-        assignments = assignments_paginator.page(1)
-    except EmptyPage:
-        assignments = assignments_paginator.page(assignments_paginator.num_pages)
-    
-    # Pagination for quizzes
-    quizzes_paginator = Paginator(all_quizzes, 5)
-    quizzes_page = request.GET.get('quizzes_page', 1)
-    
-    try:
-        quizzes = quizzes_paginator.page(quizzes_page)
-    except PageNotAnInteger:
-        quizzes = quizzes_paginator.page(1)
-    except EmptyPage:
-        quizzes = quizzes_paginator.page(quizzes_paginator.num_pages)
-    
-    # ===== PROGRESS CALCULATION =====
-    total_items = materials_count + assignments_count + quizzes_count
-    completed_items = 0
-    
-    # Count completed assignments
-    completed_items += assignment_submissions.filter(status='graded').count()
-    
-    # Count completed quizzes
-    completed_items += quiz_attempts.filter(completed=True).count()
-    
-    # Update progress if needed
-    if total_items > 0:
-        progress_percentage = int((completed_items / total_items) * 100)
-        if progress_percentage != progress.progress_percentage:
-            progress.progress_percentage = progress_percentage
-            
-            # Mark as completed if 100%
-            if progress_percentage == 100 and progress.status != 'completed':
-                progress.status = 'completed'
-                progress.completed_at = timezone.now()
-            
-            progress.save()
-    
-    # ===== TEMPLATE CONTEXT =====
     context = {
         'course': course,
-        'progress': progress,
-        'is_organization_student': is_organization_student,
-        
-        # Materials
-        'materials': materials,
-        'materials_paginator': materials_paginator,
-        'materials_count': materials_count,
-        'new_materials_count': new_materials_count,
-        
-        # Assignments
+        'course_progress': course_progress,
+        'modules': modules,
         'assignments': assignments,
-        'assignments_paginator': assignments_paginator,
-        'assignments_count': assignments_count,
-        'new_assignments_count': new_assignments_count,
-        'submissions_dict': submissions_dict,
-        
-        # Quizzes
         'quizzes': quizzes,
-        'quizzes_paginator': quizzes_paginator,
-        'quizzes_count': quizzes_count,
-        'new_quizzes_count': new_quizzes_count,
-        'attempts_dict': attempts_dict
+        'announcements': announcements,
+        'completed_lessons': completed_lessons,
+        'is_organization_student': is_organization_student,
+        'course_approval': course_approval,
     }
     
     return render(request, 'courses/student_course_dashboard.html', context)

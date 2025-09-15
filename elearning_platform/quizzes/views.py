@@ -11,8 +11,11 @@ import logging
 from datetime import timedelta
 from django.urls import reverse
 from django.forms import inlineformset_factory
+from django.conf import settings
+from quizzes.models import Quiz, QuizAttempt, QuizQuestion, QuizAnswer
 
-logger = logging.getLogger(__name__)
+
+
 
 from .models import (
     Quiz, Question, Choice, QuizAttempt, QuizAnswer, QuizQuestion,
@@ -24,6 +27,9 @@ from .forms import (
 )
 from courses.models import Course, ContentView
 from accounts.models import PaymentProof, StudentProfile
+
+logger = logging.getLogger(__name__)
+
 
 # Helper Functions
 def get_quiz_questions(quiz):
@@ -1098,91 +1104,104 @@ def take_quiz(request, attempt_id):
 
 @login_required
 def quiz_results(request, attempt_id):
-    """View to show quiz results after completion"""
-    logger.debug(f"Accessing quiz_results for attempt_id: {attempt_id}")
-    
+    """
+    Display quiz results after completion.
+    UPDATED: Now updates course-specific placement test completion.
+    """
+    # Get the quiz attempt
     try:
-        # Check if the user is a teacher or admin
-        is_teacher_admin = request.user.user_type == 'teacher' or request.user.is_staff or request.user.is_superuser
-        
-        if is_teacher_admin:
-            # Teachers and admins can view any attempt
-            attempt = get_object_or_404(QuizAttempt, id=attempt_id)
-            
-            # Check if teacher is assigned to the student who made this attempt
-            if request.user.user_type == 'teacher' and not request.user.is_staff:
-                student_ids = StudentProfile.objects.filter(
-                    assigned_teacher=request.user
-                ).values_list('user_id', flat=True)
-                
-                if attempt.student.id not in student_ids:
-                    messages.error(request, "You don't have permission to view this student's quiz results.")
-                    return redirect('quiz_list')
+        attempt = QuizAttempt.objects.select_related('quiz', 'quiz__course').get(
+            Q(id=attempt_id) & 
+            (Q(student=request.user) | Q(user=request.user))
+        )
+    except QuizAttempt.DoesNotExist:
+        # Check if user is teacher/admin viewing student's attempt
+        if request.user.user_type in ['teacher', 'admin']:
+            attempt = get_object_or_404(
+                QuizAttempt.objects.select_related('quiz', 'quiz__course'),
+                id=attempt_id
+            )
+            is_teacher_admin = True
         else:
-            # Regular students can only view their own attempts
-            attempt = get_object_or_404(QuizAttempt, id=attempt_id, student=request.user)
-        
-        if not attempt:
             messages.error(request, "Quiz attempt not found.")
             return redirect('student_quiz_list')
+    else:
+        is_teacher_admin = False
+    
+    quiz = attempt.quiz
+    
+    # Check if the attempt is completed
+    is_completed = attempt.completed or attempt.status == 'completed'
+    
+    if not is_completed and not is_teacher_admin:
+        messages.warning(request, "This quiz attempt is not yet completed.")
+        return redirect('take_quiz', quiz_id=quiz.id)
+    
+    # Get all questions and answers
+    questions = QuizQuestion.objects.filter(quiz=quiz).order_by('order')
+    
+    # Get student's answers
+    answers = QuizAnswer.objects.filter(
+        quiz_attempt=attempt
+    ).select_related('question')
+    
+    # Create a dictionary for easy lookup
+    answer_dict = {answer.question_id: answer for answer in answers}
+    
+    # Calculate score if not already calculated
+    total_questions = questions.count()
+    correct_answers = 0
+    points_earned = 0
+    total_possible = 0
+    
+    for question in questions:
+        student_answer = answer_dict.get(question.id)
+        total_possible += question.points
+        
+        if student_answer and student_answer.is_correct:
+            correct_answers += 1
+            points_earned += question.points
+    
+    # Calculate percentage
+    if total_possible > 0:
+        accuracy_percentage = (points_earned / total_possible) * 100
+    else:
+        accuracy_percentage = 0
+    
+    # Update attempt score if needed
+    if attempt.score != accuracy_percentage:
+        attempt.score = accuracy_percentage
+        attempt.save()
+    
+    # For placement tests, handle level determination and course-specific updates
+    beginner_percentage = 0
+    intermediate_percentage = 0
+    advanced_percentage = 0
+    
+    if quiz.is_placement_test:
+        try:
+            # Calculate percentages for each level and determine new level
+            if accuracy_percentage < 40:
+                new_level = 'beginner'
+                beginner_percentage = 100
+                intermediate_percentage = 0
+                advanced_percentage = 0
+            elif accuracy_percentage < 75:
+                new_level = 'intermediate'
+                beginner_percentage = 100
+                intermediate_percentage = accuracy_percentage
+                advanced_percentage = 0
+            else:
+                new_level = 'advanced'
+                beginner_percentage = 100
+                intermediate_percentage = 100
+                advanced_percentage = (accuracy_percentage - 75) * 4  # Scale to 100
             
-        logger.debug(f"Found attempt for quiz: {attempt.quiz.title}")
-        quiz = attempt.quiz
-        
-        # If quiz is not completed yet, redirect to continue
-        is_completed = attempt.completed or attempt.status == 'completed'
-        if not is_completed and request.user == attempt.student:
-            logger.debug("Attempt not completed, redirecting to take_quiz")
-            return redirect('take_quiz', attempt_id=attempt.id)
-        
-        # Ensure both status and completed flags are set correctly
-        if is_completed and (attempt.status != 'completed' or not attempt.completed):
-            attempt.status = 'completed'
-            attempt.completed = True
-            attempt.save()
-            logger.debug("Updated attempt status to completed")
-        
-        # Get all answers for this attempt
-        answers = attempt.get_answers()
-        logger.debug(f"Found {answers.count()} answers for attempt")
-        
-        # Calculate statistics for the results page
-        total_questions = answers.count()
-        correct_answers = answers.filter(is_correct=True).count()
-        
-        # Calculate points
-        points_earned = answers.aggregate(total=Sum('points_earned'))['total'] or 0
-        total_possible = quiz.get_total_points()
-        
-        if total_questions > 0:
-            accuracy_percentage = int((correct_answers / total_questions) * 100)
-        else:
-            accuracy_percentage = 0
-        
-        # For placement tests, show the detailed score breakdown
-        beginner_percentage = 0
-        intermediate_percentage = 0
-        advanced_percentage = 0
-        
-        if quiz.is_placement_test:
-            try:
-                # Calculate percentages for each level and determine new level
-                if accuracy_percentage < 40:
-                    new_level = 'beginner'
-                    beginner_percentage = 100
-                elif accuracy_percentage < 75:
-                    new_level = 'intermediate'
-                    beginner_percentage = 100
-                    intermediate_percentage = accuracy_percentage
-                else:
-                    new_level = 'advanced'
-                    beginner_percentage = 100
-                    intermediate_percentage = 100
-                    advanced_percentage = (accuracy_percentage - 75) * 4  # Scale to 100
-                    
-                # Update the student's proficiency level in their profile
-                if is_completed and request.user == attempt.student:
-                    from accounts.models import StudentProfile
+            # Update the student's proficiency level in their profile
+            if is_completed and request.user == attempt.student:
+                from accounts.models import StudentProfile, CourseApproval
+                
+                try:
                     student_profile = StudentProfile.objects.get(user=request.user)
                     old_level = student_profile.proficiency_level
                     
@@ -1190,12 +1209,45 @@ def quiz_results(request, attempt_id):
                     attempt.result = new_level
                     attempt.save()
                     
-                    # Update student profile
+                    # Update student profile level
                     student_profile.proficiency_level = new_level
                     student_profile.save()
                     logger.debug(f"Updated student proficiency level from '{old_level}' to '{new_level}'")
                     
-                    # UPDATED: Create/update monthly subscription after placement test completion
+                    # Update CourseApproval for this specific course
+                    try:
+                        course_approval = CourseApproval.objects.get(
+                            student=request.user,
+                            course=quiz.course
+                        )
+                        course_approval.placement_test_completed = True
+                        course_approval.placement_test_completion_date = attempt.completed_at or timezone.now()
+                        course_approval.placement_test_score = accuracy_percentage
+                        course_approval.placement_test_level = new_level
+                        
+                        # For organization students, activate subscription automatically
+                        if course_approval.is_organization_student:
+                            course_approval.is_subscription_active = True
+                            course_approval.subscription_start_date = timezone.now()
+                        
+                        course_approval.save()
+                        logger.debug(f"Updated CourseApproval for {request.user.username} - Course: {quiz.course.title}")
+                        
+                    except CourseApproval.DoesNotExist:
+                        logger.error(f"CourseApproval not found for {request.user.username} - Course: {quiz.course.title}")
+                        # Create CourseApproval if it doesn't exist (edge case)
+                        CourseApproval.objects.create(
+                            student=request.user,
+                            course=quiz.course,
+                            is_placement_test_paid=True,
+                            placement_test_completed=True,
+                            placement_test_completion_date=attempt.completed_at or timezone.now(),
+                            placement_test_score=accuracy_percentage,
+                            placement_test_level=new_level
+                        )
+                        logger.info(f"Created CourseApproval for {request.user.username} - Course: {quiz.course.title}")
+                    
+                    # Create/update monthly subscription after placement test completion
                     subscription_created = False
                     subscription = None
                     try:
@@ -1245,49 +1297,13 @@ def quiz_results(request, attempt_id):
                             "Please contact support."
                         )
                     
-                    # Send placement test completion notifications
-                    # Only send notifications if the level was actually determined and this is the first completion
-                    if new_level and (old_level != new_level or old_level is None):
-                        logger.debug(f"Sending placement test notifications for level change: {old_level} -> {new_level}")
-                        
-                        # Send notification to student about their level and monthly price
-                        try:
-                            from notifications.student_notifications import placement_test_results_notification
-                            from django.conf import settings
-                            if hasattr(settings, 'SITE_URL'):
-                                placement_test_results_notification(request.user, attempt)
-                                logger.debug(f"✅ Sent placement test results notification to student: {request.user.email}")
-                            else:
-                                logger.warning("SITE_URL not configured - cannot send student notification")
-                        except Exception as e:
-                            logger.error(f"❌ Failed to send student placement test notification: {e}")
-                        
-                        # Send notification to admin about placement test completion
-                        try:
-                            from notifications.admin_notifications import placement_test_completion_notification
-                            from django.conf import settings
-                            if hasattr(settings, 'SITE_URL'):
-                                placement_test_completion_notification(request.user, attempt)
-                                logger.debug(f"✅ Sent placement test completion notification to admin")
-                            else:
-                                logger.warning("SITE_URL not configured - cannot send admin notification")
-                        except Exception as e:
-                            logger.error(f"❌ Failed to send admin placement test notification: {e}")
-                        
-                        # Send notification to assigned teacher (if any)
-                        try:
-                            if hasattr(request.user, 'student_profile') and request.user.student_profile.assigned_teacher:
-                                from notifications.teacher_notifications import placement_test_results_teacher_notification
-                                from django.conf import settings
-                                if hasattr(settings, 'SITE_URL'):
-                                    placement_test_results_teacher_notification(request.user, attempt)
-                                    logger.debug(f"✅ Sent placement test results notification to teacher: {request.user.student_profile.assigned_teacher.email}")
-                                else:
-                                    logger.warning("SITE_URL not configured - cannot send teacher notification")
-                            else:
-                                logger.debug("No assigned teacher found - skipping teacher notification")
-                        except Exception as e:
-                            logger.error(f"❌ Failed to send teacher placement test notification: {e}")
+                    # Send notifications
+                    try:
+                        # Send placement test results notification to student
+                        from notifications.student_notifications import placement_test_results_notification
+                        if hasattr(settings, 'SITE_URL'):
+                            placement_test_results_notification(request.user, attempt)
+                            logger.debug(f"✅ Sent placement test results notification to {request.user.email}")
                         
                         # Send level advancement notification if level changed (not first time)
                         if old_level and old_level != new_level and subscription:
@@ -1297,55 +1313,61 @@ def quiz_results(request, attempt_id):
                                 logger.debug(f"✅ Sent level advancement notice for {old_level} -> {new_level}")
                             except Exception as e:
                                 logger.error(f"❌ Failed to send level advancement notice: {e}")
-                                
-                    else:
-                        logger.debug(f"No notifications sent - level unchanged or invalid: old='{old_level}', new='{new_level}'")
                         
-            except Exception as e:
-                logger.error(f"Error calculating level percentages or updating profile: {str(e)}")
-        
-        return render(request, 'quizzes/quiz_results.html', {
-            'attempt': attempt,
-            'quiz': quiz,
-            'answers': answers,
-            'total_questions': total_questions,
-            'correct_answers': correct_answers,
-            'accuracy_percentage': accuracy_percentage,
-            'beginner_percentage': beginner_percentage,
-            'intermediate_percentage': intermediate_percentage,
-            'advanced_percentage': advanced_percentage,
-            'points_earned': points_earned,
-            'total_possible': total_possible,
-            'is_placement_test': quiz.is_placement_test,
-            'is_teacher_view': is_teacher_admin
-        })
-        
-    except Exception as e:
-        logger.error(f"Error in quiz_results: {str(e)}", exc_info=True)
-        messages.error(request, f"There was an error loading your quiz results: {str(e)}")
-        # Try to at least show a basic result page without the answers
-        try:
-            if 'attempt' in locals() and attempt:
-                return render(request, 'quizzes/quiz_results.html', {
-                    'attempt': attempt,
-                    'quiz': getattr(attempt, 'quiz', None),
-                    'answers': [],
-                    'total_questions': 0,
-                    'correct_answers': 0,
-                    'accuracy_percentage': 0,
-                    'points_earned': 0,
-                    'total_possible': 0,
-                    'is_placement_test': getattr(attempt, 'quiz', None) and getattr(attempt.quiz, 'is_placement_test', False),
-                    'error_message': f"Could not load all quiz data: {str(e)}",
-                    'is_teacher_view': is_teacher_admin
-                })
-        except Exception as inner_e:
-            logger.error(f"Fallback error in quiz_results: {str(inner_e)}", exc_info=True)
-            
-        if is_teacher_admin:
-            return redirect('quiz_list')
-        else:
-            return redirect('student_dashboard')
+                        # Notify admin about placement test completion
+                        from notifications.admin_notifications import placement_test_completion_notification
+                        if hasattr(settings, 'SITE_URL'):
+                            placement_test_completion_notification(request.user, attempt)
+                            logger.debug(f"✅ Sent placement test completion notification to admin")
+                        
+                        # Notify teacher if assigned
+                        if hasattr(request.user, 'student_profile') and student_profile.assigned_teacher:
+                            from notifications.teacher_notifications import placement_test_results_teacher_notification
+                            if hasattr(settings, 'SITE_URL'):
+                                placement_test_results_teacher_notification(request.user, attempt)
+                                logger.debug(f"✅ Sent placement test results notification to teacher")
+                        
+                    except Exception as e:
+                        logger.error(f"Failed to send notifications: {e}")
+                        # Don't fail the whole process due to notification errors
+                    
+                except StudentProfile.DoesNotExist:
+                    logger.error(f"StudentProfile not found for user: {request.user.username}")
+                    messages.error(request, "Student profile not found. Please contact support.")
+                    
+        except Exception as e:
+            logger.error(f"Error processing placement test results: {str(e)}")
+            messages.error(request, "An error occurred while processing your results. Please contact support.")
+    
+    # Prepare context for rendering
+    context = {
+        'attempt': attempt,
+        'quiz': quiz,
+        'answers': answers,
+        'total_questions': total_questions,
+        'correct_answers': correct_answers,
+        'accuracy_percentage': accuracy_percentage,
+        'beginner_percentage': beginner_percentage,
+        'intermediate_percentage': intermediate_percentage,
+        'advanced_percentage': advanced_percentage,
+        'points_earned': points_earned,
+        'total_possible': total_possible,
+        'is_placement_test': quiz.is_placement_test,
+        'is_teacher_view': is_teacher_admin,
+        'questions': questions,
+        'answer_dict': answer_dict,
+    }
+    
+    # Add additional context for placement tests
+    if quiz.is_placement_test and attempt.result:
+        context['placement_level'] = attempt.result
+        context['level_description'] = {
+            'beginner': 'You have been placed at the Beginner level. This is perfect for building a strong foundation.',
+            'intermediate': 'You have been placed at the Intermediate level. You\'ll work on developing more advanced skills.',
+            'advanced': 'You have been placed at the Advanced level. You\'ll focus on mastering complex concepts.',
+        }.get(attempt.result, '')
+    
+    return render(request, 'quizzes/quiz_results.html', context)
 
 @login_required
 def quiz_review(request, attempt_id):

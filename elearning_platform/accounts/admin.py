@@ -275,14 +275,14 @@ if HAS_COURSE_ASSIGNMENT:
 if HAS_COURSE_APPROVAL:
     @admin.register(CourseApproval)
     class CourseApprovalAdmin(admin.ModelAdmin):
-        list_display = ['student_name', 'course_or_placement', 'is_placement_test_paid', 'payment_amount', 'approved_by', 'approval_date']
+        list_display = ['student_name', 'course_or_placement', 'is_placement_test_paid', 'approved_by', 'approval_date']
         list_filter = ['is_placement_test_paid', 'approval_date', 'course', 'approved_by']
-        
-        # Add enhanced field if it exists
+    
+    # Add enhanced field if it exists
         if hasattr(CourseApproval, 'is_organization_student'):
             list_display.insert(3, 'is_organization_student')
             list_filter.insert(1, 'is_organization_student')
-        
+    
         search_fields = ['student__first_name', 'student__last_name', 'student__email', 'course__title', 'payment_reference']
         readonly_fields = ['approval_date']
         date_hierarchy = 'approval_date'

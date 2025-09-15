@@ -3864,3 +3864,249 @@ Traceback (most recent call last):
     )
 django.template.exceptions.TemplateSyntaxError: Invalid block tag on line 1088: 'endblock'. Did you forget to register or load this tag?
 ERROR 2025-09-13 01:32:55,302 basehttp 15432 16116 "GET / HTTP/1.1" 500 10296
+ERROR 2025-09-15 12:50:23,808 log 12688 10680 Internal Server Error: /accounts/dashboard/student/
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\accounts\views.py", line 176, in student_dashboard
+    from courses.models import Course, CourseProgress, CoursePeriod
+ImportError: cannot import name 'CoursePeriod' from 'courses.models' (D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\courses\models.py)
+ERROR 2025-09-15 12:50:23,855 basehttp 12688 10680 "GET /accounts/dashboard/student/ HTTP/1.1" 500 10296
+ERROR 2025-09-15 13:02:26,336 log 18108 17376 Internal Server Error: /quizzes/1/questions/edit/
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+psycopg2.errors.UndefinedTable: relation "quizzes_quizquestion" does not exist
+LINE 1: ...s") AS "total" FROM "quizzes_question" INNER JOIN "quizzes_q...
+                                                             ^
+
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\quizzes\views.py", line 195, in edit_quiz_questions
+    total_points = existing_questions.aggregate(total=Sum('points'))['total'] or 0
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\db\models\query.py", line 588, in aggregate
+    return self.query.chain().get_aggregation(self.db, kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\db\models\sql\query.py", line 626, in get_aggregation
+    result = compiler.execute_sql(SINGLE)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\db\models\sql\compiler.py", line 1623, in execute_sql
+    cursor.execute(sql, params)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\db\backends\utils.py", line 79, in execute
+    return self._execute_with_wrappers(
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        sql, params, many=False, executor=self._execute
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\db\backends\utils.py", line 92, in _execute_with_wrappers
+    return executor(sql, params, many, context)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\db\backends\utils.py", line 100, in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\db\utils.py", line 91, in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+django.db.utils.ProgrammingError: relation "quizzes_quizquestion" does not exist
+LINE 1: ...s") AS "total" FROM "quizzes_question" INNER JOIN "quizzes_q...
+                                                             ^
+
+ERROR 2025-09-15 13:02:26,397 basehttp 18108 17376 "GET /quizzes/1/questions/edit/ HTTP/1.1" 500 10296
+ERROR 2025-09-15 13:07:33,866 log 15036 20064 Internal Server Error: /quizzes/1/questions/edit/
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+psycopg2.errors.UndefinedTable: relation "quizzes_quizquestion" does not exist
+LINE 1: ...s") AS "total" FROM "quizzes_question" INNER JOIN "quizzes_q...
+                                                             ^
+
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\quizzes\views.py", line 195, in edit_quiz_questions
+    total_points = existing_questions.aggregate(total=Sum('points'))['total'] or 0
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\db\models\query.py", line 588, in aggregate
+    return self.query.chain().get_aggregation(self.db, kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\db\models\sql\query.py", line 626, in get_aggregation
+    result = compiler.execute_sql(SINGLE)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\db\models\sql\compiler.py", line 1623, in execute_sql
+    cursor.execute(sql, params)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\db\backends\utils.py", line 79, in execute
+    return self._execute_with_wrappers(
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        sql, params, many=False, executor=self._execute
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\db\backends\utils.py", line 92, in _execute_with_wrappers
+    return executor(sql, params, many, context)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\db\backends\utils.py", line 100, in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\db\utils.py", line 91, in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+django.db.utils.ProgrammingError: relation "quizzes_quizquestion" does not exist
+LINE 1: ...s") AS "total" FROM "quizzes_question" INNER JOIN "quizzes_q...
+                                                             ^
+
+ERROR 2025-09-15 13:07:33,876 basehttp 15036 20064 "GET /quizzes/1/questions/edit/ HTTP/1.1" 500 10296
+ERROR 2025-09-15 13:08:05,294 log 15036 16892 Internal Server Error: /quizzes/list/
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+psycopg2.errors.UndefinedTable: relation "quizzes_quizquestion" does not exist
+LINE 1: SELECT COUNT(*) AS "__count" FROM "quizzes_quizquestion" WHE...
+                                          ^
+
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\quizzes\views.py", line 97, in quiz_list
+    return render(request, 'quizzes/quiz_list.html', {
+        'quizzes': quizzes
+    })
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\shortcuts.py", line 25, in render
+    content = loader.render_to_string(template_name, context, request, using=using)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader.py", line 62, in render_to_string
+    return template.render(context, request)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\backends\django.py", line 107, in render
+    return self.template.render(context)
+           ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 171, in render
+    return self._render(context)
+           ~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 163, in _render
+    return self.nodelist.render(context)
+           ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 1016, in render
+    return SafeString("".join([node.render_annotated(context) for node in self]))
+                               ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 977, in render_annotated
+    return self.render(context)
+           ~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 159, in render
+    return compiled_parent._render(context)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 163, in _render
+    return self.nodelist.render(context)
+           ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 1016, in render
+    return SafeString("".join([node.render_annotated(context) for node in self]))
+                               ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 977, in render_annotated
+    return self.render(context)
+           ~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader_tags.py", line 65, in render
+    result = block.nodelist.render(context)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 1016, in render
+    return SafeString("".join([node.render_annotated(context) for node in self]))
+                               ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 977, in render_annotated
+    return self.render(context)
+           ~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 327, in render
+    return nodelist.render(context)
+           ~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 1016, in render
+    return SafeString("".join([node.render_annotated(context) for node in self]))
+                               ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 977, in render_annotated
+    return self.render(context)
+           ~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\defaulttags.py", line 243, in render
+    nodelist.append(node.render_annotated(context))
+                    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 977, in render_annotated
+    return self.render(context)
+           ~~~~~~~~~~~^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 1075, in render
+    output = self.filter_expression.resolve(context)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 722, in resolve
+    obj = self.var.resolve(context)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 854, in resolve
+    value = self._resolve_lookup(context)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\base.py", line 925, in _resolve_lookup
+    current = current()
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\quizzes\models.py", line 101, in get_question_count
+    through_count = self.quiz_questions.count()
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\db\models\manager.py", line 87, in manager_method
+    return getattr(self.get_queryset(), name)(*args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\db\models\query.py", line 604, in count
+    return self.query.get_count(using=self.db)
+           ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\db\models\sql\query.py", line 644, in get_count
+    return obj.get_aggregation(using, {"__count": Count("*")})["__count"]
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\db\models\sql\query.py", line 626, in get_aggregation
+    result = compiler.execute_sql(SINGLE)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\db\models\sql\compiler.py", line 1623, in execute_sql
+    cursor.execute(sql, params)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\db\backends\utils.py", line 79, in execute
+    return self._execute_with_wrappers(
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        sql, params, many=False, executor=self._execute
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\db\backends\utils.py", line 92, in _execute_with_wrappers
+    return executor(sql, params, many, context)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\db\backends\utils.py", line 100, in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\db\utils.py", line 91, in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+django.db.utils.ProgrammingError: relation "quizzes_quizquestion" does not exist
+LINE 1: SELECT COUNT(*) AS "__count" FROM "quizzes_quizquestion" WHE...
+                                          ^
+
+ERROR 2025-09-15 13:08:05,408 basehttp 15036 16892 "GET /quizzes/list/ HTTP/1.1" 500 10296

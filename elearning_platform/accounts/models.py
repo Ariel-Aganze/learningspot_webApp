@@ -209,37 +209,74 @@ class StudentProfile(models.Model):
     
 
 class CourseApproval(models.Model):
-    """Model for course and placement test approvals"""
+    """
+    Model to track course-specific approvals for placement tests and subscriptions.
+    UPDATED: Now tracks placement test approval PER COURSE instead of globally.
+    """
     student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='course_approvals')
-    course = models.ForeignKey('courses.Course', on_delete=models.CASCADE, null=True, blank=True)
+    course = models.ForeignKey('courses.Course', on_delete=models.CASCADE, null=False, blank=False)
+    
+    # Placement test payment tracking (per course)
     is_placement_test_paid = models.BooleanField(default=False)
+    placement_test_payment_date = models.DateTimeField(null=True, blank=True)
+    placement_test_payment_amount = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    placement_test_payment_reference = models.CharField(max_length=100, blank=True, null=True)
+    
+    # Placement test completion tracking (per course)
+    placement_test_completed = models.BooleanField(default=False)
+    placement_test_completion_date = models.DateTimeField(null=True, blank=True)
+    placement_test_score = models.FloatField(null=True, blank=True)
+    placement_test_level = models.CharField(max_length=20, choices=[
+        ('beginner', 'Beginner'),
+        ('intermediate', 'Intermediate'),
+        ('advanced', 'Advanced'),
+    ], null=True, blank=True)
+    
+    # Subscription payment tracking (per course)
+    is_subscription_active = models.BooleanField(default=False)
+    subscription_start_date = models.DateTimeField(null=True, blank=True)
+    subscription_end_date = models.DateTimeField(null=True, blank=True)
+    
+    # General fields
     approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='approvals_given')
     approval_date = models.DateTimeField(auto_now_add=True)
-    payment_amount = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
-    payment_reference = models.CharField(max_length=100, blank=True, null=True)
-    
-    # New field for organization-based approvals
     is_organization_student = models.BooleanField(default=False, help_text="Student has free access through organization")
     
+    # Additional tracking - with null=True to avoid migration issues
+    created_at = models.DateTimeField(auto_now_add=True, null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True, null=True, blank=True)
+    
     def __str__(self):
-        if self.course:
-            return f"{self.student} - {self.course}"
-        else:
-            return f"{self.student} - Placement Test"
+        return f"{self.student.get_full_name() or self.student.username} - {self.course.title}"
+    
+    def can_take_placement_test(self):
+        """Check if student can take placement test for this course"""
+        return self.is_placement_test_paid and not self.placement_test_completed
+    
+    def can_access_course(self):
+        """Check if student can access course content"""
+        # Organization students with placement test completed can access
+        if self.is_organization_student and self.placement_test_completed:
+            return True
+        # Regular students need both placement test completed and active subscription
+        return self.placement_test_completed and self.is_subscription_active
     
     def save(self, *args, **kwargs):
-        # Check if student belongs to an organization
-        if hasattr(self.student, 'student_profile') and self.student.student_profile.organization:
-            self.is_organization_student = True
-            if self.student.student_profile.organization.is_subscription_active:
-                self.is_placement_test_paid = True
-                if self.payment_amount is None:
-                    self.payment_amount = 0.00
+        # Auto-approve placement test payment for organization students
+        if self.is_organization_student and not self.is_placement_test_paid:
+            self.is_placement_test_paid = True
+            self.placement_test_payment_date = timezone.now()
+            self.placement_test_payment_amount = 0.00
+            if not self.placement_test_payment_reference:
+                self.placement_test_payment_reference = f'ORG_FREE_{self.course.id}'
+        
         super().save(*args, **kwargs)
-            
+    
     class Meta:
         verbose_name = "Course Approval"
         verbose_name_plural = "Course Approvals"
+        unique_together = ['student', 'course']  # One approval per student per course
+        ordering = ['-approval_date']  # Changed from created_at to approval_date since it always exists
 
 class TeacherCourse(models.Model):
     """Model to track which courses a teacher can teach"""

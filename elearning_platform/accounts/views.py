@@ -159,52 +159,52 @@ def login_view(request):
     
     return render(request, 'accounts/login.html', {'form': form})
 
-
 @login_required
 def student_dashboard(request):
     """
-    Enhanced student dashboard that handles both organization and regular students
+    Student dashboard showing enrolled courses and their status.
+    FIXED: Corrected imports and removed deprecated references.
     """
-    from django.utils import timezone
-    from courses.models import CourseProgress
-    
     if request.user.user_type != 'student':
-        messages.error(request, "Access denied. This page is for students only.")
+        messages.error(request, 'Access denied. Student account required.')
         return redirect('home')
     
-    student_profile = StudentProfile.objects.get(user=request.user)
+    # Import from correct modules
+    from accounts.models import StudentProfile, CourseApproval, StudentCourseAssignment, PaymentProof, CoursePeriod
+    from courses.models import Course, CourseProgress
     
-    # Import organization models with error handling
     try:
-        from accounts.models import StudentCourseAssignment, CourseApproval
-        HAS_ORGANIZATION_MODELS = True
-    except ImportError:
-        HAS_ORGANIZATION_MODELS = False
+        student_profile = StudentProfile.objects.get(user=request.user)
+    except StudentProfile.DoesNotExist:
+        messages.error(request, 'Student profile not found. Please contact support.')
+        return redirect('home')
     
-    # Initialize variables
-    all_courses = []
-    total_courses = 0
-    active_courses = 0
-    completed_courses = 0
-    avg_progress = 0
-    has_pending_placement_test = False
+    # Get all courses the student is enrolled in
+    enrolled_courses = []
     
-    # Get course periods for regular students
-    course_periods = CoursePeriod.objects.filter(student=request.user)
-    course_period_dict = {period.course_id: period for period in course_periods}
-    ending_soon_periods = [period for period in course_periods if period.is_ending_soon()]
-    
-    # Method 1: Handle Organization Students
-    if HAS_ORGANIZATION_MODELS and student_profile.organization:
-        # Get courses assigned through organization
-        course_assignments = StudentCourseAssignment.objects.filter(
+    # Method 1: Organization courses
+    if student_profile.organization:
+        org_assignments = StudentCourseAssignment.objects.filter(
             student=request.user,
             organization=student_profile.organization,
             is_active=True
         ).select_related('course')
         
-        for assignment in course_assignments:
+        for assignment in org_assignments:
             course = assignment.course
+            
+            # Get or create CourseApproval
+            approval, created = CourseApproval.objects.get_or_create(
+                student=request.user,
+                course=course,
+                defaults={
+                    'is_placement_test_paid': True,
+                    'placement_test_payment_date': timezone.now(),
+                    'is_organization_student': True,
+                    'placement_test_payment_amount': 0.00,
+                    'placement_test_payment_reference': f'ORG_{student_profile.organization.id}_COURSE_{course.id}'
+                }
+            )
             
             # Get course progress
             progress = CourseProgress.objects.filter(
@@ -212,143 +212,171 @@ def student_dashboard(request):
                 course=course
             ).first()
             
-            # Check for placement tests
+            # Check for placement test
             placement_test = course.quizzes.filter(
                 is_placement_test=True,
                 is_active=True
             ).first()
             
-            has_placement_test = bool(placement_test)
-            if has_placement_test and not student_profile.proficiency_level:
-                has_pending_placement_test = True
+            # Determine course status
+            status = 'active'
+            status_message = ''
+            can_access = False
             
-            # Check if access is expired (for organization students, check subscription)
-            access_expired = not assignment.organization.is_subscription_active
-            can_access = assignment.is_active and not access_expired
+            if not approval.placement_test_completed and placement_test:
+                status = 'pending_placement'
+                status_message = 'Take placement test'
+                can_access = False
+            elif approval.placement_test_completed:
+                status = 'active'
+                status_message = 'Access course'
+                can_access = True
             
-            course_data = {
+            enrolled_courses.append({
                 'course': course,
-                'access_type': 'organization',
-                'assignment': assignment,
-                'payment': None,
-                'course_period': None,
+                'type': 'organization',
+                'approval': approval,
                 'progress': progress,
+                'status': status,
+                'status_message': status_message,
                 'can_access': can_access,
-                'access_expired': access_expired,
-                'has_placement_test': has_placement_test,
                 'placement_test': placement_test,
-            }
-            all_courses.append(course_data)
-            
-            # Update counters
-            total_courses += 1
-            if can_access:
-                active_courses += 1
-            if progress and progress.status == 'completed':
-                completed_courses += 1
+                'assignment': assignment,
+            })
     
-    # Method 2: Handle Regular Students (Payment-based)
-    payment_proofs = PaymentProof.objects.filter(user=request.user)
+    # Method 2: Paid courses
+    payment_proofs = PaymentProof.objects.filter(
+        user=request.user,
+        status='approved'
+    ).select_related('course')
     
     for payment in payment_proofs:
         course = payment.course
         
         # Skip if already added as organization course
-        if any(cd['course'].id == course.id for cd in all_courses):
+        if any(ec['course'].id == course.id for ec in enrolled_courses):
             continue
         
+        # Get or create CourseApproval
+        approval, created = CourseApproval.objects.get_or_create(
+            student=request.user,
+            course=course,
+            defaults={
+                'is_placement_test_paid': True,
+                'placement_test_payment_date': payment.processed_at,
+                'placement_test_payment_amount': course.placement_test_price,
+                'placement_test_payment_reference': f'PAYMENT_{payment.id}',
+                'is_organization_student': False
+            }
+        )
+        
         # Get course progress
+        progress = CourseProgress.objects.filter(
+            user=request.user,
+            course=course
+        ).first()
+        
+        # Get subscription if it exists
+        subscription = None
         try:
-            progress = CourseProgress.objects.filter(
-                user=request.user,
-                course=payment.course
+            from subscriptions.models import MonthlySubscription
+            subscription = MonthlySubscription.objects.filter(
+                student=request.user,
+                course=course
             ).first()
-            payment.progress = progress
-        except:
-            payment.progress = None
+        except ImportError:
+            pass
         
-        # Add course period if it exists
-        course_period = course_period_dict.get(payment.course.id)
-        
-        # Check for placement tests
+        # Check for placement test
         placement_test = course.quizzes.filter(
             is_placement_test=True,
             is_active=True
         ).first()
         
-        has_placement_test = bool(placement_test)
-        if (has_placement_test and 
-            payment.status == 'approved' and 
-            not student_profile.proficiency_level):
-            # Only consider courses that are within their access period or don't have a period set
-            if not course_period or (course_period and course_period.is_active()):
-                has_pending_placement_test = True
+        # Determine course status
+        status = 'active'
+        status_message = ''
+        can_access = False
         
-        # Check access status
-        can_access = payment.status == 'approved'
-        access_expired = False
-        if can_access and course_period:
-            access_expired = course_period.is_expired()
-            can_access = can_access and not access_expired
+        if not approval.placement_test_completed and placement_test:
+            status = 'pending_placement'
+            status_message = 'Take placement test'
+            can_access = False
+        elif approval.placement_test_completed and not approval.is_subscription_active:
+            status = 'pending_subscription'
+            status_message = 'Pay subscription'
+            can_access = False
+        elif approval.placement_test_completed and approval.is_subscription_active:
+            status = 'active'
+            status_message = 'Access course'
+            can_access = True
         
-        course_data = {
+        enrolled_courses.append({
             'course': course,
-            'access_type': 'payment',
-            'assignment': None,
-            'payment': payment,
-            'course_period': course_period,
-            'progress': payment.progress,
+            'type': 'paid',
+            'approval': approval,
+            'progress': progress,
+            'subscription': subscription,
+            'status': status,
+            'status_message': status_message,
             'can_access': can_access,
-            'access_expired': access_expired,
-            'has_placement_test': has_placement_test,
             'placement_test': placement_test,
-        }
-        all_courses.append(course_data)
-        
-        # Update counters
-        total_courses += 1
-        if can_access:
-            active_courses += 1
-        if payment.progress and payment.progress.status == 'completed':
-            completed_courses += 1
+            'payment': payment,
+        })
     
-    # Calculate average progress
-    if all_courses:
-        total_progress = 0
-        courses_with_progress = 0
-        for course_data in all_courses:
-            if course_data['progress'] and course_data['can_access']:
-                total_progress += course_data['progress'].progress_percentage
-                courses_with_progress += 1
-        
-        if courses_with_progress > 0:
-            avg_progress = int(total_progress / courses_with_progress)
+    # Get pending payments
+    pending_payments = PaymentProof.objects.filter(
+        user=request.user,
+        status='pending'
+    ).select_related('course')
     
-    # Get upcoming events (if events app is available)
-    upcoming_events = []
-    try:
-        from events.models import Event
-        upcoming_events = Event.objects.filter(
-            students=request.user,
-            start_datetime__gte=timezone.now()
-        ).order_by('start_datetime')[:5]
-    except ImportError:
-        pass
+    # Get rejected payments
+    rejected_payments = PaymentProof.objects.filter(
+        user=request.user,
+        status='rejected'
+    ).select_related('course')
+    
+    # Get course periods for this student
+    course_periods = CoursePeriod.objects.filter(
+        student=request.user
+    ).order_by('-end_date')  # Add ordering to fix pagination warning
+    
+    # Get courses ending soon (within 3 days)
+    ending_soon_periods = [period for period in course_periods if period.is_ending_soon()]
+    
+    # Calculate statistics
+    total_courses = len(enrolled_courses)
+    active_courses = sum(1 for c in enrolled_courses if c['can_access'])
+    pending_placement_tests = sum(1 for c in enrolled_courses if c['status'] == 'pending_placement')
+    pending_subscriptions = sum(1 for c in enrolled_courses if c['status'] == 'pending_subscription')
+    
+    # Get announcements from enrolled courses
+    enrolled_course_ids = [ec['course'].id for ec in enrolled_courses]
+    announcements = []
+    if enrolled_course_ids:
+        from courses.models import Announcement
+        try:
+            announcements = Announcement.objects.filter(
+                course_id__in=enrolled_course_ids,
+                is_active=True
+            ).order_by('-created_at')[:5]
+        except:
+            # Announcement model might not exist
+            pass
     
     context = {
         'student_profile': student_profile,
-        'all_courses': all_courses,
+        'enrolled_courses': enrolled_courses,
+        'pending_payments': pending_payments,
+        'rejected_payments': rejected_payments,
         'total_courses': total_courses,
         'active_courses': active_courses,
-        'completed_courses': completed_courses,
-        'avg_progress': avg_progress,
-        'has_pending_placement_test': has_pending_placement_test,
+        'pending_placement_tests': pending_placement_tests,
+        'pending_subscriptions': pending_subscriptions,
+        'announcements': announcements,
+        'has_organization': bool(student_profile.organization),
         'course_periods': course_periods,
         'ending_soon_periods': ending_soon_periods,
-        'upcoming_events': upcoming_events,
-        
-        # Legacy support for existing templates that might still reference these
-        'payment_proofs': payment_proofs if not student_profile.organization else [],
     }
     
     return render(request, 'accounts/student_dashboard.html', context)
@@ -585,9 +613,13 @@ def admin_dashboard(request):
     # Subscriptions expiring soon (within 7 days)
     expiring_soon_date = today + timedelta(days=7)
     expiring_soon_subscriptions = CoursePeriod.objects.filter(
-        end_date__gte=today,
-        end_date__lte=expiring_soon_date
-    ).select_related('student', 'course')
+        end_date__lte=timezone.now() + timedelta(days=3),
+        end_date__gte=timezone.now()
+    ).order_by('-end_date')
+    # expiring_soon_subscriptions = CoursePeriod.objects.filter(
+    #     end_date__gte=today,
+    #     end_date__lte=expiring_soon_date
+    # ).select_related('student', 'course')
     
     # Subscription statistics
     total_subscriptions = all_subscriptions.count()
@@ -765,11 +797,13 @@ def admin_dashboard(request):
     
     return render(request, 'accounts/admin_dashboard.html', context)
 
+
 @login_required
 @user_passes_test(is_admin)
 def payment_approval(request, payment_id):
     """
-    Handle payment approval or rejection with proper error handling for notifications
+    Handle payment approval or rejection.
+    UPDATED: Now creates course-specific CourseApproval records.
     """
     payment = get_object_or_404(PaymentProof, id=payment_id)
     action = request.POST.get('action')
@@ -779,19 +813,41 @@ def payment_approval(request, payment_id):
         payment.processed_at = timezone.now()
         payment.save()
         
-        # Activate the user's account for the course
-        messages.success(request, f'Payment for {payment.user.username} has been approved')
+        # Create or update CourseApproval for this specific course
+        from accounts.models import CourseApproval
+        approval, created = CourseApproval.objects.get_or_create(
+            student=payment.user,
+            course=payment.course,
+            defaults={
+                'is_placement_test_paid': True,
+                'placement_test_payment_date': payment.processed_at,
+                'placement_test_payment_amount': payment.course.placement_test_price,
+                'placement_test_payment_reference': f'PAYMENT_{payment.id}',
+                'approved_by': request.user,
+                'is_organization_student': False
+            }
+        )
         
-        # Try to send payment status notification to student
+        if not created:
+            # Update existing approval
+            approval.is_placement_test_paid = True
+            approval.placement_test_payment_date = payment.processed_at
+            approval.placement_test_payment_amount = payment.course.placement_test_price
+            approval.placement_test_payment_reference = f'PAYMENT_{payment.id}'
+            approval.approved_by = request.user
+            approval.save()
+        
+        messages.success(request, f'Payment for {payment.user.username} has been approved for {payment.course.title}')
+        
+        # Send notifications
         try:
             from notifications.student_notifications import payment_status_notification
             if hasattr(settings, 'SITE_URL'):
                 payment_status_notification(payment)
         except Exception as e:
             print(f"Failed to send student payment notification: {e}")
-            # Don't fail the approval process due to email issues
         
-        # If payment is for a course with assigned teacher, try to notify teacher too
+        # Notify teacher if assigned
         try:
             if hasattr(payment.user, 'student_profile') and payment.user.student_profile.assigned_teacher:
                 from notifications.teacher_notifications import payment_approval_teacher_notification
@@ -799,24 +855,25 @@ def payment_approval(request, payment_id):
                     payment_approval_teacher_notification(payment)
         except Exception as e:
             print(f"Failed to send teacher payment notification: {e}")
-            # Don't fail the approval process due to email issues
-        
+    
     elif action == 'reject':
         payment.status = 'rejected'
         payment.processed_at = timezone.now()
         payment.save()
-        messages.info(request, f'Payment for {payment.user.username} has been rejected')
         
-        # Try to send payment status notification to student
+        messages.warning(request, f'Payment for {payment.user.username} has been rejected')
+        
+        # Send rejection notification
         try:
             from notifications.student_notifications import payment_status_notification
             if hasattr(settings, 'SITE_URL'):
                 payment_status_notification(payment)
         except Exception as e:
-            print(f"Failed to send student payment rejection notification: {e}")
-            # Don't fail the rejection process due to email issues
+            print(f"Failed to send payment rejection notification: {e}")
     
-    return redirect('admin_dashboard')
+    # Redirect back to the appropriate page
+    next_url = request.GET.get('next', 'admin_dashboard')
+    return redirect(next_url)
 
 @login_required
 @user_passes_test(is_admin)

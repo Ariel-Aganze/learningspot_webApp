@@ -137,7 +137,7 @@ WSGI_APPLICATION = 'elearning_platform.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'elearning_platform',  
+        'NAME': 'learningSpot',  
         'USER': 'postgres',  
         'PASSWORD': 'arikuagz',  
         'HOST': 'localhost',
