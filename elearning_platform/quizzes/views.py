@@ -23,7 +23,7 @@ from .forms import (
     QuizAnswerForm, TextAnswerForm, FileAnswerForm, VoiceRecordingForm
 )
 from courses.models import Course, ContentView
-from accounts.models import PaymentProof, StudentProfile
+from accounts.models import PaymentProof, StudentProfile, CourseApproval
 
 # Helper Functions
 def get_quiz_questions(quiz):
@@ -249,49 +249,78 @@ def edit_question_choices(request, question_id):
 @login_required
 @user_passes_test(is_teacher_or_admin)
 def quiz_detail(request, quiz_id):
-    """View to show quiz details and questions"""
+    """
+    Display quiz details and handle quiz taking.
+    Fixed version with proper deadline validation for placement tests.
+    """
     quiz = get_object_or_404(Quiz, id=quiz_id)
-    questions = get_quiz_questions(quiz)
     
-    # Calculate total points and check if they match max_points
-    total_points = questions.aggregate(total=Sum('points'))['total'] or 0
-    points_match = total_points == quiz.max_points
+    # Check if user has permission to access this quiz
+    if not quiz.course.is_user_enrolled(request.user):
+        messages.error(request, "You are not enrolled in this course.")
+        return redirect('course_detail', slug=quiz.course.slug)
     
-    # Handle points adjustment if form submitted
-    if request.method == 'POST' and 'adjust_max_points' in request.POST:
-        adjustment_type = request.POST.get('adjustment_type')
+    # For placement tests, check if payment is required and made
+    if quiz.is_placement_test:
+        try:
+            from courses.models import CourseApproval
+            approval = CourseApproval.objects.get(student=request.user)
+            if not approval.is_placement_test_paid:
+                messages.warning(request, "Please complete payment before taking the placement test.")
+                return redirect('course_detail', slug=quiz.course.slug)
+        except CourseApproval.DoesNotExist:
+            messages.warning(request, "Please complete payment before taking the placement test.")
+            return redirect('course_detail', slug=quiz.course.slug)
+    
+    # Check if user has already completed this quiz
+    existing_attempt = QuizAttempt.objects.filter(
+        user=request.user, 
+        quiz=quiz, 
+        is_completed=True
+    ).first()
+    
+    if existing_attempt:
+        # For placement tests, if already completed, show results
+        if quiz.is_placement_test:
+            messages.info(request, "You have already completed this placement test.")
+            return redirect('quiz_results', attempt_id=existing_attempt.id)
+        # For regular quizzes, check if retakes are allowed
+        elif not getattr(quiz, 'allow_retakes', False):
+            messages.info(request, "You have already completed this quiz and retakes are not allowed.")
+            return redirect('quiz_results', attempt_id=existing_attempt.id)
+    
+    # FIXED: Deadline validation - only apply to regular quizzes, not placement tests
+    current_time = timezone.now()
+    if not quiz.is_placement_test and quiz.deadline and current_time > quiz.deadline:
+        messages.error(request, f"This quiz deadline has passed on {quiz.deadline.strftime('%B %d, %Y at %I:%M %p')}.")
+        return redirect('course_detail', slug=quiz.course.slug)
+    
+    # FIXED: For placement tests, ignore deadline and always allow access if payment is made
+    if quiz.is_placement_test:
+        # Check if there's an incomplete attempt
+        incomplete_attempt = QuizAttempt.objects.filter(
+            user=request.user,
+            quiz=quiz,
+            is_completed=False
+        ).first()
         
-        if adjustment_type == 'set_to_total':
-            # Update max_points to match total
-            quiz.max_points = total_points
-            quiz.save()
-            messages.success(request, f"Quiz max points updated to {total_points}.")
-            return redirect('quiz_detail', quiz_id=quiz.id)
-            
-        elif adjustment_type == 'adjust_questions' and questions.exists():
-            # Distribute max_points evenly among questions
-            question_count = questions.count()
-            points_per_question = quiz.max_points // question_count
-            remainder = quiz.max_points % question_count
-            
-            with transaction.atomic():
-                for i, question in enumerate(questions):
-                    # Add remainder to first question if needed
-                    if i == 0:
-                        question.points = points_per_question + remainder
-                    else:
-                        question.points = points_per_question
-                    question.save()
-            
-            messages.success(request, f"Points distributed evenly across {question_count} questions.")
-            return redirect('quiz_detail', quiz_id=quiz.id)
+        if incomplete_attempt:
+            # Resume existing attempt
+            messages.info(request, "Resuming your placement test...")
+            return redirect('take_quiz', attempt_id=incomplete_attempt.id)
     
-    return render(request, 'quizzes/quiz_detail.html', {
+    # For regular quizzes, check start time
+    if not quiz.is_placement_test and quiz.start_time and current_time < quiz.start_time:
+        messages.info(request, f"This quiz will be available on {quiz.start_time.strftime('%B %d, %Y at %I:%M %p')}.")
+        return redirect('course_detail', slug=quiz.course.slug)
+    
+    context = {
         'quiz': quiz,
-        'questions': questions,
-        'total_points': total_points,
-        'points_match': points_match
-    })
+        'existing_attempt': existing_attempt,
+        'current_time': current_time,
+    }
+    
+    return render(request, 'quizzes/quiz_detail.html', context)
 
 @login_required
 @user_passes_test(is_teacher_or_admin)
@@ -563,32 +592,60 @@ def take_placement_test(request, course_id):
 
 @login_required
 def start_quiz(request, quiz_id):
-    """View to start a quiz attempt with deadline validation"""
+    """
+    Start a new quiz attempt.
+    Fixed version with proper placement test handling.
+    """
     quiz = get_object_or_404(Quiz, id=quiz_id)
     
-    # Check quiz availability
-    availability_status = quiz.get_availability_status()
+    # Check enrollment
+    if not quiz.course.is_user_enrolled(request.user):
+        messages.error(request, "You are not enrolled in this course.")
+        return redirect('course_detail', slug=quiz.course.slug)
     
-    if not availability_status['can_attempt']:
-        messages.error(request, availability_status['message'])
-        return redirect('student_quiz_list')
+    # For placement tests, verify payment
+    if quiz.is_placement_test:
+        try:
+            from courses.models import CourseApproval
+            approval = CourseApproval.objects.get(student=request.user)
+            if not approval.is_placement_test_paid:
+                messages.error(request, "Payment required to take placement test.")
+                return redirect('course_detail', slug=quiz.course.slug)
+        except CourseApproval.DoesNotExist:
+            messages.error(request, "Payment required to take placement test.")
+            return redirect('course_detail', slug=quiz.course.slug)
     
-    # Check if student has already completed this quiz
-    existing_attempt = QuizAttempt.objects.filter(
-        student=request.user,
+    # Check for existing completed attempts
+    existing_completed = QuizAttempt.objects.filter(
+        user=request.user,
         quiz=quiz,
-        completed=True
-    ).first()
+        is_completed=True
+    ).exists()
     
-    if existing_attempt:
-        messages.info(request, "You have already completed this quiz.")
-        return redirect('quiz_results', attempt_id=existing_attempt.id)
+    if existing_completed:
+        if quiz.is_placement_test:
+            messages.info(request, "You have already completed this placement test.")
+            return redirect('quiz_detail', quiz_id=quiz.id)
+        elif not getattr(quiz, 'allow_retakes', False):
+            messages.error(request, "You have already completed this quiz and retakes are not allowed.")
+            return redirect('quiz_detail', quiz_id=quiz.id)
     
-    # Check for existing incomplete attempt
+    # FIXED: Only check deadline for regular quizzes
+    current_time = timezone.now()
+    if not quiz.is_placement_test:
+        if quiz.deadline and current_time > quiz.deadline:
+            messages.error(request, "Quiz deadline has passed.")
+            return redirect('quiz_detail', quiz_id=quiz.id)
+        
+        if quiz.start_time and current_time < quiz.start_time:
+            messages.error(request, "Quiz has not started yet.")
+            return redirect('quiz_detail', quiz_id=quiz.id)
+    
+    # Check for incomplete attempts
     incomplete_attempt = QuizAttempt.objects.filter(
-        student=request.user,
+        user=request.user,
         quiz=quiz,
-        completed=False
+        is_completed=False
     ).first()
     
     if incomplete_attempt:
@@ -597,25 +654,12 @@ def start_quiz(request, quiz_id):
     
     # Create new attempt
     attempt = QuizAttempt.objects.create(
-        student=request.user,
-        user=request.user,  # For compatibility
-        quiz=quiz
+        user=request.user,
+        quiz=quiz,
+        started_at=current_time
     )
     
-    # Show deadline warning if applicable
-    if availability_status.get('is_late'):
-        messages.warning(request, 
-            f"You are taking this quiz after the deadline. "
-            f"Your score will be reduced by {availability_status['penalty']}%."
-        )
-    elif availability_status.get('time_remaining'):
-        time_remaining = availability_status['time_remaining']
-        if time_remaining.total_seconds() < 3600:  # Less than 1 hour
-            messages.warning(request, 
-                f"Warning: This quiz deadline is approaching! "
-                f"You have until {availability_status['deadline'].strftime('%I:%M %p')} to complete it."
-            )
-    
+    messages.success(request, f"Started {'placement test' if quiz.is_placement_test else 'quiz'}: {quiz.title}")
     return redirect('take_quiz', attempt_id=attempt.id)
 
 @login_required
@@ -641,57 +685,258 @@ def set_quiz_deadline(request, quiz_id):
 @login_required
 def take_quiz(request, attempt_id):
     """View to take a quiz with enforced time limits, deadline checking, and no ability to change previous answers"""
+    import logging
+    from django.utils import timezone
+    from django.shortcuts import get_object_or_404, redirect, render
+    from django.contrib import messages
+    from django.urls import reverse
+    from django.core.files.base import ContentFile
+    import base64
+    
+    logger = logging.getLogger(__name__)
+    
     # Get the attempt, ensuring it belongs to the current user
     attempt = get_object_or_404(QuizAttempt, id=attempt_id, student=request.user)
     quiz = attempt.quiz
     
-    # Check quiz availability and deadline status
-    availability_status = quiz.get_availability_status()
+    logger.debug(f"Taking quiz: {quiz.title}, is_placement_test: {quiz.is_placement_test}")
     
-    # If quiz is no longer available and attempt is not completed
-    if not availability_status['can_attempt'] and not attempt.completed:
-        # Auto-complete the attempt with current progress
-        attempt.end_time = timezone.now()
-        attempt.completed = True
-        attempt.status = 'timed_out'
-        attempt.score = attempt.calculate_score()
-        attempt.result = attempt.determine_result()
+    # FIXED: For placement tests, skip all deadline and time limit checks
+    if quiz.is_placement_test:
+        logger.debug("Placement test detected - checking payment status comprehensively")
         
-        # Apply late penalty if applicable
-        if availability_status['status'] == 'expired' and quiz.late_submission_allowed:
-            penalized_score = quiz.calculate_final_score_with_penalty(attempt.score)
-            attempt.score = penalized_score
+        # Check if already completed
+        if attempt.completed or attempt.status == 'completed':
+            messages.info(request, "You have already completed this placement test.")
+            return redirect('quiz_results', attempt_id=attempt.id)
         
-        attempt.save()
+        # Comprehensive payment access check
+        has_payment_access = False
+        access_method = None
         
-        messages.error(request, f"Quiz deadline has passed. Your attempt has been automatically submitted. {availability_status['message']}")
-        return redirect('quiz_results', attempt_id=attempt.id)
-    
-    # Check if the attempt is already completed
-    if attempt.completed or attempt.status == 'completed':
-        messages.info(request, "You have already completed this quiz.")
-        return redirect('quiz_results', attempt_id=attempt.id)
+        # Method 1: Check CourseApproval (primary method)
+        try:
+            from accounts.models import CourseApproval
+            course_approval = CourseApproval.objects.filter(
+                student=request.user,
+                course=quiz.course,
+                is_placement_test_paid=True
+            ).first()
+            
+            if course_approval:
+                has_payment_access = True
+                access_method = "CourseApproval"
+                logger.debug("Access granted via CourseApproval")
+        except ImportError:
+            logger.warning("CourseApproval model not available")
+        except Exception as e:
+            logger.error(f"Error checking CourseApproval: {e}")
+        
+        # Method 2: Check PaymentProof (fallback method)
+        if not has_payment_access:
+            try:
+                # Import PaymentProof - try different locations
+                try:
+                    from courses.models import PaymentProof
+                except ImportError:
+                    try:
+                        from accounts.models import PaymentProof
+                    except ImportError:
+                        from django.apps import apps
+                        PaymentProof = apps.get_model('courses', 'PaymentProof')
+                
+                approved_payment = PaymentProof.objects.filter(
+                    user=request.user,
+                    course=quiz.course,
+                    status='approved'
+                ).first()
+                
+                if approved_payment:
+                    has_payment_access = True
+                    access_method = "PaymentProof"
+                    logger.debug("Access granted via approved PaymentProof")
+                    
+                    # Auto-create CourseApproval for future use
+                    try:
+                        from accounts.models import CourseApproval
+                        course_approval, created = CourseApproval.objects.get_or_create(
+                            student=request.user,
+                            course=quiz.course,
+                            defaults={
+                                'is_placement_test_paid': True,
+                                'payment_amount': getattr(approved_payment, 'amount', 0.00),
+                                'payment_reference': getattr(approved_payment, 'reference_number', ''),
+                                'approval_date': getattr(approved_payment, 'processed_at', timezone.now())
+                            }
+                        )
+                        if created:
+                            logger.debug("Auto-created CourseApproval from PaymentProof")
+                        else:
+                            # Update existing approval
+                            course_approval.is_placement_test_paid = True
+                            course_approval.save()
+                            logger.debug("Updated existing CourseApproval")
+                    except Exception as e:
+                        logger.error(f"Error creating CourseApproval from PaymentProof: {e}")
+                        
+            except Exception as e:
+                logger.error(f"Error checking PaymentProof: {e}")
+        
+        # Method 3: Check if organization student (final fallback)
+        if not has_payment_access:
+            try:
+                if hasattr(request.user, 'student_profile') and request.user.student_profile.organization:
+                    org = request.user.student_profile.organization
+                    if hasattr(org, 'is_subscription_active') and org.is_subscription_active:
+                        has_payment_access = True
+                        access_method = "Organization"
+                        logger.debug("Access granted as organization student")
+                        
+                        # Auto-create CourseApproval for organization student
+                        try:
+                            from accounts.models import CourseApproval
+                            CourseApproval.objects.get_or_create(
+                                student=request.user,
+                                course=quiz.course,
+                                defaults={
+                                    'is_placement_test_paid': True,
+                                    'is_organization_student': True,
+                                    'payment_amount': 0.00,
+                                    'approval_date': timezone.now()
+                                }
+                            )
+                            logger.debug("Auto-created CourseApproval for organization student")
+                        except Exception as e:
+                            logger.error(f"Error creating org CourseApproval: {e}")
+            except Exception as e:
+                logger.error(f"Error checking organization status: {e}")
+        
+        # Method 4: Check for general CourseApproval without course (legacy support)
+        if not has_payment_access:
+            try:
+                from accounts.models import CourseApproval
+                general_approval = CourseApproval.objects.filter(
+                    student=request.user,
+                    course__isnull=True,
+                    is_placement_test_paid=True
+                ).first()
+                
+                if general_approval:
+                    has_payment_access = True
+                    access_method = "General CourseApproval"
+                    logger.debug("Access granted via general CourseApproval")
+            except Exception as e:
+                logger.error(f"Error checking general CourseApproval: {e}")
+        
+        # If no payment access found, provide detailed error message
+        if not has_payment_access:
+            logger.warning(f"No payment access found for user {request.user.username} on course {quiz.course.title}")
+            
+            # Provide helpful error message based on what we found
+            try:
+                # Check if they have any payment records at all
+                from courses.models import PaymentProof
+                any_payment = PaymentProof.objects.filter(user=request.user, course=quiz.course).first()
+                
+                if any_payment:
+                    if any_payment.status == 'pending':
+                        messages.warning(request, 
+                            "Your payment is still pending approval. "
+                            "Please wait for admin confirmation before taking the placement test."
+                        )
+                    elif any_payment.status == 'rejected':
+                        messages.error(request, 
+                            "Your payment was rejected. "
+                            "Please submit a new payment proof to take the placement test."
+                        )
+                    else:
+                        messages.error(request, 
+                            "Payment verification issue. "
+                            "Please contact support if your payment was approved."
+                        )
+                else:
+                    messages.error(request, 
+                        "Payment required to take placement test. "
+                        "Please complete payment and wait for admin approval."
+                    )
+            except:
+                messages.error(request, 
+                    "Payment required to take placement test. "
+                    "Please ensure your payment has been approved by the admin."
+                )
+            
+            return redirect('course_detail', slug=quiz.course.slug)
+            
+        logger.debug(f"Payment check passed via {access_method} - proceeding with placement test")
+    else:
+        # For regular quizzes, check availability and deadline status
+        try:
+            availability_status = quiz.get_availability_status()
+            
+            # If quiz is no longer available and attempt is not completed
+            if not availability_status['can_attempt'] and not attempt.completed:
+                # Auto-complete the attempt with current progress
+                attempt.end_time = timezone.now()
+                attempt.completed = True
+                attempt.status = 'timed_out'
+                attempt.score = attempt.calculate_score()
+                attempt.result = attempt.determine_result()
+                
+                # Apply late penalty if applicable
+                if availability_status['status'] == 'expired' and hasattr(quiz, 'late_submission_allowed') and quiz.late_submission_allowed:
+                    if hasattr(quiz, 'calculate_final_score_with_penalty'):
+                        penalized_score = quiz.calculate_final_score_with_penalty(attempt.score)
+                        attempt.score = penalized_score
+                
+                attempt.save()
+                
+                messages.error(request, f"Quiz deadline has passed. Your attempt has been automatically submitted. {availability_status.get('message', '')}")
+                return redirect('quiz_results', attempt_id=attempt.id)
+            
+            # Check if the attempt is already completed
+            if attempt.completed or attempt.status == 'completed':
+                messages.info(request, "You have already completed this quiz.")
+                return redirect('quiz_results', attempt_id=attempt.id)
+        except Exception as e:
+            logger.error(f"Error checking quiz availability: {e}")
+            # Continue with quiz if availability check fails
+            pass
     
     # Check if the student already has a completed attempt for this quiz (any attempt, not just this one)
     existing_completed_attempts = QuizAttempt.objects.filter(
         student=request.user, 
         quiz=quiz,
         completed=True
-    ).exclude(id=attempt.id).exists()
+    ).exclude(id=attempt.id)
     
-    if existing_completed_attempts:
-        messages.warning(request, "You have already completed this quiz. Only one attempt is allowed.")
-        return redirect('student_quiz_list')
+    if existing_completed_attempts.exists():
+        existing_attempt = existing_completed_attempts.first()
+        if quiz.is_placement_test:
+            messages.info(request, "You have already completed this placement test.")
+            return redirect('quiz_results', attempt_id=existing_attempt.id)
+        else:
+            messages.warning(request, "You have already completed this quiz. Only one attempt is allowed.")
+            return redirect('student_quiz_list')
     
     # Get all questions for this quiz
-    questions = get_quiz_questions(quiz)
-    
-    if not questions.exists():
-        messages.error(request, "This quiz doesn't have any questions.")
+    try:
+        questions = quiz.questions.all().order_by('order', 'id')
+        if not questions.exists():
+            messages.error(request, "This quiz doesn't have any questions.")
+            if quiz.is_placement_test:
+                return redirect('course_detail', slug=quiz.course.slug)
+            else:
+                return redirect('student_quiz_list')
+    except Exception as e:
+        logger.error(f"Error getting quiz questions: {e}")
+        messages.error(request, "Error loading quiz questions.")
         return redirect('student_quiz_list')
     
     # Get the current question (from GET parameter or first question)
-    current_question_num = int(request.GET.get('question', 1))
+    try:
+        current_question_num = int(request.GET.get('question', 1))
+    except (ValueError, TypeError):
+        current_question_num = 1
     
     # Check if the student is trying to go back to a previous question
     max_answered_question = QuizAnswer.objects.filter(
@@ -712,17 +957,30 @@ def take_quiz(request, attempt_id):
         attempt.score = attempt.calculate_score()
         attempt.result = attempt.determine_result()
         
-        # Apply late penalty if submission is late
-        if availability_status.get('is_late'):
-            penalized_score = quiz.calculate_final_score_with_penalty(attempt.score, attempt.end_time)
-            attempt.score = penalized_score
+        # Apply late penalty if submission is late (only for regular quizzes)
+        if not quiz.is_placement_test:
+            try:
+                availability_status = quiz.get_availability_status()
+                if availability_status.get('is_late') and hasattr(quiz, 'calculate_final_score_with_penalty'):
+                    penalized_score = quiz.calculate_final_score_with_penalty(attempt.score, attempt.end_time)
+                    attempt.score = penalized_score
+            except Exception as e:
+                logger.error(f"Error applying late penalty: {e}")
         
         attempt.save()
+        
+        # For placement tests, show completion message
+        if quiz.is_placement_test:
+            messages.success(request, "Placement test completed! Processing your results...")
         
         return redirect('quiz_results', attempt_id=attempt.id)
     
     # Get the current question
-    current_question = questions[current_question_num - 1]
+    try:
+        current_question = questions[current_question_num - 1]
+    except IndexError:
+        messages.error(request, "Invalid question number.")
+        return redirect('take_quiz', attempt_id=attempt.id)
     
     # Check if this question has already been answered
     existing_answer = QuizAnswer.objects.filter(
@@ -742,24 +1000,29 @@ def take_quiz(request, attempt_id):
     
     # Process form submission
     if request.method == 'POST':
-        # Check deadline again before processing submission
-        current_availability = quiz.get_availability_status()
-        if not current_availability['can_attempt'] and not attempt.completed:
-            messages.error(request, "Quiz deadline has passed during your attempt. Your current progress has been saved.")
-            # Auto-complete with current progress
-            attempt.end_time = timezone.now()
-            attempt.completed = True
-            attempt.status = 'timed_out'
-            attempt.score = attempt.calculate_score()
-            attempt.result = attempt.determine_result()
-            
-            # Apply late penalty
-            if current_availability.get('is_late') or current_availability['status'] == 'expired':
-                penalized_score = quiz.calculate_final_score_with_penalty(attempt.score)
-                attempt.score = penalized_score
-            
-            attempt.save()
-            return redirect('quiz_results', attempt_id=attempt.id)
+        # FIXED: Only check deadline for regular quizzes, not placement tests
+        if not quiz.is_placement_test:
+            try:
+                # Check deadline again before processing submission
+                current_availability = quiz.get_availability_status()
+                if not current_availability['can_attempt'] and not attempt.completed:
+                    messages.error(request, "Quiz deadline has passed during your attempt. Your current progress has been saved.")
+                    # Auto-complete with current progress
+                    attempt.end_time = timezone.now()
+                    attempt.completed = True
+                    attempt.status = 'timed_out'
+                    attempt.score = attempt.calculate_score()
+                    attempt.result = attempt.determine_result()
+                    
+                    # Apply late penalty
+                    if (current_availability.get('is_late') or current_availability['status'] == 'expired') and hasattr(quiz, 'calculate_final_score_with_penalty'):
+                        penalized_score = quiz.calculate_final_score_with_penalty(attempt.score)
+                        attempt.score = penalized_score
+                    
+                    attempt.save()
+                    return redirect('quiz_results', attempt_id=attempt.id)
+            except Exception as e:
+                logger.error(f"Error checking deadline during submission: {e}")
         
         # Calculate time taken on this question
         start_time = request.session.get(session_key, timezone.now().timestamp())
@@ -772,172 +1035,295 @@ def take_quiz(request, attempt_id):
         # Initialize variables
         is_correct = False
         points_earned = 0
+        answer = None
         
-        # Process the answer based on question type
-        if current_question.question_type == 'multiple_choice':
-            # Get the selected choice
-            selected_choice_id = request.POST.get('choice')
+        try:
+            # Process the answer based on question type
+            if current_question.question_type == 'multiple_choice':
+                # Get the selected choice
+                selected_choice_id = request.POST.get('choice')
+                
+                if selected_choice_id:
+                    try:
+                        selected_choice = Choice.objects.get(id=selected_choice_id)
+                        
+                        # Check if correct
+                        if selected_choice.is_correct:
+                            is_correct = True
+                            points_earned = current_question.points
+                        
+                        # Create the answer
+                        answer = QuizAnswer.objects.create(
+                            quiz_attempt=attempt,
+                            question=current_question,
+                            selected_choice=selected_choice,
+                            is_correct=is_correct,
+                            points_earned=points_earned,
+                            time_taken=time_taken
+                        )
+                        logger.debug(f"Created multiple choice answer: correct={is_correct}, points={points_earned}")
+                    except Choice.DoesNotExist:
+                        messages.error(request, "Invalid choice selected.")
+                        return redirect(f"{reverse('take_quiz', args=[attempt.id])}?question={current_question_num}")
+                else:
+                    # No choice selected - create blank answer
+                    answer = QuizAnswer.objects.create(
+                        quiz_attempt=attempt,
+                        question=current_question,
+                        is_correct=False,
+                        points_earned=0,
+                        time_taken=time_taken
+                    )
             
-            if selected_choice_id:
-                selected_choice = Choice.objects.get(id=selected_choice_id)
+            elif current_question.question_type == 'multi_select':
+                # Get the selected choices
+                selected_choice_ids = request.POST.getlist('choices')
                 
-                # Check if correct
-                if selected_choice.is_correct:
-                    is_correct = True
-                    points_earned = current_question.points
+                if selected_choice_ids:
+                    try:
+                        # Get all correct choices for this question
+                        correct_choices = current_question.choices.filter(is_correct=True)
+                        selected_choices = Choice.objects.filter(id__in=selected_choice_ids)
+                        
+                        # Check if correct - must select ALL correct choices and NO incorrect choices
+                        correct_choice_ids = set(str(c.id) for c in correct_choices)
+                        selected_choice_ids_set = set(selected_choice_ids)
+                        
+                        # Check if the selected choices exactly match the correct choices
+                        if correct_choice_ids == selected_choice_ids_set:
+                            is_correct = True
+                            points_earned = current_question.points
+                        
+                        # Create the answer
+                        answer = QuizAnswer.objects.create(
+                            quiz_attempt=attempt,
+                            question=current_question,
+                            is_correct=is_correct,
+                            points_earned=points_earned,
+                            time_taken=time_taken
+                        )
+                        
+                        # Add the selected choices to the many-to-many relationship
+                        answer.selected_choices.add(*selected_choices)
+                        logger.debug(f"Created multi-select answer: correct={is_correct}, choices={len(selected_choices)}")
+                    except Exception as e:
+                        logger.error(f"Error processing multi-select answer: {e}")
+                        messages.error(request, "Error processing your answer.")
+                        return redirect(f"{reverse('take_quiz', args=[attempt.id])}?question={current_question_num}")
+                else:
+                    # No choices selected
+                    answer = QuizAnswer.objects.create(
+                        quiz_attempt=attempt,
+                        question=current_question,
+                        is_correct=False,
+                        points_earned=0,
+                        time_taken=time_taken
+                    )
+            
+            elif current_question.question_type in ['short_answer', 'long_answer']:
+                # Get the text answer
+                text_answer = request.POST.get('text_answer', '').strip()
                 
-                # Create the answer
+                # Save the answer - teacher will evaluate later
                 answer = QuizAnswer.objects.create(
                     quiz_attempt=attempt,
                     question=current_question,
-                    selected_choice=selected_choice,
-                    is_correct=is_correct,
-                    points_earned=points_earned,
-                    time_taken=time_taken
-                )
-        
-        elif current_question.question_type == 'multi_select':
-            # Get the selected choices
-            selected_choice_ids = request.POST.getlist('choices')
-            
-            if selected_choice_ids:
-                # Get all correct choices for this question
-                correct_choices = current_question.choices.filter(is_correct=True)
-                selected_choices = Choice.objects.filter(id__in=selected_choice_ids)
-                
-                # Check if correct - must select ALL correct choices and NO incorrect choices
-                correct_choice_ids = set(str(c.id) for c in correct_choices)
-                selected_choice_ids_set = set(selected_choice_ids)
-                
-                # Check if the selected choices exactly match the correct choices
-                if correct_choice_ids == selected_choice_ids_set:
-                    is_correct = True
-                    points_earned = current_question.points
-                
-                # Create the answer
-                answer = QuizAnswer.objects.create(
-                    quiz_attempt=attempt,
-                    question=current_question,
-                    is_correct=is_correct,
-                    points_earned=points_earned,
-                    time_taken=time_taken
-                )
-                
-                # Add the selected choices to the many-to-many relationship
-                answer.selected_choices.add(*selected_choices)
-        
-        elif current_question.question_type in ['short_answer', 'long_answer']:
-            # Get the text answer
-            text_answer = request.POST.get('text_answer', '')
-            
-            # Save the answer - teacher will evaluate later
-            answer = QuizAnswer.objects.create(
-                quiz_attempt=attempt,
-                question=current_question,
-                text_answer=text_answer,
-                is_correct=False,  # Default to false, teacher will grade later
-                points_earned=0,   # Default to 0, teacher will assign points later
-                time_taken=time_taken
-            )
-        
-        elif current_question.question_type == 'star_rating':
-            # Get the rating
-            rating = request.POST.get('rating')
-            
-            if rating:
-                # Store the rating in the text_answer field
-                answer = QuizAnswer.objects.create(
-                    quiz_attempt=attempt,
-                    question=current_question,
-                    text_answer=rating,
-                    is_correct=True,  # Star ratings are always "correct"
-                    points_earned=current_question.points,  # Give full points for completing
-                    time_taken=time_taken
-                )
-        
-        elif current_question.question_type == 'voice_record':
-            # Get the voice data and duration
-            voice_data = request.POST.get('voice_data')
-            duration = request.POST.get('duration', 0)
-            
-            if voice_data and voice_data.startswith('data:audio'):
-                # Create a temporary file to store the voice recording
-                import base64
-                from django.core.files.base import ContentFile
-                
-                # Remove the data URI prefix to get the base64 content
-                format, base64_data = voice_data.split(';base64,')
-                
-                # Decode the base64 data
-                decoded_data = base64.b64decode(base64_data)
-                
-                # Create a voice recording
-                voice_recording = VoiceRecording.objects.create(
-                    question=current_question,
-                    student=request.user,
-                    duration=int(duration)
-                )
-                
-                # Save the audio file
-                file_name = f"voice_recording_{request.user.id}_{current_question.id}.wav"
-                voice_recording.recording.save(file_name, ContentFile(decoded_data), save=True)
-                
-                # Create the answer and link it to the voice recording
-                answer = QuizAnswer.objects.create(
-                    quiz_attempt=attempt,
-                    question=current_question,
-                    voice_answer=voice_recording,
-                    is_correct=False,  # Will be graded later
-                    points_earned=0,   # Will be assigned by teacher
-                    time_taken=time_taken
-                )
-        
-        elif current_question.question_type == 'file_upload':
-            # Handle file upload questions
-            uploaded_file = request.FILES.get('file')
-            
-            if uploaded_file:
-                # Create a file answer record
-                file_answer = FileAnswer.objects.create(
-                    question=current_question,
-                    student=request.user,
-                    file=uploaded_file,
-                    file_type=uploaded_file.content_type
-                )
-                
-                # Create the answer and link it to the file
-                answer = QuizAnswer.objects.create(
-                    quiz_attempt=attempt,
-                    question=current_question,
-                    file_answer=file_answer,
+                    text_answer=text_answer,
                     is_correct=False,  # Default to false, teacher will grade later
                     points_earned=0,   # Default to 0, teacher will assign points later
                     time_taken=time_taken
                 )
-        
-        elif current_question.question_type == 'true_false':
-            # Handle true/false questions similar to multiple choice
-            selected_choice_id = request.POST.get('choice')
+                logger.debug(f"Created text answer: length={len(text_answer)}")
             
-            if selected_choice_id:
-                selected_choice = Choice.objects.get(id=selected_choice_id)
+            elif current_question.question_type == 'star_rating':
+                # Get the rating
+                rating = request.POST.get('rating')
                 
-                # Check if correct
-                if selected_choice.is_correct:
-                    is_correct = True
-                    points_earned = current_question.points
+                if rating:
+                    try:
+                        rating_value = int(rating)
+                        # Store the rating in the text_answer field
+                        answer = QuizAnswer.objects.create(
+                            quiz_attempt=attempt,
+                            question=current_question,
+                            text_answer=str(rating_value),
+                            is_correct=True,  # Star ratings are always "correct"
+                            points_earned=current_question.points,  # Give full points for completing
+                            time_taken=time_taken
+                        )
+                        logger.debug(f"Created star rating answer: rating={rating_value}")
+                    except ValueError:
+                        # Invalid rating value
+                        answer = QuizAnswer.objects.create(
+                            quiz_attempt=attempt,
+                            question=current_question,
+                            text_answer="0",
+                            is_correct=False,
+                            points_earned=0,
+                            time_taken=time_taken
+                        )
+                else:
+                    # No rating given
+                    answer = QuizAnswer.objects.create(
+                        quiz_attempt=attempt,
+                        question=current_question,
+                        text_answer="0",
+                        is_correct=False,
+                        points_earned=0,
+                        time_taken=time_taken
+                    )
+            
+            elif current_question.question_type == 'voice_record':
+                # Get the voice data and duration
+                voice_data = request.POST.get('voice_data')
+                duration = request.POST.get('duration', 0)
                 
-                # Create the answer
+                if voice_data and voice_data.startswith('data:audio'):
+                    try:
+                        # Remove the data URI prefix to get the base64 content
+                        format, base64_data = voice_data.split(';base64,')
+                        
+                        # Decode the base64 data
+                        decoded_data = base64.b64decode(base64_data)
+                        
+                        # Create a voice recording
+                        from quizzes.models import VoiceRecording
+                        voice_recording = VoiceRecording.objects.create(
+                            question=current_question,
+                            student=request.user,
+                            duration=int(float(duration)) if duration else 0
+                        )
+                        
+                        # Save the audio file
+                        file_name = f"voice_recording_{request.user.id}_{current_question.id}_{int(timezone.now().timestamp())}.wav"
+                        voice_recording.recording.save(file_name, ContentFile(decoded_data), save=True)
+                        
+                        # Create the answer and link it to the voice recording
+                        answer = QuizAnswer.objects.create(
+                            quiz_attempt=attempt,
+                            question=current_question,
+                            voice_answer=voice_recording,
+                            is_correct=False,  # Will be graded later
+                            points_earned=0,   # Will be assigned by teacher
+                            time_taken=time_taken
+                        )
+                        logger.debug(f"Created voice recording answer: duration={duration}s")
+                    except Exception as e:
+                        logger.error(f"Error processing voice recording: {e}")
+                        # Create blank answer if voice processing fails
+                        answer = QuizAnswer.objects.create(
+                            quiz_attempt=attempt,
+                            question=current_question,
+                            is_correct=False,
+                            points_earned=0,
+                            time_taken=time_taken
+                        )
+                        messages.warning(request, "Voice recording could not be saved.")
+                else:
+                    # No voice data provided
+                    answer = QuizAnswer.objects.create(
+                        quiz_attempt=attempt,
+                        question=current_question,
+                        is_correct=False,
+                        points_earned=0,
+                        time_taken=time_taken
+                    )
+            
+            elif current_question.question_type == 'file_upload':
+                # Handle file upload questions
+                uploaded_file = request.FILES.get('file')
+                
+                if uploaded_file:
+                    try:
+                        # Validate file size (max 10MB)
+                        if uploaded_file.size > 10 * 1024 * 1024:
+                            messages.error(request, "File size too large. Maximum 10MB allowed.")
+                            return redirect(f"{reverse('take_quiz', args=[attempt.id])}?question={current_question_num}")
+                        
+                        # Create a file answer record
+                        from quizzes.models import FileAnswer
+                        file_answer = FileAnswer.objects.create(
+                            question=current_question,
+                            student=request.user,
+                            file=uploaded_file,
+                            file_type=uploaded_file.content_type
+                        )
+                        
+                        # Create the answer and link it to the file
+                        answer = QuizAnswer.objects.create(
+                            quiz_attempt=attempt,
+                            question=current_question,
+                            file_answer=file_answer,
+                            is_correct=False,  # Default to false, teacher will grade later
+                            points_earned=0,   # Default to 0, teacher will assign points later
+                            time_taken=time_taken
+                        )
+                        logger.debug(f"Created file upload answer: {uploaded_file.name}")
+                    except Exception as e:
+                        logger.error(f"Error processing file upload: {e}")
+                        messages.error(request, "Error uploading file.")
+                        return redirect(f"{reverse('take_quiz', args=[attempt.id])}?question={current_question_num}")
+                else:
+                    # No file uploaded
+                    answer = QuizAnswer.objects.create(
+                        quiz_attempt=attempt,
+                        question=current_question,
+                        is_correct=False,
+                        points_earned=0,
+                        time_taken=time_taken
+                    )
+            
+            elif current_question.question_type == 'true_false':
+                # Handle true/false questions similar to multiple choice
+                selected_choice_id = request.POST.get('choice')
+                
+                if selected_choice_id:
+                    try:
+                        selected_choice = Choice.objects.get(id=selected_choice_id)
+                        
+                        # Check if correct
+                        if selected_choice.is_correct:
+                            is_correct = True
+                            points_earned = current_question.points
+                        
+                        # Create the answer
+                        answer = QuizAnswer.objects.create(
+                            quiz_attempt=attempt,
+                            question=current_question,
+                            selected_choice=selected_choice,
+                            is_correct=is_correct,
+                            points_earned=points_earned,
+                            time_taken=time_taken
+                        )
+                        logger.debug(f"Created true/false answer: correct={is_correct}")
+                    except Choice.DoesNotExist:
+                        messages.error(request, "Invalid choice selected.")
+                        return redirect(f"{reverse('take_quiz', args=[attempt.id])}?question={current_question_num}")
+                else:
+                    # No choice selected
+                    answer = QuizAnswer.objects.create(
+                        quiz_attempt=attempt,
+                        question=current_question,
+                        is_correct=False,
+                        points_earned=0,
+                        time_taken=time_taken
+                    )
+            
+            else:
+                # Handle unknown question types
+                logger.warning(f"Unknown question type: {current_question.question_type}")
                 answer = QuizAnswer.objects.create(
                     quiz_attempt=attempt,
                     question=current_question,
-                    selected_choice=selected_choice,
-                    is_correct=is_correct,
-                    points_earned=points_earned,
+                    is_correct=False,
+                    points_earned=0,
                     time_taken=time_taken
                 )
         
-        # Add handling for other question types as needed
+        except Exception as e:
+            logger.error(f"Error processing answer: {e}")
+            messages.error(request, "Error saving your answer. Please try again.")
+            return redirect(f"{reverse('take_quiz', args=[attempt.id])}?question={current_question_num}")
         
         # Redirect to the next question
         next_question = current_question_num + 1
@@ -952,14 +1338,21 @@ def take_quiz(request, attempt_id):
             attempt.score = attempt.calculate_score()
             attempt.result = attempt.determine_result()
             
-            # Apply late penalty if submission is late
-            final_availability = quiz.get_availability_status()
-            if final_availability.get('is_late'):
-                penalized_score = quiz.calculate_final_score_with_penalty(attempt.score, attempt.end_time)
-                attempt.score = penalized_score
-                messages.info(request, f"Quiz completed with {final_availability['penalty']}% late penalty applied.")
+            # Apply late penalty if submission is late (only for regular quizzes)
+            if not quiz.is_placement_test:
+                try:
+                    final_availability = quiz.get_availability_status()
+                    if final_availability.get('is_late') and hasattr(quiz, 'calculate_final_score_with_penalty'):
+                        penalized_score = quiz.calculate_final_score_with_penalty(attempt.score, attempt.end_time)
+                        attempt.score = penalized_score
+                        messages.info(request, f"Quiz completed with {final_availability.get('penalty', 0)}% late penalty applied.")
+                except Exception as e:
+                    logger.error(f"Error applying final late penalty: {e}")
             
             attempt.save()
+            
+            if quiz.is_placement_test:
+                messages.success(request, "Placement test completed! Processing your results...")
             
             return redirect('quiz_results', attempt_id=attempt.id)
     
@@ -971,91 +1364,115 @@ def take_quiz(request, attempt_id):
     # Calculate progress
     progress_percentage = int((current_question_num / questions.count()) * 100)
     
-    # Calculate remaining time considering both question time limit and quiz deadline
-    question_time_limit = current_question.time_limit  # This is in seconds
+    # FIXED: Calculate remaining time - placement tests have no time limits
+    remaining_time = None
+    deadline_warning = False
+    time_until_deadline = None
+    availability_status = {}
     
-    # Calculate time until quiz deadline
-    deadline_time_limit = None
-    if quiz.available_until:
-        time_until_deadline = (quiz.available_until - timezone.now()).total_seconds()
-        deadline_time_limit = max(0, time_until_deadline)
-    
-    # Use the shorter of the two time limits
-    if question_time_limit and deadline_time_limit:
-        remaining_time = min(question_time_limit, deadline_time_limit)
-    elif question_time_limit:
-        remaining_time = question_time_limit
-    elif deadline_time_limit:
-        remaining_time = deadline_time_limit
-    else:
-        remaining_time = None
-    
-    # If we've already started this question, calculate the remaining time
-    if session_key in request.session:
-        elapsed_time = int(timezone.now().timestamp() - request.session[session_key])
-        
-        if question_time_limit:
-            question_remaining = max(0, question_time_limit - elapsed_time)
-        else:
-            question_remaining = None
-        
-        # Recalculate with elapsed time
-        if question_remaining is not None and deadline_time_limit is not None:
-            remaining_time = min(question_remaining, deadline_time_limit)
-        elif question_remaining is not None:
-            remaining_time = question_remaining
-        elif deadline_time_limit is not None:
-            remaining_time = deadline_time_limit
-        
-        # If time is up for this question, auto-submit with no answer
-        if question_time_limit and elapsed_time >= question_time_limit:
-            # Create a blank answer
-            QuizAnswer.objects.create(
-                quiz_attempt=attempt,
-                question=current_question,
-                is_correct=False,
-                points_earned=0,
-                time_taken=question_time_limit
-            )
+    if not quiz.is_placement_test:
+        try:
+            # Calculate remaining time considering both question time limit and quiz deadline
+            question_time_limit = getattr(current_question, 'time_limit', None)  # This is in seconds
             
-            # Clear the session key
-            del request.session[session_key]
+            # Calculate time until quiz deadline
+            deadline_time_limit = None
+            if hasattr(quiz, 'available_until') and quiz.available_until:
+                time_until_deadline = (quiz.available_until - timezone.now()).total_seconds()
+                deadline_time_limit = max(0, time_until_deadline)
             
-            # Show message and redirect to next question
-            messages.warning(request, "Time's up for this question! Moving to the next question.")
-            next_question = current_question_num + 1
+            # Use the shorter of the two time limits
+            if question_time_limit and deadline_time_limit:
+                remaining_time = min(question_time_limit, deadline_time_limit)
+            elif question_time_limit:
+                remaining_time = question_time_limit
+            elif deadline_time_limit:
+                remaining_time = deadline_time_limit
             
-            if next_question <= questions.count():
-                return redirect(f"{reverse('take_quiz', args=[attempt.id])}?question={next_question}")
-            else:
-                # Complete the quiz if this was the last question
-                attempt.end_time = timezone.now()
-                attempt.completed = True
-                attempt.status = 'completed'
-                attempt.score = attempt.calculate_score()
-                attempt.result = attempt.determine_result()
+            # If we've already started this question, calculate the remaining time
+            if session_key in request.session:
+                elapsed_time = int(timezone.now().timestamp() - request.session[session_key])
                 
-                # Apply late penalty if applicable
-                final_availability = quiz.get_availability_status()
-                if final_availability.get('is_late'):
-                    penalized_score = quiz.calculate_final_score_with_penalty(attempt.score, attempt.end_time)
-                    attempt.score = penalized_score
+                if question_time_limit:
+                    question_remaining = max(0, question_time_limit - elapsed_time)
+                else:
+                    question_remaining = None
                 
-                attempt.save()
+                # Recalculate with elapsed time
+                if question_remaining is not None and deadline_time_limit is not None:
+                    remaining_time = min(question_remaining, deadline_time_limit)
+                elif question_remaining is not None:
+                    remaining_time = question_remaining
+                elif deadline_time_limit is not None:
+                    remaining_time = deadline_time_limit
                 
-                return redirect('quiz_results', attempt_id=attempt.id)
+                # If time is up for this question, auto-submit with no answer
+                if question_time_limit and elapsed_time >= question_time_limit:
+                    # Create a blank answer
+                    QuizAnswer.objects.create(
+                        quiz_attempt=attempt,
+                        question=current_question,
+                        is_correct=False,
+                        points_earned=0,
+                        time_taken=question_time_limit
+                    )
+                    
+                    # Clear the session key
+                    del request.session[session_key]
+                    
+                    # Show message and redirect to next question
+                    messages.warning(request, "Time's up for this question! Moving to the next question.")
+                    next_question = current_question_num + 1
+                    
+                    if next_question <= questions.count():
+                        return redirect(f"{reverse('take_quiz', args=[attempt.id])}?question={next_question}")
+                    else:
+                        # Complete the quiz if this was the last question
+                        attempt.end_time = timezone.now()
+                        attempt.completed = True
+                        attempt.status = 'completed'
+                        attempt.score = attempt.calculate_score()
+                        attempt.result = attempt.determine_result()
+                        
+                        # Apply late penalty if applicable
+                        try:
+                            final_availability = quiz.get_availability_status()
+                            if final_availability.get('is_late') and hasattr(quiz, 'calculate_final_score_with_penalty'):
+                                penalized_score = quiz.calculate_final_score_with_penalty(attempt.score, attempt.end_time)
+                                attempt.score = penalized_score
+                        except Exception as e:
+                            logger.error(f"Error applying penalty on timeout: {e}")
+                        
+                        attempt.save()
+                        
+                        return redirect('quiz_results', attempt_id=attempt.id)
+            
+            # Set deadline warning
+            deadline_warning = deadline_time_limit and deadline_time_limit < 1800  # 30 minutes
+            
+            # Get availability status for context
+            availability_status = quiz.get_availability_status()
+        
+        except Exception as e:
+            logger.error(f"Error calculating time limits: {e}")
+            # Continue without time limits if calculation fails
+            pass
     
     # Prepare context for voice recording questions
     existing_recording = None
     if current_question.question_type == 'voice_record':
-        # Check if there's a previous recording (for previewing)
-        existing_voice_recording = VoiceRecording.objects.filter(
-            question=current_question,
-            student=request.user
-        ).first()
-        
-        if existing_voice_recording:
-            existing_recording = existing_voice_recording.recording
+        try:
+            from quizzes.models import VoiceRecording
+            # Check if there's a previous recording (for previewing)
+            existing_voice_recording = VoiceRecording.objects.filter(
+                question=current_question,
+                student=request.user
+            ).first()
+            
+            if existing_voice_recording:
+                existing_recording = existing_voice_recording.recording
+        except Exception as e:
+            logger.error(f"Error loading existing voice recording: {e}")
     
     # Choose the appropriate template based on question type
     context = {
@@ -1069,36 +1486,46 @@ def take_quiz(request, attempt_id):
         'time_limit': remaining_time,
         'existing_recording': existing_recording,
         
-        # Deadline-related context
+        # Deadline-related context (only for regular quizzes)
         'availability_status': availability_status,
-        'is_late_submission': availability_status.get('is_late', False),
-        'penalty_percent': availability_status.get('penalty', 0),
-        'deadline_warning': deadline_time_limit and deadline_time_limit < 1800,  # 30 minutes
-        'time_until_deadline': deadline_time_limit,
+        'is_late_submission': availability_status.get('is_late', False) if not quiz.is_placement_test else False,
+        'penalty_percent': availability_status.get('penalty', 0) if not quiz.is_placement_test else 0,
+        'deadline_warning': deadline_warning,
+        'time_until_deadline': time_until_deadline,
+        
+        # Placement test specific context
+        'is_placement_test': quiz.is_placement_test,
     }
     
     # Select the template based on question type
-    if current_question.question_type == 'multiple_choice' or current_question.question_type == 'true_false':
-        return render(request, 'quizzes/take_quiz.html', context)
-    elif current_question.question_type == 'multi_select':
-        return render(request, 'quizzes/take_quiz_multi_select.html', context)
-    elif current_question.question_type == 'short_answer':
-        return render(request, 'quizzes/take_quiz_short_answer.html', context)
-    elif current_question.question_type == 'long_answer':
-        return render(request, 'quizzes/take_quiz_long_answer.html', context)
-    elif current_question.question_type == 'star_rating':
-        return render(request, 'quizzes/take_quiz_star_rating.html', context)
-    elif current_question.question_type == 'file_upload':
-        return render(request, 'quizzes/take_quiz_file.html', context)
-    elif current_question.question_type == 'voice_record':
-        return render(request, 'quizzes/take_quiz_voice.html', context)
-    else:
-        # For any other question type, use the generic template
-        return render(request, 'quizzes/take_quiz_generic.html', context)
+    template_mapping = {
+        'multiple_choice': 'quizzes/take_quiz.html',
+        'true_false': 'quizzes/take_quiz.html',
+        'multi_select': 'quizzes/take_quiz_multi_select.html',
+        'short_answer': 'quizzes/take_quiz_short_answer.html',
+        'long_answer': 'quizzes/take_quiz_long_answer.html',
+        'star_rating': 'quizzes/take_quiz_star_rating.html',
+        'file_upload': 'quizzes/take_quiz_file.html',
+        'voice_record': 'quizzes/take_quiz_voice.html',
+    }
+    
+    template_name = template_mapping.get(
+        current_question.question_type, 
+        'quizzes/take_quiz_generic.html'
+    )
+    
+    return render(request, template_name, context)
+
 
 @login_required
 def quiz_results(request, attempt_id):
     """View to show quiz results after completion"""
+    import logging
+    from django.db.models import Sum
+    from django.utils import timezone
+    from datetime import timedelta
+    
+    logger = logging.getLogger(__name__)
     logger.debug(f"Accessing quiz_results for attempt_id: {attempt_id}")
     
     try:
@@ -1111,12 +1538,18 @@ def quiz_results(request, attempt_id):
             
             # Check if teacher is assigned to the student who made this attempt
             if request.user.user_type == 'teacher' and not request.user.is_staff:
-                student_ids = StudentProfile.objects.filter(
-                    assigned_teacher=request.user
-                ).values_list('user_id', flat=True)
-                
-                if attempt.student.id not in student_ids:
-                    messages.error(request, "You don't have permission to view this student's quiz results.")
+                try:
+                    from accounts.models import StudentProfile
+                    student_ids = StudentProfile.objects.filter(
+                        assigned_teacher=request.user
+                    ).values_list('user_id', flat=True)
+                    
+                    if attempt.student.id not in student_ids:
+                        messages.error(request, "You don't have permission to view this student's quiz results.")
+                        return redirect('quiz_list')
+                except Exception as e:
+                    logger.error(f"Error checking teacher assignment: {e}")
+                    messages.error(request, "Error checking permissions.")
                     return redirect('quiz_list')
         else:
             # Regular students can only view their own attempts
@@ -1124,15 +1557,19 @@ def quiz_results(request, attempt_id):
         
         if not attempt:
             messages.error(request, "Quiz attempt not found.")
-            return redirect('student_quiz_list')
+            if is_teacher_admin:
+                return redirect('quiz_list')
+            else:
+                return redirect('student_quiz_list')
             
-        logger.debug(f"Found attempt for quiz: {attempt.quiz.title}")
+        logger.debug(f"Found attempt for quiz: {attempt.quiz.title}, is_placement_test: {attempt.quiz.is_placement_test}")
         quiz = attempt.quiz
         
-        # If quiz is not completed yet, redirect to continue
+        # If quiz is not completed yet, redirect to continue (only for the student who owns the attempt)
         is_completed = attempt.completed or attempt.status == 'completed'
         if not is_completed and request.user == attempt.student:
             logger.debug("Attempt not completed, redirecting to take_quiz")
+            messages.info(request, f"Please complete your {'placement test' if quiz.is_placement_test else 'quiz'} first.")
             return redirect('take_quiz', attempt_id=attempt.id)
         
         # Ensure both status and completed flags are set correctly
@@ -1159,13 +1596,22 @@ def quiz_results(request, attempt_id):
         else:
             accuracy_percentage = 0
         
-        # For placement tests, show the detailed score breakdown
+        # Update attempt score if not already calculated
+        if not attempt.score or attempt.score == 0:
+            attempt.score = accuracy_percentage
+            attempt.save()
+        
+        # For placement tests, show the detailed score breakdown and handle level assignment
         beginner_percentage = 0
         intermediate_percentage = 0
         advanced_percentage = 0
+        new_level = None
+        subscription = None
         
-        if quiz.is_placement_test:
+        if quiz.is_placement_test and is_completed and request.user == attempt.student:
             try:
+                logger.debug(f"Processing placement test completion for {request.user.username}")
+                
                 # Calculate percentages for each level and determine new level
                 if accuracy_percentage < 40:
                     new_level = 'beginner'
@@ -1179,26 +1625,34 @@ def quiz_results(request, attempt_id):
                     beginner_percentage = 100
                     intermediate_percentage = 100
                     advanced_percentage = (accuracy_percentage - 75) * 4  # Scale to 100
-                    
+                
+                logger.debug(f"Determined level: {new_level} based on score: {accuracy_percentage}%")
+                
                 # Update the student's proficiency level in their profile
-                if is_completed and request.user == attempt.student:
-                    from accounts.models import StudentProfile
-                    student_profile = StudentProfile.objects.get(user=request.user)
-                    old_level = student_profile.proficiency_level
-                    
-                    # Update the attempt result first
-                    attempt.result = new_level
-                    attempt.save()
-                    
+                from accounts.models import StudentProfile
+                student_profile, created = StudentProfile.objects.get_or_create(user=request.user)
+                old_level = student_profile.proficiency_level
+                
+                # Update the attempt result first
+                attempt.result = new_level
+                attempt.save()
+                
+                # Only proceed with updates if level actually changed or is being set for first time
+                level_changed = (old_level != new_level)
+                is_first_completion = (old_level is None or old_level == '')
+                
+                if level_changed or is_first_completion:
                     # Update student profile
                     student_profile.proficiency_level = new_level
                     student_profile.save()
                     logger.debug(f"Updated student proficiency level from '{old_level}' to '{new_level}'")
                     
-                    # UPDATED: Create/update monthly subscription after placement test completion
+                    # Create/update monthly subscription after placement test completion
                     subscription_created = False
-                    subscription = None
+                    subscription_error = None
+                    
                     try:
+                        # Try to import subscription utilities
                         from subscriptions.utils import create_subscription_after_placement_test
                         
                         # Create or update subscription
@@ -1210,139 +1664,274 @@ def quiz_results(request, attempt_id):
                         
                         if subscription:
                             # Check if this is a new subscription or level update
-                            was_existing = subscription.created_at < (timezone.now() - timedelta(seconds=10))
+                            was_existing = subscription.created_at < (timezone.now() - timedelta(seconds=30))
                             
                             if subscription.is_organization_student:
                                 # Organization student - free access
                                 messages.success(request, 
-                                    f"🎉 Congratulations! You've been placed at {new_level} level. "
+                                    f"🎉 Congratulations! You've been placed at {new_level.title()} level. "
                                     f"As an organization member, you have free access to all course content. "
                                     f"You can start learning immediately!"
                                 )
                                 logger.debug(f"✅ Organization student - free access granted for {request.user.username}")
                             else:
                                 # Regular student - needs to pay
-                                if was_existing and old_level != new_level:
+                                if was_existing and level_changed and not is_first_completion:
                                     messages.success(request, 
-                                        f"🎉 Level updated to {new_level}! "
+                                        f"🎉 Level updated to {new_level.title()}! "
                                         f"Your subscription has been updated to RWF {subscription.monthly_price:,.0f}/month. "
                                         f"<a href='/subscriptions/payment/{subscription.id}/' class='alert-link fw-bold'>Make payment</a> to continue accessing content."
                                     )
                                 else:
                                     messages.success(request, 
-                                        f"🎉 Congratulations! You've been placed at {new_level} level. "
+                                        f"🎉 Congratulations! You've been placed at {new_level.title()} level. "
                                         f"Monthly subscription fee: RWF {subscription.monthly_price:,.0f}. "
-                                        f"<a href='/subscriptions/payment/{subscription.id}/' class='alert-link fw-bold'>Make your first payment</a> to start learning."
                                     )
                                     subscription_created = True
                                 
                                 logger.debug(f"✅ Subscription {'created' if subscription_created else 'updated'} for {request.user.username} - {new_level} level")
                         
+                    except ImportError:
+                        subscription_error = "Subscription module not available"
+                        logger.warning("Subscription utils not available - placement test completed without subscription creation")
+                        messages.info(request, 
+                            f"🎉 Congratulations! You've been placed at {new_level.title()} level. "
+                            f"Please contact support to set up your subscription."
+                        )
                     except Exception as e:
-                        logger.error(f"❌ Failed to create/update monthly subscription: {e}")
+                        subscription_error = str(e)
+                        logger.error(f"❌ Failed to create/update subscription: {e}")
                         messages.warning(request, 
                             "Your test results have been saved, but there was an issue setting up your subscription. "
                             "Please contact support."
                         )
                     
                     # Send placement test completion notifications
-                    # Only send notifications if the level was actually determined and this is the first completion
-                    if new_level and (old_level != new_level or old_level is None):
-                        logger.debug(f"Sending placement test notifications for level change: {old_level} -> {new_level}")
+                    logger.debug(f"Sending placement test notifications for level: {old_level} -> {new_level}")
+                    
+                    notifications_sent = {
+                        'student': False,
+                        'admin': False,
+                        'teacher': False
+                    }
+                    
+                    # 1. Send notification to student about their level and monthly price
+                    try:
+                        from notifications.student_notifications import placement_test_results_notification
+                        from django.conf import settings
                         
-                        # Send notification to student about their level and monthly price
-                        try:
-                            from notifications.student_notifications import placement_test_results_notification
-                            from django.conf import settings
-                            if hasattr(settings, 'SITE_URL'):
-                                placement_test_results_notification(request.user, attempt)
-                                logger.debug(f"✅ Sent placement test results notification to student: {request.user.email}")
-                            else:
-                                logger.warning("SITE_URL not configured - cannot send student notification")
-                        except Exception as e:
-                            logger.error(f"❌ Failed to send student placement test notification: {e}")
+                        if hasattr(settings, 'SITE_URL') and settings.SITE_URL:
+                            placement_test_results_notification(request.user, attempt)
+                            notifications_sent['student'] = True
+                            logger.debug(f"✅ Sent placement test results notification to student: {request.user.email}")
+                        else:
+                            logger.warning("SITE_URL not configured - cannot send student notification")
+                            
+                    except ImportError as e:
+                        logger.error(f"❌ Failed to import student notification module: {e}")
+                    except Exception as e:
+                        logger.error(f"❌ Failed to send student placement test notification: {e}")
+                    
+                    # 2. Send notification to admin about placement test completion
+                    try:
+                        from notifications.admin_notifications import placement_test_completion_notification
+                        from django.conf import settings
                         
-                        # Send notification to admin about placement test completion
-                        try:
-                            from notifications.admin_notifications import placement_test_completion_notification
-                            from django.conf import settings
-                            if hasattr(settings, 'SITE_URL'):
+                        if hasattr(settings, 'SITE_URL') and settings.SITE_URL:
+                            # Check if ADMINS is configured
+                            if hasattr(settings, 'ADMINS') and settings.ADMINS:
                                 placement_test_completion_notification(request.user, attempt)
+                                notifications_sent['admin'] = True
                                 logger.debug(f"✅ Sent placement test completion notification to admin")
                             else:
-                                logger.warning("SITE_URL not configured - cannot send admin notification")
-                        except Exception as e:
-                            logger.error(f"❌ Failed to send admin placement test notification: {e}")
-                        
-                        # Send notification to assigned teacher (if any)
-                        try:
-                            if hasattr(request.user, 'student_profile') and request.user.student_profile.assigned_teacher:
-                                from notifications.teacher_notifications import placement_test_results_teacher_notification
-                                from django.conf import settings
-                                if hasattr(settings, 'SITE_URL'):
-                                    placement_test_results_teacher_notification(request.user, attempt)
-                                    logger.debug(f"✅ Sent placement test results notification to teacher: {request.user.student_profile.assigned_teacher.email}")
-                                else:
-                                    logger.warning("SITE_URL not configured - cannot send teacher notification")
+                                logger.warning("No ADMINS configured in settings - cannot send admin notification")
+                        else:
+                            logger.warning("SITE_URL not configured - cannot send admin notification")
+                            
+                    except ImportError as e:
+                        logger.error(f"❌ Failed to import admin notification module: {e}")
+                    except Exception as e:
+                        logger.error(f"❌ Failed to send admin placement test notification: {e}")
+                    
+                    # 3. Send notification to assigned teacher (if any)
+                    try:
+                        if hasattr(request.user, 'student_profile') and request.user.student_profile.assigned_teacher:
+                            from notifications.teacher_notifications import placement_test_results_teacher_notification
+                            from django.conf import settings
+                            
+                            if hasattr(settings, 'SITE_URL') and settings.SITE_URL:
+                                placement_test_results_teacher_notification(request.user, attempt)
+                                notifications_sent['teacher'] = True
+                                logger.debug(f"✅ Sent placement test results notification to teacher: {request.user.student_profile.assigned_teacher.email}")
                             else:
-                                logger.debug("No assigned teacher found - skipping teacher notification")
+                                logger.warning("SITE_URL not configured - cannot send teacher notification")
+                        else:
+                            logger.debug("No assigned teacher found - skipping teacher notification")
+                            
+                    except ImportError as e:
+                        logger.error(f"❌ Failed to import teacher notification module: {e}")
+                    except Exception as e:
+                        logger.error(f"❌ Failed to send teacher placement test notification: {e}")
+                    
+                    # 4. Send level advancement notification if level changed (not first time)
+                    if level_changed and not is_first_completion and subscription:
+                        try:
+                            from subscriptions.notifications import send_level_advancement_notice
+                            send_level_advancement_notice(subscription, old_level, new_level)
+                            logger.debug(f"✅ Sent level advancement notice for {old_level} -> {new_level}")
+                        except ImportError:
+                            logger.warning("Level advancement notifications not available")
                         except Exception as e:
-                            logger.error(f"❌ Failed to send teacher placement test notification: {e}")
-                        
-                        # Send level advancement notification if level changed (not first time)
-                        if old_level and old_level != new_level and subscription:
-                            try:
-                                from subscriptions.notifications import send_level_advancement_notice
-                                send_level_advancement_notice(subscription, old_level, new_level)
-                                logger.debug(f"✅ Sent level advancement notice for {old_level} -> {new_level}")
-                            except Exception as e:
-                                logger.error(f"❌ Failed to send level advancement notice: {e}")
-                                
-                    else:
-                        logger.debug(f"No notifications sent - level unchanged or invalid: old='{old_level}', new='{new_level}'")
-                        
+                            logger.error(f"❌ Failed to send level advancement notice: {e}")
+                    
+                    logger.debug(f"Notifications sent: {notifications_sent}")
+                else:
+                    logger.debug(f"No level change detected: old='{old_level}', new='{new_level}' - skipping notifications")
+                    
             except Exception as e:
-                logger.error(f"Error calculating level percentages or updating profile: {str(e)}")
+                logger.error(f"Error processing placement test completion: {str(e)}", exc_info=True)
+                messages.error(request, "There was an error processing your placement test results. Please contact support.")
         
-        return render(request, 'quizzes/quiz_results.html', {
+        # Get course level and price information for display
+        monthly_price = 0
+        course_level = None
+        if quiz.is_placement_test and new_level:
+            try:
+                from courses.models import CourseLevel
+                course_level = CourseLevel.objects.get(course=quiz.course, level=new_level)
+                monthly_price = course_level.price
+            except:
+                logger.warning(f"No CourseLevel found for {quiz.course.title} - {new_level}")
+        
+        # Get detailed answer information for display
+        detailed_answers = []
+        for answer in answers:
+            answer_detail = {
+                'question': answer.question,
+                'answer': answer,
+                'is_correct': answer.is_correct,
+                'points_earned': answer.points_earned,
+                'time_taken': answer.time_taken,
+            }
+            
+            # Add specific answer content based on question type
+            if answer.question.question_type == 'multiple_choice' or answer.question.question_type == 'true_false':
+                answer_detail['selected_choice'] = answer.selected_choice
+                answer_detail['correct_choices'] = answer.question.choices.filter(is_correct=True)
+            elif answer.question.question_type == 'multi_select':
+                answer_detail['selected_choices'] = answer.selected_choices.all()
+                answer_detail['correct_choices'] = answer.question.choices.filter(is_correct=True)
+            elif answer.question.question_type in ['short_answer', 'long_answer']:
+                answer_detail['text_answer'] = answer.text_answer
+            elif answer.question.question_type == 'star_rating':
+                answer_detail['rating'] = answer.text_answer
+            elif answer.question.question_type == 'voice_record':
+                answer_detail['voice_answer'] = answer.voice_answer
+            elif answer.question.question_type == 'file_upload':
+                answer_detail['file_answer'] = answer.file_answer
+            
+            detailed_answers.append(answer_detail)
+        
+        # Calculate time taken for the entire quiz
+        time_taken = None
+        if attempt.end_time and attempt.start_time:
+            time_delta = attempt.end_time - attempt.start_time
+            hours = time_delta.seconds // 3600
+            minutes = (time_delta.seconds % 3600) // 60
+            seconds = time_delta.seconds % 60
+            
+            if hours > 0:
+                time_taken = f"{hours}h {minutes}m {seconds}s"
+            elif minutes > 0:
+                time_taken = f"{minutes}m {seconds}s"
+            else:
+                time_taken = f"{seconds}s"
+        
+        # Get performance statistics
+        performance_stats = {
+            'total_questions': total_questions,
+            'correct_answers': correct_answers,
+            'incorrect_answers': total_questions - correct_answers,
+            'accuracy_percentage': accuracy_percentage,
+            'points_earned': points_earned,
+            'total_possible': total_possible,
+            'score_percentage': int((points_earned / total_possible * 100)) if total_possible > 0 else 0,
+            'time_taken': time_taken,
+        }
+        
+        # Determine grade/result
+        grade = attempt.get_grade() if hasattr(attempt, 'get_grade') else 'Completed'
+        
+        context = {
             'attempt': attempt,
             'quiz': quiz,
             'answers': answers,
+            'detailed_answers': detailed_answers,
+            'performance_stats': performance_stats,
             'total_questions': total_questions,
             'correct_answers': correct_answers,
             'accuracy_percentage': accuracy_percentage,
+            'points_earned': points_earned,
+            'total_possible': total_possible,
+            'grade': grade,
+            'time_taken': time_taken,
+            
+            # Placement test specific context
+            'is_placement_test': quiz.is_placement_test,
             'beginner_percentage': beginner_percentage,
             'intermediate_percentage': intermediate_percentage,
             'advanced_percentage': advanced_percentage,
-            'points_earned': points_earned,
-            'total_possible': total_possible,
-            'is_placement_test': quiz.is_placement_test,
-            'is_teacher_view': is_teacher_admin
-        })
+            'proficiency_level': new_level,
+            'monthly_price': monthly_price,
+            'course_level': course_level,
+            'subscription': subscription,
+            
+            # View context
+            'is_teacher_view': is_teacher_admin,
+            'can_retake': getattr(quiz, 'allow_retakes', False) and not quiz.is_placement_test,
+        }
+        
+        logger.debug(f"Rendering quiz results with context: accuracy={accuracy_percentage}%, level={new_level}")
+        
+        return render(request, 'quizzes/quiz_results.html', context)
         
     except Exception as e:
-        logger.error(f"Error in quiz_results: {str(e)}", exc_info=True)
-        messages.error(request, f"There was an error loading your quiz results: {str(e)}")
-        # Try to at least show a basic result page without the answers
+        logger.error(f"Critical error in quiz_results: {str(e)}", exc_info=True)
+        messages.error(request, f"There was an error loading your quiz results. Please contact support.")
+        
+        # Try to at least show a basic result page without the detailed information
         try:
             if 'attempt' in locals() and attempt:
-                return render(request, 'quizzes/quiz_results.html', {
+                basic_context = {
                     'attempt': attempt,
                     'quiz': getattr(attempt, 'quiz', None),
                     'answers': [],
+                    'detailed_answers': [],
+                    'performance_stats': {
+                        'total_questions': 0,
+                        'correct_answers': 0,
+                        'accuracy_percentage': 0,
+                        'points_earned': 0,
+                        'total_possible': 0,
+                        'score_percentage': 0,
+                    },
                     'total_questions': 0,
                     'correct_answers': 0,
                     'accuracy_percentage': 0,
                     'points_earned': 0,
                     'total_possible': 0,
+                    'grade': 'Error',
                     'is_placement_test': getattr(attempt, 'quiz', None) and getattr(attempt.quiz, 'is_placement_test', False),
-                    'error_message': f"Could not load all quiz data: {str(e)}",
-                    'is_teacher_view': is_teacher_admin
-                })
+                    'error_message': f"Could not load complete quiz data: {str(e)}",
+                    'is_teacher_view': is_teacher_admin if 'is_teacher_admin' in locals() else False,
+                    'can_retake': False,
+                }
+                return render(request, 'quizzes/quiz_results.html', basic_context)
         except Exception as inner_e:
             logger.error(f"Fallback error in quiz_results: {str(inner_e)}", exc_info=True)
             
-        if is_teacher_admin:
+        # Final fallback - redirect to appropriate dashboard
+        if 'is_teacher_admin' in locals() and is_teacher_admin:
             return redirect('quiz_list')
         else:
             return redirect('student_dashboard')
@@ -1600,3 +2189,42 @@ def grade_submissions(request, quiz_id):
         'quiz': quiz,
         'grouped_answers': grouped_answers.values()
     })
+
+def handle_placement_test_notifications(user, attempt):
+    """
+    Centralized function to handle all placement test notifications.
+    Returns a dictionary with notification status.
+    """
+    notifications_status = {
+        'student': {'sent': False, 'error': None},
+        'admin': {'sent': False, 'error': None},
+        'teacher': {'sent': False, 'error': None}
+    }
+    
+    from django.conf import settings
+    
+    # Check basic requirements
+    if not hasattr(settings, 'SITE_URL') or not settings.SITE_URL:
+        error_msg = "SITE_URL not configured"
+        for key in notifications_status:
+            notifications_status[key]['error'] = error_msg
+        return notifications_status
+    
+    # Student notification
+    try:
+        from notifications.student_notifications import placement_test_results_notification
+        placement_test_results_notification(user, attempt)
+        notifications_status['student']['sent'] = True
+    except Exception as e:
+        notifications_status['student']['error'] = str(e)
+    
+    # Admin notification
+    try:
+        from notifications.admin_notifications import placement_test_completion_notification
+        if hasattr(settings, 'ADMINS') and settings.ADMINS:
+            placement_test_completion_notification(user, attempt)
+            notifications_status['admin']['sent'] = True
+        else:
+            notifications_status['admin']['error'] = "No ADMINS configured"
+    except Exception as e:
+        notifications_status['admin']['error'] = str(e)

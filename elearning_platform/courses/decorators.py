@@ -35,7 +35,6 @@ def check_course_access_required(view_func):
                         if subscription.status == 'pending_payment':
                             messages.warning(request, 
                                 f"Please make your monthly payment to access {course.title}. "
-                                f"<a href='/subscriptions/payment/{subscription.id}/' class='alert-link fw-bold'>Pay now</a>"
                             )
                         elif subscription.status == 'suspended':
                             messages.error(request, 

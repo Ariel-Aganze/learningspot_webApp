@@ -3864,3 +3864,157 @@ Traceback (most recent call last):
     )
 django.template.exceptions.TemplateSyntaxError: Invalid block tag on line 1088: 'endblock'. Did you forget to register or load this tag?
 ERROR 2025-09-13 01:32:55,302 basehttp 15432 16116 "GET / HTTP/1.1" 500 10296
+ERROR 2025-09-16 01:07:19,994 log 16864 9128 Internal Server Error: /quizzes/attempt/5/take/
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\quizzes\views.py", line 708, in take_quiz
+    from courses.models import CourseApproval
+ImportError: cannot import name 'CourseApproval' from 'courses.models' (D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\courses\models.py)
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\quizzes\views.py", line 713, in take_quiz
+    except CourseApproval.DoesNotExist:
+           ^^^^^^^^^^^^^^
+UnboundLocalError: cannot access local variable 'CourseApproval' where it is not associated with a value
+ERROR 2025-09-16 01:07:20,004 basehttp 16864 9128 "GET /quizzes/attempt/5/take/ HTTP/1.1" 500 10296
+ERROR 2025-09-16 01:29:20,309 log 20316 16728 Internal Server Error: /accounts/payment/approval/7/
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\accounts\views.py", line 788, in payment_approval
+    'payment_amount': payment.amount,
+                      ^^^^^^^^^^^^^^
+AttributeError: 'PaymentProof' object has no attribute 'amount'
+ERROR 2025-09-16 01:29:20,317 basehttp 20316 16728 "POST /accounts/payment/approval/7/ HTTP/1.1" 500 10296
+ERROR 2025-09-16 01:30:14,244 log 20592 10824 Internal Server Error: /accounts/payment/approval/7/
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\accounts\views.py", line 788, in payment_approval
+    'payment_amount': payment.amount,
+                      ^^^^^^^^^^^^^^
+AttributeError: 'PaymentProof' object has no attribute 'amount'
+ERROR 2025-09-16 01:30:14,255 basehttp 20592 10824 "POST /accounts/payment/approval/7/ HTTP/1.1" 500 10296
+ERROR 2025-09-16 01:43:03,422 views 18320 14464 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (1, t, 2025-09-15 22:43:03.41054+00, 0.00, , null, 1, 8, f, null, null, null).
+
+ERROR 2025-09-16 01:43:17,359 views 18320 18996 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (2, t, 2025-09-15 22:43:17.357955+00, 0.00, , null, 1, 8, f, null, null, null).
+
+ERROR 2025-09-16 01:43:17,474 views 18320 18996 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (3, t, 2025-09-15 22:43:17.472636+00, 0.00, , null, 1, 8, f, null, null, null).
+
+ERROR 2025-09-16 01:44:37,867 views 18320 12664 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (4, t, 2025-09-15 22:44:37.864895+00, 0.00, , null, 1, 8, f, null, null, null).
+
+ERROR 2025-09-16 01:44:37,981 views 18320 12664 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (5, t, 2025-09-15 22:44:37.979129+00, 0.00, , null, 1, 8, f, null, null, null).
+
+ERROR 2025-09-16 01:44:49,767 views 18320 18836 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (6, t, 2025-09-15 22:44:49.76498+00, 0.00, , null, 1, 8, f, null, null, null).
+
+ERROR 2025-09-16 01:44:49,889 views 18320 18836 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (7, t, 2025-09-15 22:44:49.887113+00, 0.00, , null, 1, 8, f, null, null, null).
+
+ERROR 2025-09-16 01:44:57,780 views 18320 21368 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (8, t, 2025-09-15 22:44:57.777708+00, 0.00, , null, 1, 8, f, null, null, null).
+
+ERROR 2025-09-16 01:45:01,150 views 18320 21368 Critical error in quiz_results: 'Quiz' object has no attribute 'allow_retakes'
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\quizzes\views.py", line 1892, in quiz_results
+    'can_retake': quiz.allow_retakes and not quiz.is_placement_test,
+                  ^^^^^^^^^^^^^^^^^^
+AttributeError: 'Quiz' object has no attribute 'allow_retakes'
+ERROR 2025-09-16 02:19:31,201 views 17520 6072 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (9, t, 2025-09-15 23:19:31.17494+00, 0.00, , null, 1, 9, f, null, null, null).
+
+ERROR 2025-09-16 02:19:41,114 views 17520 6072 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (10, t, 2025-09-15 23:19:41.109514+00, 0.00, , null, 1, 9, f, null, null, null).
+
+ERROR 2025-09-16 02:19:41,404 views 17520 6072 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (11, t, 2025-09-15 23:19:41.379192+00, 0.00, , null, 1, 9, f, null, null, null).
+
+ERROR 2025-09-16 02:19:45,711 views 17520 21200 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (12, t, 2025-09-15 23:19:45.698009+00, 0.00, , null, 1, 9, f, null, null, null).
+
+ERROR 2025-09-16 02:19:46,163 views 17520 21200 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (13, t, 2025-09-15 23:19:46.15438+00, 0.00, , null, 1, 9, f, null, null, null).
+
+ERROR 2025-09-16 02:19:50,400 views 17520 9396 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (14, t, 2025-09-15 23:19:50.394723+00, 0.00, , null, 1, 9, f, null, null, null).
+
+ERROR 2025-09-16 02:19:50,782 views 17520 9396 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (15, t, 2025-09-15 23:19:50.777028+00, 0.00, , null, 1, 9, f, null, null, null).
+
+ERROR 2025-09-16 02:20:00,488 views 17520 21600 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (16, t, 2025-09-15 23:20:00.482784+00, 0.00, , null, 1, 9, f, null, null, null).
+
+ERROR 2025-09-16 02:20:04,637 views 17520 21600 Critical error in quiz_results: 'Quiz' object has no attribute 'allow_retakes'
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\quizzes\views.py", line 1892, in quiz_results
+    'can_retake': quiz.allow_retakes and not quiz.is_placement_test,
+                  ^^^^^^^^^^^^^^^^^^
+AttributeError: 'Quiz' object has no attribute 'allow_retakes'
+ERROR 2025-09-16 02:28:02,468 views 2448 14104 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (17, t, 2025-09-15 23:28:02.458051+00, 0.00, , null, 1, 10, f, null, null, null).
+
+ERROR 2025-09-16 02:28:11,112 views 2448 22640 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (18, t, 2025-09-15 23:28:11.102506+00, 0.00, , null, 1, 10, f, null, null, null).
+
+ERROR 2025-09-16 02:28:11,460 views 2448 22640 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (19, t, 2025-09-15 23:28:11.455725+00, 0.00, , null, 1, 10, f, null, null, null).
+
+ERROR 2025-09-16 02:28:17,365 views 2448 12196 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (20, t, 2025-09-15 23:28:17.356012+00, 0.00, , null, 1, 10, f, null, null, null).
+
+ERROR 2025-09-16 02:28:17,748 views 2448 12196 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (21, t, 2025-09-15 23:28:17.738777+00, 0.00, , null, 1, 10, f, null, null, null).
+
+ERROR 2025-09-16 02:28:27,683 views 2448 12196 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (22, t, 2025-09-15 23:28:27.67242+00, 0.00, , null, 1, 10, f, null, null, null).
+
+ERROR 2025-09-16 02:28:27,924 views 2448 12196 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (23, t, 2025-09-15 23:28:27.918533+00, 0.00, , null, 1, 10, f, null, null, null).
+
+ERROR 2025-09-16 02:28:35,059 views 2448 12008 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (24, t, 2025-09-15 23:28:35.049746+00, 0.00, , null, 1, 10, f, null, null, null).
+
+ERROR 2025-09-16 02:39:31,311 log 5804 17104 Internal Server Error: /subscriptions/admin/verify-payment/1/
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\subscriptions\views.py", line 333, in verify_payment
+    return render(request, 'subscriptions/verify_payment.html', context)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\shortcuts.py", line 25, in render
+    content = loader.render_to_string(template_name, context, request, using=using)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader.py", line 61, in render_to_string
+    template = get_template(template_name, using=using)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\template\loader.py", line 19, in get_template
+    raise TemplateDoesNotExist(template_name, chain=chain)
+django.template.exceptions.TemplateDoesNotExist: subscriptions/verify_payment.html
+ERROR 2025-09-16 02:39:31,323 basehttp 5804 17104 "GET /subscriptions/admin/verify-payment/1/ HTTP/1.1" 500 10296

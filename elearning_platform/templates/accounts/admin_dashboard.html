@@ -630,7 +630,7 @@
                                         <td>
                                             <div class="btn-group btn-group-sm">
                                                 <a href="{% url 'assign_teacher' student.id %}" class="btn btn-outline-primary">Assign Teacher</a>
-                                                <a href="{% url 'set_course_periods' student.id %}" class="btn btn-outline-info">Set Periods</a>
+                                                <!-- <a href="{% url 'set_course_periods' student.id %}" class="btn btn-outline-info">Set Periods</a> -->
                                                 <form method="post" action="{% url 'toggle_user_status' student.id %}" style="display: inline;">
                                                     {% csrf_token %}
                                                     {% if student.is_active %}

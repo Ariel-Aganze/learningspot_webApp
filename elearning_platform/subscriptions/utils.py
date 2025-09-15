@@ -3,6 +3,7 @@ from django.utils import timezone
 from datetime import timedelta
 from django.db.models import Q
 from .models import MonthlySubscription, MonthlyPayment, SubscriptionSettings
+
 import logging
 
 logger = logging.getLogger(__name__)
@@ -43,8 +44,12 @@ def create_subscription_after_placement_test(student, course, proficiency_level)
             organization = org
     
     # Get price from settings
+    from .models import get_effective_subscription_settings
+    effective_settings = get_effective_subscription_settings(course)
+    monthly_price = effective_settings.get_price_for_level(proficiency_level)
+    
+    # Get global settings for grace period
     settings = SubscriptionSettings.get_settings()
-    monthly_price = settings.get_price_for_level(proficiency_level)
     
     # Set initial status
     initial_status = 'active' if is_organization_student else 'pending_payment'
@@ -57,7 +62,7 @@ def create_subscription_after_placement_test(student, course, proficiency_level)
         monthly_price=monthly_price,
         subscription_start_date=timezone.now().date(),
         next_billing_date=timezone.now().date() + timedelta(days=30),
-        grace_period_days=settings.default_grace_period_days,
+        grace_period_days=getattr(settings, 'default_grace_period_days', 7),
         status=initial_status,
         is_organization_student=is_organization_student,
         organization=organization

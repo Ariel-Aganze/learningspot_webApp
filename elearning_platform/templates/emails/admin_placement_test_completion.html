@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Placement Test Completed - Admin Notification</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f4f4f4;
+        }
+        .container {
+            background-color: #ffffff;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+        }
+        .header {
+            background: linear-gradient(135deg, #FF6B6B 0%, #4ECDC4 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px 10px 0 0;
+            text-align: center;
+            margin: -30px -30px 30px -30px;
+        }
+        .student-info {
+            background-color: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            border-left: 4px solid #007bff;
+        }
+        .quiz-details {
+            background-color: #e7f3ff;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+        }
+        .level-badge {
+            display: inline-block;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: bold;
+            margin: 5px 0;
+        }
+        .level-beginner {
+            background-color: #17a2b8;
+            color: white;
+        }
+        .level-intermediate {
+            background-color: #0d6efd;
+            color: white;
+        }
+        .level-advanced {
+            background-color: #198754;
+            color: white;
+        }
+        .level-not-determined {
+            background-color: #6c757d;
+            color: white;
+        }
+        .price-info {
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+            margin: 15px 0;
+        }
+        .button {
+            display: inline-block;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 25px;
+            text-decoration: none;
+            border-radius: 25px;
+            font-weight: bold;
+            margin: 10px 5px;
+        }
+        .button:hover {
+            opacity: 0.9;
+            color: white;
+            text-decoration: none;
+        }
+        .footer {
+            text-align: center;
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #ddd;
+            color: #666;
+            font-size: 12px;
+        }
+        .stats-row {
+            display: flex;
+            justify-content: space-between;
+            margin: 10px 0;
+        }
+        .stat-item {
+            text-align: center;
+        }
+        .stat-value {
+            font-size: 18px;
+            font-weight: bold;
+            color: #007bff;
+        }
+        .stat-label {
+            font-size: 12px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📋 Placement Test Completed</h1>
+            <p>Admin Notification</p>
+        </div>
+        
+        <p><strong>Admin Notification:</strong> A student has completed a placement test.</p>
+        
+        <div class="student-info">
+            <h3>📚 Student Information</h3>
+            <p><strong>Name:</strong> {{ student.get_full_name|default:student.username }}</p>
+            <p><strong>Email:</strong> {{ student.email }}</p>
+            <p><strong>Username:</strong> {{ student.username }}</p>
+            {% if student.student_profile.organization %}
+                <p><strong>Organization:</strong> {{ student.student_profile.organization.name }}</p>
+            {% endif %}
+        </div>
+        
+        <div class="quiz-details">
+            <h3>🎯 Test Details</h3>
+            <p><strong>Course:</strong> {{ course.title }}</p>
+            <p><strong>Test Type:</strong> Placement Test</p>
+            <p><strong>Completion Date:</strong> {{ quiz_attempt.completed_at|date:"F j, Y \a\t g:i A" }}</p>
+            
+            <div class="stats-row">
+                <div class="stat-item">
+                    <div class="stat-value">{{ quiz_attempt.score|floatformat:1 }}%</div>
+                    <div class="stat-label">Score</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value">{{ quiz_attempt.questions_answered }}</div>
+                    <div class="stat-label">Questions Answered</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value">{{ quiz_attempt.time_taken }}</div>
+                    <div class="stat-label">Time Taken</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="student-info">
+            <h3>🎓 Proficiency Level Assignment</h3>
+            <p><strong>Determined Level:</strong> 
+                <span class="level-badge {% if proficiency_level == 'Beginner' %}level-beginner{% elif proficiency_level == 'Intermediate' %}level-intermediate{% elif proficiency_level == 'Advanced' %}level-advanced{% else %}level-not-determined{% endif %}">
+                    {{ proficiency_level }}
+                </span>
+            </p>
+            
+            {% if level_price > 0 %}
+                <div class="price-info">
+                    <h4>💰 Monthly Subscription Price</h4>
+                    <p style="font-size: 24px; margin: 10px 0;"><strong>RWF {{ level_price|floatformat:0 }}</strong>/month</p>
+                    <p style="margin: 0; font-size: 14px;">Based on {{ proficiency_level }} level</p>
+                </div>
+            {% endif %}
+        </div>
+        
+        <div style="text-align: center; margin: 30px 0;">
+            <a href="{{ admin_dashboard_url }}" class="button">
+                🏠 View Admin Dashboard
+            </a>
+            <a href="{{ admin_dashboard_url }}students/" class="button">
+                👥 Manage Students
+            </a>
+        </div>
+        
+        <div style="background-color: #fff3cd; border: 1px solid #ffeaa7; padding: 15px; border-radius: 8px; margin: 20px 0;">
+            <h4 style="color: #856404; margin-top: 0;">📋 Next Steps:</h4>
+            <ul style="color: #856404; margin: 0;">
+                <li>Review the student's performance and level assignment</li>
+                <li>Monitor their progress in the assigned level</li>
+                <li>Consider any additional support needed</li>
+                {% if student.student_profile.organization %}
+                    <li>Update organization records if needed</li>
+                {% endif %}
+            </ul>
+        </div>
+        
+        <div class="footer">
+            <p>&copy; {{ current_year }} {{ site_name }}. All rights reserved.</p>
+            <p>This is an automated notification. Please do not reply to this email.</p>
+        </div>
+    </div>
+</body>
+</html>

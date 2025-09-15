@@ -110,15 +110,15 @@
         
         <p>Congratulations, <strong>{{ student.get_full_name|default:student.username }}</strong>!</p>
         
-        <p>You have successfully completed the placement test for <strong>{{ course.title }}</strong>. Based on your performance, we have determined your proficiency level.</p>
+        <p>You have successfully completed the placement test for <strong>{{ course.title }}</strong>. You can subscribe now and start learning.</p>
         
         <!-- Level Result -->
-        <div style="text-align: center; margin: 30px 0;">
+        <!-- <div style="text-align: center; margin: 30px 0;">
             <h2>Your Proficiency Level:</h2>
             <div class="level-badge level-{{ proficiency_level|lower }}">
                 {{ proficiency_level }} Level
             </div>
-        </div>
+        </div> -->
         
         <!-- Test Score Details -->
         <div class="score-details">
