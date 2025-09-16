@@ -1,4 +1,4 @@
-# subscriptions/views.py
+import tempfile
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib import messages
@@ -9,6 +9,13 @@ from django.utils import timezone
 from datetime import timedelta
 import calendar
 import json
+from django.http import HttpResponse, Http404
+from django.conf import settings
+from django.template.loader import get_template
+from xhtml2pdf import pisa
+import os
+from PIL import Image as PILImage
+import qrcode
 
 from .models import (
     MonthlySubscription, 
@@ -23,6 +30,29 @@ from courses.models import PaymentSettings
 from .models import CourseSubscriptionSettings, get_effective_subscription_settings
 from .forms import CourseSubscriptionSettingsForm, GlobalSubscriptionSettingsForm
 from courses.models import Course
+
+from django.http import HttpResponse, Http404
+from django.conf import settings
+from django.utils import timezone
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import redirect
+from django.contrib import messages
+from django.db.models import Sum
+from django.core.paginator import Paginator
+from django.shortcuts import render
+
+from reportlab.lib.pagesizes import letter, A4
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.units import inch, mm
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_CENTER, TA_RIGHT, TA_LEFT, TA_JUSTIFY
+from reportlab.pdfgen import canvas
+from reportlab.lib.utils import ImageReader
+import io
+import os
+from datetime import datetime
+import calendar
 
 
 def is_admin(user):
@@ -892,3 +922,410 @@ def copy_settings_to_course(request, source_course_id, target_course_id):
     return redirect('subscriptions:course_settings_list')
 
 
+class WatermarkCanvas(canvas.Canvas):
+    """Custom canvas class to add subtle watermark"""
+    
+    def __init__(self, *args, **kwargs):
+        canvas.Canvas.__init__(self, *args, **kwargs)
+        self.pages = []
+
+    def showPage(self):
+        self.pages.append(dict(self.__dict__))
+        self._startPage()
+
+    def save(self):
+        page_count = len(self.pages)
+        for page_num, page in enumerate(self.pages, 1):
+            self.__dict__.update(page)
+            self.draw_watermark()
+            self.draw_page_elements(page_num, page_count)
+            canvas.Canvas.showPage(self)
+        canvas.Canvas.save(self)
+
+    def draw_watermark(self):
+        """Draw subtle watermark"""
+        self.saveState()
+        self.setFillAlpha(0.05)
+        self.translate(A4[0]/2, A4[1]/2)
+        self.rotate(45)
+        self.setFont("Helvetica-Bold", 80)
+        self.setFillColor(colors.grey)
+        self.drawCentredText(0, 0, "LEARNINGSPOT")
+        self.restoreState()
+
+    def draw_page_elements(self, page_num, page_count):
+        """Draw minimal page elements"""
+        self.saveState()
+        self.setFont("Helvetica", 8)
+        self.setFillColor(colors.grey)
+        self.drawRightString(A4[0] - 20*mm, 15*mm, f"Page {page_num}")
+        self.restoreState()
+
+def generate_qr_code(data, size=(60, 60)):
+    """Generate QR code for receipt verification"""
+    qr = qrcode.QRCode(
+        version=1,
+        error_correction=qrcode.constants.ERROR_CORRECT_L,
+        box_size=4,
+        border=1,
+    )
+    qr.add_data(data)
+    qr.make(fit=True)
+    
+    # Create QR code image
+    qr_img = qr.make_image(fill_color="black", back_color="white")
+    
+    # Resize if needed
+    qr_img = qr_img.resize(size, PILImage.Resampling.LANCZOS)
+    
+    # Save to temporary file for ReportLab
+    temp_file = tempfile.NamedTemporaryFile(delete=False, suffix='.png')
+    qr_img.save(temp_file.name, format='PNG')
+    temp_file.close()
+    
+    return temp_file.name
+@login_required
+def download_payment_receipt(request, payment_id):
+    """Generate clean professional PDF receipt with QR code"""
+    if request.user.user_type != 'student':
+        messages.error(request, "Access denied.")
+        return redirect('home')
+    
+    try:
+        payment = MonthlyPayment.objects.select_related(
+            'subscription__student',
+            'subscription__course',
+            'verified_by'
+        ).get(
+            id=payment_id,
+            subscription__student=request.user,
+            status='verified'
+        )
+    except MonthlyPayment.DoesNotExist:
+        raise Http404("Payment receipt not found or not available.")
+    
+    # Create PDF buffer
+    buffer = io.BytesIO()
+    
+    # Create document with custom canvas
+    doc = SimpleDocTemplate(
+        buffer, 
+        pagesize=A4,
+        topMargin=20*mm,
+        bottomMargin=20*mm,
+        leftMargin=20*mm,
+        rightMargin=20*mm,
+        canvasmaker=WatermarkCanvas
+    )
+    
+    # Generate receipt data
+    receipt_number = f"RCP-{payment.payment_month.strftime('%Y%m')}{payment.id:04d}"
+    issue_date = timezone.now()
+    
+    # Generate QR code data for verification
+    verification_url = f"{settings.SITE_URL}/subscriptions/verify-receipt/{receipt_number}/"
+    qr_data = {
+        'receipt_number': receipt_number,
+        'student_id': payment.subscription.student.id,
+        'amount': str(payment.amount_paid),
+        'date': payment.verified_at.strftime('%Y-%m-%d'),
+        'verification_url': verification_url
+    }
+    qr_string = f"Receipt: {receipt_number}\nStudent: {payment.subscription.student.get_full_name() or payment.subscription.student.username}\nAmount: RWF {payment.amount_paid:,.0f}\nDate: {payment.verified_at.strftime('%Y-%m-%d')}\nVerify: {verification_url}"
+    
+    # Generate QR code
+    qr_image_path = generate_qr_code(qr_string, size=(80, 80))
+    
+    # Build content
+    content = []
+    styles = getSampleStyleSheet()
+    
+    try:
+        # ===============================
+        # HEADER SECTION
+        # ===============================
+        
+        # Create header table with QR code
+        header_data = [
+            [
+                Paragraph('<font size="28"><b>RECEIPT</b></font>', 
+                         ParagraphStyle('HeaderLeft', parent=styles['Normal'], alignment=TA_LEFT, 
+                                       fontName='Helvetica-Bold')),
+                Paragraph('<font size="18"><b>LEARNINGSPOT</b></font>', 
+                         ParagraphStyle('HeaderRight', parent=styles['Normal'], alignment=TA_RIGHT,
+                                       fontName='Helvetica-Bold')),
+                Image(qr_image_path, width=20*mm, height=20*mm)
+            ],
+            [
+                Paragraph(f'Receipt Number: <b>{receipt_number}</b><br/>'
+                         f'Date: <b>{issue_date.strftime("%B %d, %Y")}</b>', 
+                         ParagraphStyle('HeaderLeft', parent=styles['Normal'], alignment=TA_LEFT,
+                                       fontSize=10)),
+                Paragraph('+250 788 XXX XXX<br/>'
+                         'Kigali, Rwanda', 
+                         ParagraphStyle('HeaderRight', parent=styles['Normal'], alignment=TA_RIGHT,
+                                       fontSize=10)),
+                Paragraph('<font size="7">Scan to verify</font>', 
+                         ParagraphStyle('QRText', parent=styles['Normal'], alignment=TA_CENTER,
+                                       fontSize=7))
+            ]
+        ]
+        
+        header_table = Table(header_data, colWidths=[70*mm, 70*mm, 30*mm])
+        header_table.setStyle(TableStyle([
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 0),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+            ('TOPPADDING', (0, 0), (-1, -1), 0),
+            ('BOTTOMPADDING', (0, 0), (-1, 0), 5),
+            ('BOTTOMPADDING', (0, 1), (-1, 1), 20),
+            ('ALIGN', (2, 0), (2, -1), 'CENTER'),
+            ('VALIGN', (2, 0), (2, -1), 'MIDDLE'),
+        ]))
+        
+        content.append(header_table)
+        content.append(Spacer(1, 8*mm))
+    
+    except Exception as e:
+        print(f"Error creating header section: {e}")
+        messages.error(request, "An error occurred while generating the receipt.")
+        return redirect('subscriptions:receipts_list')
+    
+    # ===============================
+    # BILL TO SECTION
+    # ===============================
+    
+    bill_to_style = ParagraphStyle('BillTo', parent=styles['Normal'], fontSize=16, 
+                                  fontName='Helvetica-Bold', spaceAfter=5, spaceBefore=0)
+    student_info_style = ParagraphStyle('StudentInfo', parent=styles['Normal'], fontSize=10, 
+                                       spaceAfter=10, spaceBefore=0)
+    
+    content.append(Paragraph('BILL TO:', bill_to_style))
+    content.append(Paragraph(
+        f'{payment.subscription.student.get_full_name() or payment.subscription.student.username}<br/>'
+        f'{payment.subscription.student.email}<br/>'
+        f'Student ID: LS-{payment.subscription.student.id:04d}',
+        student_info_style
+    ))
+    
+    content.append(Spacer(1, 8*mm))
+    
+    # ===============================
+    # PAYMENT DETAILS TABLE
+    # ===============================
+    
+    # Table header
+    table_data = [
+        ['ITEM', 'DESCRIPTION', 'PERIOD', 'AMOUNT']
+    ]
+    
+    # Payment row
+    course_description = f'{payment.subscription.course.title}'
+    level_description = f'({payment.subscription.proficiency_level.title()} Level)'
+    
+    table_data.append([
+        '1.',
+        f'{course_description}\n{level_description}',
+        f'{payment.payment_month.strftime("%B %Y")}',
+        f'RWF {payment.amount_paid:,.0f}'
+    ])
+    
+    # Subtotal
+    table_data.append([
+        '', '', 'Sub Total:', f'RWF {payment.amount_paid:,.0f}'
+    ])
+    
+    # Create table with optimized column widths
+    payment_table = Table(table_data, colWidths=[12*mm, 70*mm, 30*mm, 30*mm])
+    payment_table.setStyle(TableStyle([
+        # Header row styling
+        ('BACKGROUND', (0, 0), (-1, 0), colors.black),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, 0), 10),
+        ('ALIGN', (0, 0), (-1, 0), 'CENTER'),
+        
+        # Data rows
+        ('FONTNAME', (0, 1), (-1, -1), 'Helvetica'),
+        ('FONTSIZE', (0, 1), (-1, -1), 9),
+        ('ALIGN', (0, 1), (0, -1), 'LEFT'),
+        ('ALIGN', (1, 1), (1, -1), 'LEFT'),
+        ('ALIGN', (2, 1), (-1, -1), 'RIGHT'),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        
+        # Borders and padding
+        ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+        ('TOPPADDING', (0, 0), (-1, -1), 6),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+        ('LEFTPADDING', (0, 0), (-1, -1), 6),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 6),
+        
+        # Subtotal styling
+        ('FONTNAME', (2, -1), (-1, -1), 'Helvetica-Bold'),
+        ('FONTSIZE', (2, -1), (-1, -1), 9),
+    ]))
+    
+    content.append(payment_table)
+    content.append(Spacer(1, 6*mm))
+    
+    # ===============================
+    # TOTAL SECTION
+    # ===============================
+    
+    total_style = ParagraphStyle('Total', parent=styles['Normal'], fontSize=20, 
+                                fontName='Helvetica-Bold', alignment=TA_RIGHT, 
+                                spaceAfter=8, spaceBefore=0)
+    content.append(Paragraph(f'TOTAL: RWF {payment.amount_paid:,.0f}', total_style))
+    
+    content.append(Spacer(1, 8*mm))
+    
+    # ===============================
+    # PAYMENT INFORMATION
+    # ===============================
+    
+    payment_info_style = ParagraphStyle('PaymentInfo', parent=styles['Normal'], fontSize=12, 
+                                       fontName='Helvetica-Bold', spaceAfter=3, spaceBefore=0)
+    payment_details_style = ParagraphStyle('PaymentDetails', parent=styles['Normal'], fontSize=9, 
+                                          spaceAfter=8, spaceBefore=0)
+    
+    content.append(Paragraph('PAYMENT INFORMATION:', payment_info_style))
+    content.append(Paragraph(
+        f'Payment Method: {payment.payment_method}<br/>'
+        f'Transaction Reference: {payment.payment_reference}<br/>'
+        f'Payment Date: {payment.submitted_at.strftime("%B %d, %Y")}<br/>'
+        f'Verified Date: {payment.verified_at.strftime("%B %d, %Y")}',
+        payment_details_style
+    ))
+    
+    # ===============================
+    # VERIFICATION STATUS
+    # ===============================
+    
+    verification_data = [['✓ PAYMENT VERIFIED AND PROCESSED']]
+    verification_table = Table(verification_data, colWidths=[142*mm])
+    verification_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#f0f8f0')),
+        ('TEXTCOLOR', (0, 0), (-1, -1), colors.HexColor('#2d5a2d')),
+        ('FONTNAME', (0, 0), (-1, -1), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, -1), 10),
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+        ('BOX', (0, 0), (-1, -1), 1.5, colors.HexColor('#4CAF50')),
+        ('TOPPADDING', (0, 0), (-1, -1), 6),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+    ]))
+    
+    content.append(verification_table)
+    content.append(Spacer(1, 8*mm))
+    
+    # ===============================
+    # TERMS AND CONDITIONS
+    # ===============================
+    
+    terms_style = ParagraphStyle('Terms', parent=styles['Normal'], fontSize=10, 
+                                 fontName='Helvetica-Bold', spaceAfter=3, spaceBefore=0)
+    terms_detail_style = ParagraphStyle('TermsDetail', parent=styles['Normal'], fontSize=8, 
+                                       spaceAfter=5, spaceBefore=0)
+    
+    content.append(Paragraph('TERMS AND CONDITIONS:', terms_style))
+    content.append(Paragraph(
+        'This receipt confirms payment for the specified subscription period. '
+        'Access to course materials is valid for the indicated month. '
+        'For support or billing inquiries, please contact us within 30 days.',
+        terms_detail_style
+    ))
+    
+    # ===============================
+    # FOOTER
+    # ===============================
+    
+    # Add bottom border
+    footer_line_data = [['']]
+    footer_line_table = Table(footer_line_data, colWidths=[142*mm])
+    footer_line_table.setStyle(TableStyle([
+        ('LINEABOVE', (0, 0), (-1, -1), 2, colors.black),
+        ('TOPPADDING', (0, 0), (-1, -1), 0),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
+    ]))
+    
+    content.append(Spacer(1, 5*mm))
+    content.append(footer_line_table)
+    
+    # Build PDF
+    doc.build(content)
+    
+    # Return response
+    buffer.seek(0)
+    response = HttpResponse(buffer.getvalue(), content_type='application/pdf')
+    response['Content-Disposition'] = f'attachment; filename="LearningSpot_Receipt_{receipt_number}.pdf"'
+    buffer.close()
+    
+    return response
+
+@login_required
+def receipts_list(request):
+    """List all verified payments with receipt download options"""
+    if request.user.user_type != 'student':
+        messages.error(request, "Access denied.")
+        return redirect('home')
+    
+    # Get all verified payments for the current user
+    verified_payments = MonthlyPayment.objects.filter(
+        subscription__student=request.user,
+        status='verified'
+    ).select_related(
+        'subscription__course',
+        'verified_by'
+    ).order_by('-payment_month')
+    
+    # Paginate results
+    paginator = Paginator(verified_payments, 12)
+    page = request.GET.get('page')
+    payments_page = paginator.get_page(page)
+    
+    context = {
+        'payments': payments_page,
+        'total_verified_payments': verified_payments.count(),
+        'total_amount_paid': verified_payments.aggregate(
+            total=Sum('amount_paid')
+        )['total'] or 0,
+    }
+    
+    return render(request, 'subscriptions/receipts_list.html', context)
+
+def verify_receipt(request, receipt_number):
+    """Verify receipt authenticity via QR code scan"""
+    try:
+        # Extract payment ID from receipt number (format: RCP-YYYYMM0001)
+        payment_id = int(receipt_number.split('RCP-')[1][-4:])
+        receipt_month = receipt_number.split('RCP-')[1][:6]  # YYYYMM
+        
+        # Find the payment
+        payment = MonthlyPayment.objects.select_related(
+            'subscription__student',
+            'subscription__course'
+        ).get(
+            id=payment_id,
+            status='verified',
+            payment_month__year=int(receipt_month[:4]),
+            payment_month__month=int(receipt_month[4:6])
+        )
+        
+        # Generate expected receipt number to verify
+        expected_receipt_number = f"RCP-{payment.payment_month.strftime('%Y%m')}{payment.id:04d}"
+        
+        if receipt_number != expected_receipt_number:
+            raise MonthlyPayment.DoesNotExist()
+            
+        context = {
+            'payment': payment,
+            'receipt_number': receipt_number,
+            'is_valid': True
+        }
+        
+    except (MonthlyPayment.DoesNotExist, ValueError, IndexError):
+        context = {
+            'receipt_number': receipt_number,
+            'is_valid': False
+        }
+    
+    return render(request, 'subscriptions/verify_receipt.html', context)

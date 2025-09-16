@@ -4018,3 +4018,80 @@ Traceback (most recent call last):
     raise TemplateDoesNotExist(template_name, chain=chain)
 django.template.exceptions.TemplateDoesNotExist: subscriptions/verify_payment.html
 ERROR 2025-09-16 02:39:31,323 basehttp 5804 17104 "GET /subscriptions/admin/verify-payment/1/ HTTP/1.1" 500 10296
+ERROR 2025-09-16 03:21:57,976 log 3368 9812 Internal Server Error: /subscriptions/receipt/1/download/
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\subscriptions\views.py", line 950, in download_payment_receipt
+    pisa_status = pisa.CreatePDF(html, dest=response)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\xhtml2pdf\document.py", line 116, in pisaDocument
+    context = pisaStory(src, path, link_callback, debug, default_css, xhtml,
+                        encoding, context=context, xml_output=xml_output)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\xhtml2pdf\document.py", line 68, in pisaStory
+    pisaParser(src, context, default_css, xhtml, encoding, xml_output)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\xhtml2pdf\parser.py", line 794, in pisaParser
+    context.parseCSS()
+    ~~~~~~~~~~~~~~~~^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\xhtml2pdf\context.py", line 539, in parseCSS
+    self.css = self.cssParser.parse(self.cssText)
+               ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\xhtml2pdf\w3c\cssParser.py", line 443, in parse
+    src, stylesheet = self._parseStylesheet(src)
+                      ~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\xhtml2pdf\w3c\cssParser.py", line 545, in _parseStylesheet
+    src, atResults = self._parseAtKeyword(src)
+                     ~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\xhtml2pdf\w3c\cssParser.py", line 665, in _parseAtKeyword
+    src, result = self._parseAtPage(src)
+                  ~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\xhtml2pdf\w3c\cssParser.py", line 778, in _parseAtPage
+    stylesheetElements.extend(atResults)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^
+TypeError: 'NotImplementedType' object is not iterable
+ERROR 2025-09-16 03:21:58,047 basehttp 3368 9812 "GET /subscriptions/receipt/1/download/ HTTP/1.1" 500 10296
+ERROR 2025-09-16 04:09:40,814 views 8532 21436 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (25, t, 2025-09-16 01:09:40.800931+00, 0.00, , null, 1, 11, f, null, null, null).
+
+ERROR 2025-09-16 04:09:48,271 views 8532 6916 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (26, t, 2025-09-16 01:09:48.269447+00, 0.00, , null, 1, 11, f, null, null, null).
+
+ERROR 2025-09-16 04:09:48,389 views 8532 6916 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (27, t, 2025-09-16 01:09:48.38717+00, 0.00, , null, 1, 11, f, null, null, null).
+
+ERROR 2025-09-16 04:09:51,857 views 8532 22756 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (28, t, 2025-09-16 01:09:51.854736+00, 0.00, , null, 1, 11, f, null, null, null).
+
+ERROR 2025-09-16 04:09:52,086 views 8532 22756 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (29, t, 2025-09-16 01:09:52.084914+00, 0.00, , null, 1, 11, f, null, null, null).
+
+ERROR 2025-09-16 04:09:56,078 views 8532 19956 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (30, t, 2025-09-16 01:09:56.073824+00, 0.00, , null, 1, 11, f, null, null, null).
+
+ERROR 2025-09-16 04:09:56,200 views 8532 19956 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (31, t, 2025-09-16 01:09:56.198128+00, 0.00, , null, 1, 11, f, null, null, null).
+
+ERROR 2025-09-16 04:10:02,333 views 8532 6916 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (32, t, 2025-09-16 01:10:02.330665+00, 0.00, , null, 1, 11, f, null, null, null).
+
+ERROR 2025-09-16 14:29:19,735 log 18208 7664 Internal Server Error: /subscriptions/receipt/1/download/
+Traceback (most recent call last):
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\elearning_platform\subscriptions\views.py", line 1055, in download_payment_receipt
+    Image(qr_image, width=20*mm, height=20*mm)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\OWN PROJECTS\GILBERT E-LEARNING\learningspot_webApp\new_venv\Lib\site-packages\reportlab\platypus\flowables.py", line 420, in __init__
+    if not fp and os.path.splitext(filename)[1] in ['.jpg', '.JPG', '.jpeg', '.JPEG']:
+                  ~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "<frozen ntpath>", line 244, in splitext
+TypeError: expected str, bytes or os.PathLike object, not ImageReader
+ERROR 2025-09-16 14:29:19,791 basehttp 18208 7664 "GET /subscriptions/receipt/1/download/ HTTP/1.1" 500 10296

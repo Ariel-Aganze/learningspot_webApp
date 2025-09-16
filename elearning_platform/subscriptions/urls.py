@@ -1,5 +1,3 @@
-# Replace your subscriptions/urls.py with this complete version:
-
 from django.urls import path
 from . import views
 
@@ -30,6 +28,10 @@ urlpatterns = [
     
     # Legacy redirect (for backwards compatibility)
     path('admin/subscription-settings/', views.subscription_settings, name='subscription_settings_legacy'),
+
+    path('receipt/<int:payment_id>/download/', views.download_payment_receipt, name='download_receipt'),
+    path('receipts/', views.receipts_list, name='receipts_list'),
+    path('verify-receipt/<str:receipt_number>/', views.verify_receipt, name='verify_receipt'),
     
     # AJAX endpoints
     path('ajax/check-overdue/', views.check_overdue_ajax, name='check_overdue_ajax'),
