@@ -39,80 +39,6 @@ class User(AbstractUser):
             self.is_active = False
         super().save(*args, **kwargs)
 
-class StudentProfile(models.Model):
-    PROFICIENCY_LEVELS = (
-        ('beginner', 'Beginner'),
-        ('intermediate', 'Intermediate'),
-        ('advanced', 'Advanced'),
-    )
-    
-    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='student_profile')
-    proficiency_level = models.CharField(max_length=15, choices=PROFICIENCY_LEVELS, blank=True, null=True)
-    assigned_teacher = models.ForeignKey(
-        User, 
-        on_delete=models.SET_NULL, 
-        null=True, 
-        blank=True, 
-        related_name='assigned_students',
-        limit_choices_to={'user_type': 'teacher'}
-    )
-    
-    def __str__(self):
-        return f"{self.user.username}'s Profile"
-
-class PaymentProof(models.Model):
-    STATUS_CHOICES = (
-        ('pending', 'Pending'),
-        ('approved', 'Approved'),
-        ('rejected', 'Rejected'),
-    )
-    
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='payment_proofs')
-    course = models.ForeignKey('courses.Course', on_delete=models.CASCADE)
-    proof_image = models.ImageField(upload_to='payment_proofs/')
-    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='pending')
-    submitted_at = models.DateTimeField(auto_now_add=True)
-    processed_at = models.DateTimeField(blank=True, null=True)
-    
-    def __str__(self):
-        return f"Payment proof by {self.user.username} for {self.course.title}"
-    
-class CoursePeriod(models.Model):
-    """Model to store the start and end dates for a student's access to a course"""
-    student = models.ForeignKey(User, on_delete=models.CASCADE, related_name='course_periods')
-    course = models.ForeignKey('courses.Course', on_delete=models.CASCADE, related_name='student_periods')
-    start_date = models.DateField()
-    end_date = models.DateField()
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-    
-    class Meta:
-        unique_together = ['student', 'course']
-        
-    def __str__(self):
-        return f"{self.student.username} - {self.course.title} ({self.start_date} to {self.end_date})"
-    
-    def is_active(self):
-        """Check if the course period is currently active"""
-        today = timezone.now().date()
-        return self.start_date <= today <= self.end_date
-    
-    def is_ending_soon(self, days=3):
-        """Check if the course period is ending within the specified number of days"""
-        today = timezone.now().date()
-        days_remaining = (self.end_date - today).days
-        return 0 <= days_remaining <= days
-    
-    def is_expired(self):
-        """Check if the course period has expired"""
-        today = timezone.now().date()
-        return today > self.end_date
-    
-    def days_remaining(self):
-        """Get the number of days remaining in the course period"""
-        today = timezone.now().date()
-        return max(0, (self.end_date - today).days)
-
 
 class Organization(models.Model):
     name = models.CharField(max_length=255)
@@ -152,7 +78,7 @@ class Organization(models.Model):
     def get_total_students_count(self):
         """Get total count of students in this organization"""
         return self.students.count()
-    
+
 
 class StudentProfile(models.Model):
     PROFICIENCY_LEVELS = [
@@ -194,10 +120,31 @@ class StudentProfile(models.Model):
         return f"{self.user.get_full_name()} ({self.student_id or 'No ID'})"
     
     def save(self, *args, **kwargs):
-        # If student belongs to an active organization, grant free access
+        # PRESERVE LOGIC: If student belongs to an active organization, grant free access (skip placement test)
         if self.organization and self.organization.is_subscription_active:
             self.has_free_access = True
+            # IMPORTANT: Set proficiency level to skip placement test requirement
+            if not self.proficiency_level:
+                self.proficiency_level = 'intermediate'  # Default level for org students
         super().save(*args, **kwargs)
+    
+    def requires_placement_test(self):
+        """Check if student needs to take placement test"""
+        # PRESERVE LOGIC: Organization students skip placement test
+        if self.organization and self.organization.is_subscription_active:
+            return False
+        # Regular students need placement test if they don't have proficiency level
+        return not self.proficiency_level
+    
+    def can_access_course(self, course):
+        """Check if student can access a specific course"""
+        # PRESERVE LOGIC: Organization students have direct access
+        if self.organization and self.organization.is_subscription_active:
+            # Check if course is assigned to them
+            return self.assigned_courses.filter(course=course, is_active=True).exists()
+        
+        # Regular students need approved payment
+        return self.user.payment_proofs.filter(course=course, status='approved').exists()
     
     def get_enrolled_courses(self):
         """Returns a queryset of courses this student is enrolled in"""
@@ -206,7 +153,60 @@ class StudentProfile(models.Model):
     def get_assigned_courses(self):
         """Get courses assigned to this student through organization"""
         return self.assigned_courses.all()
+
+
+class PaymentProof(models.Model):
+    STATUS_CHOICES = (
+        ('pending', 'Pending'),
+        ('approved', 'Approved'),
+        ('rejected', 'Rejected'),
+    )
     
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='payment_proofs')
+    course = models.ForeignKey('courses.Course', on_delete=models.CASCADE)
+    proof_image = models.ImageField(upload_to='payment_proofs/')
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='pending')
+    submitted_at = models.DateTimeField(auto_now_add=True)
+    processed_at = models.DateTimeField(blank=True, null=True)
+    
+    def __str__(self):
+        return f"Payment proof by {self.user.username} for {self.course.title}"
+
+
+class CoursePeriod(models.Model):
+    """Model to store the start and end dates for a student's access to a course"""
+    student = models.ForeignKey(User, on_delete=models.CASCADE, related_name='course_periods')
+    course = models.ForeignKey('courses.Course', on_delete=models.CASCADE, related_name='student_periods')
+    start_date = models.DateField()
+    end_date = models.DateField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    class Meta:
+        unique_together = ['student', 'course']
+        ordering = ['-created_at']
+        
+    def __str__(self):
+        return f"{self.student.username} - {self.course.title} ({self.start_date} to {self.end_date})"
+    
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+    
+    def is_active(self):
+        """Check if the course period is currently active"""
+        today = timezone.now().date()
+        return self.start_date <= today <= self.end_date
+    
+    def is_ending_soon(self, days=3):
+        """Check if the course period is ending within the specified number of days"""
+        today = timezone.now().date()
+        days_remaining = (self.end_date - today).days
+        return 0 <= days_remaining <= days
+    
+    def is_expired(self):
+        """Check if the course period has expired"""
+        return timezone.now().date() > self.end_date
+
 
 class CourseApproval(models.Model):
     """Model for course and placement test approvals"""
@@ -228,11 +228,11 @@ class CourseApproval(models.Model):
             return f"{self.student} - Placement Test"
     
     def save(self, *args, **kwargs):
-        # Check if student belongs to an organization
-        if hasattr(self.student, 'student_profile') and self.student.student_profile.organization:
+        # PRESERVE LOGIC: Organization students automatically get approval without placement test
+        if hasattr(self.student, 'student_profile') and hasattr(self.student.student_profile, 'organization') and self.student.student_profile.organization:
             self.is_organization_student = True
             if self.student.student_profile.organization.is_subscription_active:
-                self.is_placement_test_paid = True
+                self.is_placement_test_paid = True  # They skip placement test entirely
                 if self.payment_amount is None:
                     self.payment_amount = 0.00
         super().save(*args, **kwargs)
@@ -240,6 +240,8 @@ class CourseApproval(models.Model):
     class Meta:
         verbose_name = "Course Approval"
         verbose_name_plural = "Course Approvals"
+        ordering = ['-approval_date']
+
 
 class TeacherCourse(models.Model):
     """Model to track which courses a teacher can teach"""
@@ -255,7 +257,8 @@ class TeacherCourse(models.Model):
         
     def __str__(self):
         return f"{self.teacher.get_full_name()} - {self.course.title}"
-    
+
+
 class StudentCourseAssignment(models.Model):
     """Model to track which courses are assigned to students in organizations"""
     student = models.ForeignKey(
@@ -288,25 +291,24 @@ class StudentCourseAssignment(models.Model):
         verbose_name_plural = "Student Course Assignments"
     
     def __str__(self):
-        return f"{self.student.get_full_name()} - {self.course.title}"
+        return f"{self.student.get_full_name()} - {self.course.title} (Organization)"
     
     def save(self, *args, **kwargs):
         super().save(*args, **kwargs)
-        # Automatically create course approval for organization students
+        # PRESERVE LOGIC: Automatically create course approval for direct access
         self.create_course_approval()
     
     def create_course_approval(self):
-        """Create CourseApproval for free access"""
-        from .models import CourseApproval
+        """Create CourseApproval for direct course access (no placement test needed)"""
         approval, created = CourseApproval.objects.get_or_create(
             student=self.student,
             course=self.course,
             defaults={
-                'is_placement_test_paid': True,
+                'is_placement_test_paid': True,  # They skip placement test
                 'approved_by': self.assigned_by,
-                'approval_date': timezone.now(),
                 'payment_amount': 0.00,
-                'payment_reference': f'ORG_{self.organization.id}_FREE_ACCESS'
+                'payment_reference': f'ORG_{self.organization.id}_COURSE_{self.course.id}_DIRECT',
+                'is_organization_student': True,
             }
         )
         return approval

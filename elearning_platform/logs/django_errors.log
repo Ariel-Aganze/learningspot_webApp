@@ -4095,3 +4095,27 @@ Traceback (most recent call last):
   File "<frozen ntpath>", line 244, in splitext
 TypeError: expected str, bytes or os.PathLike object, not ImageReader
 ERROR 2025-09-16 14:29:19,791 basehttp 18208 7664 "GET /subscriptions/receipt/1/download/ HTTP/1.1" 500 10296
+ERROR 2025-09-17 16:02:21,985 views 18924 20584 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (38, t, 2025-09-17 13:02:21.975983+00, 0.00, , null, 1, 18, f, null, null, null).
+
+ERROR 2025-09-17 16:02:28,563 views 18924 12164 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (39, t, 2025-09-17 13:02:28.560655+00, 0.00, , null, 1, 18, f, null, null, null).
+
+ERROR 2025-09-17 16:02:28,668 views 18924 12164 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (40, t, 2025-09-17 13:02:28.666944+00, 0.00, , null, 1, 18, f, null, null, null).
+
+ERROR 2025-09-17 16:02:32,509 views 18924 12164 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (41, t, 2025-09-17 13:02:32.506818+00, 0.00, , null, 1, 18, f, null, null, null).
+
+ERROR 2025-09-17 16:02:32,608 views 18924 12164 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (42, t, 2025-09-17 13:02:32.607186+00, 0.00, , null, 1, 18, f, null, null, null).
+
+ERROR 2025-09-17 16:02:36,914 views 18924 8256 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (43, t, 2025-09-17 13:02:36.912937+00, 0.00, , null, 1, 18, f, null, null, null).
+
+ERROR 2025-09-17 16:02:37,022 views 18924 8256 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (44, t, 2025-09-17 13:02:37.020631+00, 0.00, , null, 1, 18, f, null, null, null).
+
+ERROR 2025-09-17 16:02:45,779 views 18924 20928 Error creating CourseApproval from PaymentProof: null value in column "placement_test_taken" of relation "accounts_courseapproval" violates not-null constraint
+DETAIL:  Failing row contains (45, t, 2025-09-17 13:02:45.775595+00, 0.00, , null, 1, 18, f, null, null, null).
+

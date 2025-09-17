@@ -5,7 +5,6 @@ from django.db.models import Count, Q
 from django.utils import timezone
 from django.contrib import messages
 
-# Only import models that actually exist
 from .models import User, StudentProfile, Organization, PaymentProof, CoursePeriod, TeacherCourse
 
 # Check if enhanced models exist

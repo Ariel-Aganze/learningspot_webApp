@@ -26,7 +26,7 @@ def home_view(request):
             # Prepare email content
             email_subject = f"Contact Form: {dict(request.POST.lists()).get('subject', [''])[0].replace('_', ' ').title()}"
             email_message = f"""
-New contact form submission from Learning Spot website:
+New contact form submission from LearningSpot website:
 
 Name: {first_name} {last_name}
 Email: {email}
@@ -37,7 +37,7 @@ Message:
 {message}
 
 ---
-This message was sent from the Learning Spot contact form.
+This message was sent from the LearningSpot contact form.
             """
             
             # Send email
