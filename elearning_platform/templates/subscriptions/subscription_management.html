@@ -158,48 +158,89 @@
     .status-expired { background-color: #6c757d; }
 
     .table-responsive {
-    overflow-x: auto;
-    overflow-y: visible; /* Allow dropdowns to show */
-}
+        overflow-x: auto;
+        overflow-y: visible; /* Allow dropdowns to show */
+        position: relative;
+        z-index: 1; /* Lower z-index than navbar */
+    }
 
-/* Fix dropdown positioning */
-.action-buttons {
-    position: relative;
-    z-index: 1000;
-}
+    /* FIXED: Ensure navbar always has higher z-index than table dropdowns */
+    .navbar {
+        z-index: 1060 !important;
+        position: relative;
+    }
 
-.action-buttons .dropdown-menu {
-    position: absolute !important;
-    z-index: 1050 !important;
-    /* Ensure dropdown appears above table */
-    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.175) !important;
-    border: 1px solid rgba(0,0,0,.15);
-    background: white;
-    min-width: 200px;
-}
+    .navbar .dropdown-menu {
+        z-index: 1061 !important;
+    }
 
-/* For the last few rows, make dropdown appear upward */
-.subscription-table tbody tr:nth-last-child(-n+3) .dropdown-menu {
-    bottom: 100%;
-    top: auto;
-    margin-bottom: 2px;
-}
+    .navbar-brand,
+    .navbar-nav,
+    .navbar-toggler,
+    .navbar-collapse {
+        z-index: 1062 !important;
+        position: relative;
+    }
 
-/* Make sure dropdown items are clickable */
-.dropdown-item {
-    white-space: nowrap;
-    padding: 0.5rem 1rem;
-}
+    /* Fix dropdown positioning for table actions */
+    .action-buttons {
+        position: relative;
+        z-index: 10; /* Much lower than navbar */
+    }
 
-.dropdown-item:hover {
-    background-color: #f8f9fa;
-}
+    /* FIXED: Lower z-index for table dropdowns so they don't interfere with navbar */
+    .action-buttons .dropdown-menu {
+        position: absolute !important;
+        z-index: 1040 !important; /* Lower than navbar dropdowns */
+        /* Ensure dropdown appears above table */
+        box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.175) !important;
+        border: 1px solid rgba(0,0,0,.15);
+        background: white;
+        min-width: 200px;
+    }
 
-/* Alternative: Add some bottom margin to the table container */
-.subscription-table-container {
-    margin-bottom: 100px; /* Space for dropdowns to appear */
-}
+    /* For the last few rows, make dropdown appear upward */
+    .subscription-table tbody tr:nth-last-child(-n+3) .dropdown-menu {
+        bottom: 100%;
+        top: auto;
+        margin-bottom: 2px;
+        z-index: 1040 !important; /* Same as other table dropdowns */
+    }
 
+    /* Make sure dropdown items are clickable */
+    .dropdown-item {
+        white-space: nowrap;
+        padding: 0.5rem 1rem;
+        position: relative;
+        z-index: 1041;
+    }
+
+    .dropdown-item:hover {
+        background-color: #f8f9fa;
+    }
+
+    /* Alternative: Add some bottom margin to the table container */
+    .subscription-table-container {
+        margin-bottom: 100px; /* Space for dropdowns to appear */
+        position: relative;
+        z-index: 1;
+    }
+
+    /* Ensure management header doesn't interfere */
+    .management-header {
+        z-index: 1;
+        position: relative;
+    }
+
+    .filter-card {
+        z-index: 1;
+        position: relative;
+    }
+
+    /* Override any other high z-index elements that might interfere */
+    .modal-backdrop {
+        z-index: 1040 !important;
+    }
 </style>
 {% endblock %}
 
@@ -866,5 +907,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 });
+
+
 </script>
 {% endblock %}

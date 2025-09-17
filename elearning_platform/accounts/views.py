@@ -132,34 +132,59 @@ def signup_view(request):
         'form': form
     })
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 def login_view(request):
+    logger.info(f"Login attempt from IP: {request.META.get('REMOTE_ADDR', 'Unknown')}")
+    
     if request.method == 'POST':
         form = CustomAuthenticationForm(request, data=request.POST)
+        username = request.POST.get('username', '')
+        logger.info(f"Login attempt for username: {username}")
+        
         if form.is_valid():
             username = form.cleaned_data.get('username')
             password = form.cleaned_data.get('password')
             user = authenticate(username=username, password=password)
             
             if user is not None:
+                logger.info(f"Authentication successful for user: {user.username}, user_type: {user.user_type}")
+                
                 if not user.is_active:
+                    logger.warning(f"Login blocked - inactive user: {user.username}")
                     messages.error(request, 'Your account is deactivated or has expired.')
-                    return redirect('login')
+                    return render(request, 'accounts/login.html', {'form': form})
                 
                 login(request, user)
+                logger.info(f"User {user.username} logged in successfully")
                 
-                # FIXED: Ensure proper redirection logic for admin users
+                # Redirect based on user type
                 if user.is_staff or user.is_superuser:
+                    logger.info(f"Redirecting {user.username} to admin dashboard")
                     return redirect('admin_dashboard')
                 elif user.user_type == 'teacher':
+                    logger.info(f"Redirecting {user.username} to teacher dashboard")
                     return redirect('teacher_dashboard')
-                elif user.user_type == 'student':
-                    return redirect('student_dashboard')
                 else:
-                    # Fallback for any other user types
-                    if user.user_type == 'admin':
-                        return redirect('admin_dashboard')
-                    else:
-                        return redirect('student_dashboard')
+                    logger.info(f"Redirecting {user.username} to student dashboard")
+                    # Check if user has student profile
+                    if not hasattr(user, 'student_profile'):
+                        logger.warning(f"Student {user.username} missing student profile - creating one")
+                        StudentProfile.objects.get_or_create(user=user)
+                    return redirect('student_dashboard')
+            else:
+                # Authentication failed
+                logger.warning(f"Authentication failed for username: {username}")
+                messages.error(request, 'Invalid username or password. Please try again.')
+                return render(request, 'accounts/login.html', {'form': form})
+        else:
+            # Form validation failed
+            logger.warning(f"Form validation failed for username: {username}")
+            logger.warning(f"Form errors: {form.errors}")
+            messages.error(request, 'Please correct the errors below.')
+            return render(request, 'accounts/login.html', {'form': form})
     else:
         form = CustomAuthenticationForm()
     

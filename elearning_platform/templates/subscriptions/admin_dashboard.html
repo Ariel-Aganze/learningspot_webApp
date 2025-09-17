@@ -17,8 +17,33 @@
         --border-radius: 12px;
     }
 
-    body { background-color: #f8fafc; }
+    body { 
+        background-color: #f8fafc; 
+    }
 
+    /* NAVBAR PRIORITY - Ensure navbar always works */
+    .navbar {
+        z-index: 1060 !important;
+        position: relative;
+    }
+
+    .navbar .dropdown-menu {
+        z-index: 1061 !important;
+    }
+
+    .navbar-brand,
+    .navbar-nav,
+    .navbar-toggler,
+    .navbar-collapse {
+        z-index: 1062 !important;
+        position: relative;
+    }
+
+    .navbar .dropdown {
+        z-index: 1063 !important;
+    }
+
+    /* Dashboard elements with proper z-index hierarchy */
     .dashboard-header {
         background: var(--primary-gradient);
         color: white;
@@ -26,6 +51,8 @@
         padding: 2rem;
         margin-bottom: 2rem;
         box-shadow: var(--card-shadow);
+        position: relative;
+        z-index: 1; /* Low z-index to not interfere with navbar */
     }
 
     .stats-grid {
@@ -44,9 +71,13 @@
         position: relative;
         overflow: hidden;
         transition: transform 0.2s ease;
+        z-index: 1; /* Low z-index */
     }
 
-    .stat-card:hover { transform: translateY(-2px); }
+    .stat-card:hover { 
+        transform: translateY(-2px); 
+        z-index: 2; /* Slightly higher on hover, but still low */
+    }
 
     .stat-card::before {
         content: '';
@@ -58,6 +89,7 @@
         opacity: 0.1;
         border-radius: 50%;
         transform: translate(30px, -30px);
+        z-index: 0; /* Behind the card content */
     }
 
     .stat-card.primary::before { background: var(--primary-gradient); }
@@ -76,6 +108,8 @@
         margin-bottom: 1rem;
         font-size: 1.5rem;
         color: white;
+        position: relative;
+        z-index: 1;
     }
 
     .stat-icon.primary { background: var(--primary-gradient); }
@@ -89,17 +123,23 @@
         font-weight: 700;
         color: #1a202c;
         margin-bottom: 0.5rem;
+        position: relative;
+        z-index: 1;
     }
 
     .stat-label {
         color: #64748b;
         font-weight: 500;
         margin-bottom: 0.5rem;
+        position: relative;
+        z-index: 1;
     }
 
     .stat-subtitle {
         color: #9ca3af;
         font-size: 0.875rem;
+        position: relative;
+        z-index: 1;
     }
 
     .action-grid {
@@ -118,12 +158,15 @@
         color: inherit;
         transition: all 0.2s ease;
         border: 2px solid transparent;
+        position: relative;
+        z-index: 1; /* Low z-index */
     }
 
     .action-card:hover {
         transform: translateY(-2px);
         color: inherit;
         border-color: #e2e8f0;
+        z-index: 2; /* Slightly higher on hover */
     }
 
     .action-icon {
@@ -136,6 +179,8 @@
         margin-bottom: 1rem;
         font-size: 1.25rem;
         color: white;
+        position: relative;
+        z-index: 1;
     }
 
     .activity-feed {
@@ -144,6 +189,8 @@
         box-shadow: var(--card-shadow);
         padding: 1.5rem;
         margin-bottom: 2rem;
+        position: relative;
+        z-index: 1; /* Low z-index */
     }
 
     .activity-item {
@@ -151,9 +198,13 @@
         align-items: center;
         padding: 1rem 0;
         border-bottom: 1px solid #f1f5f9;
+        position: relative;
+        z-index: 1;
     }
 
-    .activity-item:last-child { border-bottom: none; }
+    .activity-item:last-child { 
+        border-bottom: none; 
+    }
 
     .activity-avatar {
         width: 40px;
@@ -167,11 +218,15 @@
         font-weight: 600;
         margin-right: 1rem;
         flex-shrink: 0;
+        position: relative;
+        z-index: 1;
     }
 
     .activity-content {
         flex-grow: 1;
         min-width: 0;
+        position: relative;
+        z-index: 1;
     }
 
     .activity-text {
@@ -197,12 +252,57 @@
         border-radius: 1rem;
         font-size: 0.75rem;
         font-weight: 600;
+        position: relative;
+        z-index: 1;
+    }
+
+    /* Fix for any dropdowns in dashboard content */
+    .dashboard-header .dropdown-menu,
+    .stat-card .dropdown-menu,
+    .action-card .dropdown-menu,
+    .activity-feed .dropdown-menu {
+        z-index: 1040 !important; /* Lower than navbar */
+    }
+
+    /* Ensure modals don't interfere with navbar */
+    .modal-backdrop {
+        z-index: 1045 !important;
+    }
+
+    .modal {
+        z-index: 1050 !important;
+    }
+
+    /* Fix for any tooltips or popovers */
+    .tooltip {
+        z-index: 1070 !important;
+    }
+
+    .popover {
+        z-index: 1065 !important;
     }
 
     @media (max-width: 768px) {
-        .stats-grid { grid-template-columns: 1fr; }
-        .action-grid { grid-template-columns: repeat(2, 1fr); }
-        .dashboard-header { padding: 1.5rem; }
+        .stats-grid { 
+            grid-template-columns: 1fr; 
+        }
+        
+        .action-grid { 
+            grid-template-columns: repeat(2, 1fr); 
+        }
+        
+        .dashboard-header { 
+            padding: 1.5rem; 
+        }
+
+        /* Ensure mobile navbar toggle works */
+        .navbar-toggler {
+            z-index: 1065 !important;
+        }
+
+        .navbar-collapse {
+            z-index: 1064 !important;
+        }
     }
 </style>
 {% endblock %}
