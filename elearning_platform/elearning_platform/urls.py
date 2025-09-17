@@ -16,9 +16,12 @@ urlpatterns = [
     path('subscriptions/', include('subscriptions.urls')),
 ]
 
-
+# Always serve media files (for both development and production)
+# NOTE: In production, ideally use nginx/apache to serve media files for better performance
 urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+
+# Serve static files during development only
+if settings.DEBUG:
+    urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
+
 urlpatterns += staticfiles_urlpatterns()
-# Serve media files in development
-# if settings.DEBUG:
-#     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

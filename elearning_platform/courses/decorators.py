@@ -10,6 +10,7 @@ def check_course_access_required(view_func):
     """
     Decorator to check if student has subscription access to course content
     Only applies to students, other user types pass through
+    UPDATED: Skip subscription check for organization students
     """
     @wraps(view_func)
     def wrapper(request, *args, **kwargs):
@@ -28,6 +29,31 @@ def check_course_access_required(view_func):
             
             # If we found a course, check access
             if course:
+                # NEW: Check if user is organization student first
+                if (hasattr(request.user, 'student_profile') and 
+                    request.user.student_profile.organization and
+                    request.user.student_profile.organization.is_subscription_active):
+                    
+                    # Check if organization student is assigned to this course
+                    from accounts.models import StudentCourseAssignment
+                    has_assignment = StudentCourseAssignment.objects.filter(
+                        student=request.user,
+                        course=course,
+                        organization=request.user.student_profile.organization,
+                        is_active=True
+                    ).exists()
+                    
+                    if has_assignment:
+                        # Organization student with course assignment - grant access
+                        return view_func(request, *args, **kwargs)
+                    else:
+                        # Organization student but not assigned to this course
+                        messages.warning(request, 
+                            f"You are not assigned to {course.title}. Please contact your administrator."
+                        )
+                        return redirect('student_dashboard')
+                
+                # Regular student - check subscription access
                 has_access, reason, subscription = check_course_access(request.user, course)
                 
                 if not has_access:
@@ -51,7 +77,6 @@ def check_course_access_required(view_func):
                     else:
                         messages.info(request, 
                             f"You need to take the placement test for {course.title} first. "
-                            
                         )
                     
                     return redirect('subscriptions:dashboard')
