@@ -1,0 +1,167 @@
+<!-- templates/emails/admin_new_user.html -->
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>New User Registration - {{ user.get_full_name|default:user.username }}</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            margin: 0;
+            padding: 0;
+            background-color: #f4f4f4;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background-color: #ffffff;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        .content {
+            padding: 30px;
+        }
+        .user-info {
+            background-color: #f8f9fa;
+            border-left: 4px solid #007bff;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 4px;
+        }
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            padding: 8px 0;
+            border-bottom: 1px solid #eee;
+        }
+        .info-row:last-child {
+            border-bottom: none;
+        }
+        .label {
+            font-weight: bold;
+            color: #555;
+        }
+        .value {
+            color: #333;
+        }
+        .user-type {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+        .student {
+            background-color: #e3f2fd;
+            color: #1976d2;
+        }
+        .teacher {
+            background-color: #f3e5f5;
+            color: #7b1fa2;
+        }
+        .admin {
+            background-color: #ffebee;
+            color: #c62828;
+        }
+        .action-button {
+            display: inline-block;
+            background-color: #007bff;
+            color: white;
+            text-decoration: none;
+            padding: 12px 24px;
+            border-radius: 4px;
+            margin: 20px 0;
+            font-weight: bold;
+        }
+        .footer {
+            background-color: #f8f9fa;
+            padding: 20px;
+            text-align: center;
+            color: #6c757d;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📋 New User Registration</h1>
+            <p style="font-size: 18px; margin: 0;">A new user has registered on LearningSpot</p>
+        </div>
+        
+        <div class="content">
+            <p>Hello Admin,</p>
+            
+            <p>A new user has just registered on the LearningSpot platform. Please review the user details below:</p>
+            
+            <div class="user-info">
+                <div class="info-row">
+                    <span class="label">👤 Name:</span>
+                    <span class="value">{{ user.get_full_name|default:user.username }}</span>
+                </div>
+                <div class="info-row">
+                    <span class="label">📧 Email:</span>
+                    <span class="value">{{ user.email }}</span>
+                </div>
+                <div class="info-row">
+                    <span class="label">🏷️ User Type:</span>
+                    <span class="value">
+                        <span class="user-type {{ user.user_type }}">{{ user_type }}</span>
+                    </span>
+                </div>
+                <div class="info-row">
+                    <span class="label">📅 Registration Date:</span>
+                    <span class="value">{{ registration_date|date:"F d, Y \a\t g:i A" }}</span>
+                </div>
+                <div class="info-row">
+                    <span class="label">✅ Status:</span>
+                    <span class="value">
+                        {% if user.is_active %}
+                            <span style="color: #28a745;">Active</span>
+                        {% else %}
+                            <span style="color: #dc3545;">Inactive</span>
+                        {% endif %}
+                    </span>
+                </div>
+            </div>
+            
+            {% if user.user_type == 'student' %}
+            <div style="background-color: #fff3cd; border: 1px solid #ffeaa7; padding: 15px; border-radius: 4px; margin: 20px 0;">
+                <strong>📚 Student Registration</strong>
+                <p style="margin: 5px 0 0 0;">This student may need course enrollment and placement test setup.</p>
+            </div>
+            {% elif user.user_type == 'teacher' %}
+            <div style="background-color: #d1ecf1; border: 1px solid #7dd3fc; padding: 15px; border-radius: 4px; margin: 20px 0;">
+                <strong>👩‍🏫 Teacher Registration</strong>
+                <p style="margin: 5px 0 0 0;">This teacher may need course assignments and permissions setup.</p>
+            </div>
+            {% endif %}
+            
+            <div style="text-align: center; margin: 30px 0;">
+                <a href="{{ admin_dashboard_url|default:'#' }}" class="action-button">
+                    View Admin Dashboard
+                </a>
+            </div>
+            
+            <p>Please review this new registration and take any necessary actions to set up the user's account and permissions.</p>
+        </div>
+        
+        <div class="footer">
+            <p>This is an automated notification from LearningSpot.<br>
+            You're receiving this because you're listed as an administrator.</p>
+        </div>
+    </div>
+</body>
+</html>

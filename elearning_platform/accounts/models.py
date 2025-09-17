@@ -80,6 +80,12 @@ class Organization(models.Model):
         return self.students.count()
 
 
+import uuid
+from django.db import models
+from django.conf import settings
+from django.utils import timezone
+
+
 class StudentProfile(models.Model):
     PROFICIENCY_LEVELS = [
         ('beginner', 'Beginner'),
@@ -88,7 +94,7 @@ class StudentProfile(models.Model):
     ]
     
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='student_profile')
-    student_id = models.CharField(max_length=20, unique=True, null=True, blank=True)
+    student_id = models.CharField(max_length=20, null=True, blank=True)  # Removed unique=True
     proficiency_level = models.CharField(max_length=20, choices=PROFICIENCY_LEVELS, null=True, blank=True)
     assigned_teacher = models.ForeignKey(
         settings.AUTH_USER_MODEL, 
@@ -99,7 +105,7 @@ class StudentProfile(models.Model):
         limit_choices_to={'user_type': 'teacher'}
     )
     organization = models.ForeignKey(
-        Organization, 
+        'Organization',  # Use string reference to avoid import issues
         on_delete=models.SET_NULL, 
         null=True, 
         blank=True, 
@@ -115,17 +121,58 @@ class StudentProfile(models.Model):
         verbose_name = "Student Profile"
         verbose_name_plural = "Student Profiles"
         ordering = ['user__first_name', 'user__last_name']
+        # Add a unique constraint that allows multiple NULL/empty values but ensures non-empty student_ids are unique
+        constraints = [
+            models.UniqueConstraint(
+                fields=['student_id'],
+                condition=models.Q(student_id__isnull=False) & ~models.Q(student_id=''),
+                name='unique_non_empty_student_id'
+            )
+        ]
     
     def __str__(self):
         return f"{self.user.get_full_name()} ({self.student_id or 'No ID'})"
     
+    def generate_student_id(self):
+        """Generate a unique student ID"""
+        if self.organization:
+            # Format: ORG1_STU001, ORG1_STU002, etc.
+            prefix = f"ORG{self.organization.id}_STU"
+            
+            # Find the highest existing number for this organization
+            existing_ids = StudentProfile.objects.filter(
+                student_id__startswith=prefix
+            ).values_list('student_id', flat=True)
+            
+            numbers = []
+            for student_id in existing_ids:
+                try:
+                    # Extract number from ORG1_STU001 format
+                    number_part = student_id.split('_STU')[1]
+                    numbers.append(int(number_part))
+                except (IndexError, ValueError):
+                    continue
+            
+            next_number = max(numbers, default=0) + 1
+            return f"{prefix}{next_number:03d}"
+        else:
+            # For non-organization students, use timestamp-based ID
+            timestamp = timezone.now().strftime('%Y%m%d%H%M%S')
+            random_suffix = uuid.uuid4().hex[:4].upper()
+            return f"STU_{timestamp}_{random_suffix}"
+    
     def save(self, *args, **kwargs):
+        # Auto-generate student_id if not provided
+        if not self.student_id or self.student_id.strip() == '':
+            self.student_id = self.generate_student_id()
+        
         # PRESERVE LOGIC: If student belongs to an active organization, grant free access (skip placement test)
         if self.organization and self.organization.is_subscription_active:
             self.has_free_access = True
             # IMPORTANT: Set proficiency level to skip placement test requirement
             if not self.proficiency_level:
                 self.proficiency_level = 'intermediate'  # Default level for org students
+        
         super().save(*args, **kwargs)
     
     def requires_placement_test(self):
