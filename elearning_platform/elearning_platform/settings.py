@@ -57,6 +57,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -188,6 +189,9 @@ STATIC_URL = '/static/'
 STATICFILES_DIRS = [os.path.join(BASE_DIR, 'static')]
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 
+STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+
+
 # Media files
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
@@ -224,7 +228,7 @@ EMAIL_HOST_PASSWORD = 'lyxs qnlg ougd ksoa'  # Use an app password for Gmail
 DEFAULT_FROM_EMAIL = 'Learning Spot <appdevmailfortesting@gmail.com>'
 SITE_NAME = 'LearningSpot'
 
-SITE_URL = 'http://192.168.1.68:8000'
+
 
 # ===== SESSION SECURITY CONFIGURATION =====
 
