@@ -16,7 +16,7 @@ ALLOWED_HOSTS = [
     '127.0.0.1',
     'localhost',
     'learningspot.onrender.com',
-    'https://learningspotltd.org/',
+    'learningspotltd.org',
     '192.168.1.68',
 ]
 
@@ -159,7 +159,7 @@ DATABASES['default']['OPTIONS'] = {
 }
 
 
-SITE_URL = 'http://192.168.1.68:8000'
+SITE_URL = 'https://learningspotltd.org/'
 
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
