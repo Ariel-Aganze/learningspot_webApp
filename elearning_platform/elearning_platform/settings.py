@@ -15,7 +15,8 @@ DEBUG = False
 ALLOWED_HOSTS = [
     '127.0.0.1',
     'localhost',
-    'learningspot.onrender.com',  
+    'learningspot.onrender.com',
+    'https://learningspotltd.org/',
     '192.168.1.68',
 ]
 
