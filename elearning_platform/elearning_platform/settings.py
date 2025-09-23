@@ -15,8 +15,8 @@ DEBUG = False
 ALLOWED_HOSTS = [
     '127.0.0.1',
     'localhost',
-    'learningspot.onrender.com',
-    '192.168.1.68',  # Local network IP for testing
+    'learningspot.onrender.com',  
+    '192.168.1.68',
 ]
 
 # For 404 errors
