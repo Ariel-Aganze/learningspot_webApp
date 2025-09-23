@@ -145,9 +145,19 @@ WSGI_APPLICATION = 'elearning_platform.wsgi.application'
 #     }
 # }
 
+
 DATABASES = {
-    'default': dj_database_url.parse(config('DATABASE_URL'))
+    'default': dj_database_url.parse(
+        config('DATABASE_URL', cast=str),
+        conn_max_age=600,
+        ssl_require=True
+    )
 }
+
+DATABASES['default']['OPTIONS'] = {
+    'options': '-c search_path=public'
+}
+
 
 SITE_URL = 'http://192.168.1.68:8000'
 
