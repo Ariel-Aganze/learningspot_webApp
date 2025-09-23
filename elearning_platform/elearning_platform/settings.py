@@ -15,7 +15,8 @@ DEBUG = False
 ALLOWED_HOSTS = [
     '127.0.0.1',
     'localhost',
-    'learningspot.onrender.com',  
+    'learningspot.onrender.com',
+    'learningspotltd.org',
     '192.168.1.68',
 ]
 
@@ -56,6 +57,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -158,7 +160,7 @@ DATABASES['default']['OPTIONS'] = {
 }
 
 
-SITE_URL = 'http://192.168.1.68:8000'
+SITE_URL = 'https://learningspotltd.org'
 
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
@@ -187,6 +189,9 @@ STATIC_URL = '/static/'
 STATICFILES_DIRS = [os.path.join(BASE_DIR, 'static')]
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 
+STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+
+
 # Media files
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
@@ -208,6 +213,8 @@ CRISPY_TEMPLATE_PACK = "bootstrap5"
 
 CSRF_TRUSTED_ORIGINS = [
     'https://f8b2-2c0f-eb68-693-a400-b981-b5a8-ac9e-4443.ngrok-free.app',
+    'https://learningspotltd.org',
+    'https://learningspot.onrender.com',
     # more domains 
 ]
 
@@ -221,7 +228,7 @@ EMAIL_HOST_PASSWORD = 'lyxs qnlg ougd ksoa'  # Use an app password for Gmail
 DEFAULT_FROM_EMAIL = 'Learning Spot <appdevmailfortesting@gmail.com>'
 SITE_NAME = 'LearningSpot'
 
-SITE_URL = 'http://192.168.1.68:8000'
+
 
 # ===== SESSION SECURITY CONFIGURATION =====
 
@@ -262,7 +269,7 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = 'DENY'
 
 # For production, uncomment these:
-# SECURE_SSL_REDIRECT = True
-# SECURE_HSTS_SECONDS = 31536000  # 1 year
-# SECURE_HSTS_INCLUDE_SUBDOMAINS = True
-# SECURE_HSTS_PRELOAD = True
+SECURE_SSL_REDIRECT = True
+SECURE_HSTS_SECONDS = 31536000  # 1 year
+SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+SECURE_HSTS_PRELOAD = True
