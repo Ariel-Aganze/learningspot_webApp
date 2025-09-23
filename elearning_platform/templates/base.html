@@ -1,4 +1,5 @@
 {% load static %}
+{% load subscription_filters %}
 
 <!DOCTYPE html>
 <html lang="en">
@@ -237,17 +238,38 @@
                                     Administration
                                 </a>
                                 <ul class="dropdown-menu">
-            <li><a class="dropdown-item" href="{% url 'admin_dashboard' %}">Dashboard</a></li>
-            <li><a class="dropdown-item" href="{% url 'course_create' %}">Add Course</a></li>
-            <li><a class="dropdown-item" href="{% url 'quiz_list' %}">Manage Quizzes</a></li>
-            <li><a class="dropdown-item" href="{% url 'create_teacher' %}">Add Teacher</a></li>
-            <li><hr class="dropdown-divider"></li>
-            <li><a class="dropdown-item" href="{% url 'media_management' %}">
-                <i class="bi bi-hdd-stack me-2"></i>Media Management
-            </a></li>
-        </ul>
+                                    <li><a class="dropdown-item" href="{% url 'admin_dashboard' %}">Dashboard</a></li>
+                                    <li><a class="dropdown-item" href="{% url 'course_create' %}">Add Course</a></li>
+                                    <li><a class="dropdown-item" href="{% url 'quiz_list' %}">Manage Quizzes</a></li>
+                                    <li><a class="dropdown-item" href="{% url 'create_teacher' %}">Add Teacher</a></li>
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li><a class="dropdown-item" href="{% url 'media_management' %}">
+                                        <i class="bi bi-hdd-stack me-2"></i>Media Management
+                                    </a></li>
+                                </ul>
                             </li>
-                        {% elif user.is_teacher %}
+
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
+                                    Subscriptions
+                                    {% if admin_pending_payments > 0 %}
+                                        <span class="badge bg-warning">{{ admin_pending_payments }}</span>
+                                    {% endif %}
+                                </a>
+                                <ul class="dropdown-menu">
+                                    <li><a class="dropdown-item" href="{% url 'subscriptions:admin_dashboard' %}">Dashboard</a></li>
+                                    <li><a class="dropdown-item" href="{% url 'subscriptions:verification_queue' %}">
+                                        Payment Queue
+                                        {% if admin_pending_payments > 0 %}
+                                            <span class="badge bg-warning">{{ admin_pending_payments }}</span>
+                                        {% endif %}
+                                    </a></li>
+                                    <li><a class="dropdown-item" href="{% url 'subscriptions:subscription_management' %}">Manage Subscriptions</a></li>
+                                    <li><a class="dropdown-item" href="{% url 'subscriptions:settings' %}">Settings</a></li>
+                                </ul>
+                            </li>
+
+                        {% elif user.user_type == 'teacher' %}
                             <li class="nav-item">
                                 <a class="nav-link {% if '/events/' in request.path %}active{% endif %}" href="{% url 'view_events' %}">Events</a>
                             </li>
@@ -257,6 +279,15 @@
                             </li>
                             <li class="nav-item">
                                 <a class="nav-link {% if '/timesheets/' in request.path %}active{% endif %}" href="{% url 'view_timesheets' %}">Timesheets</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" href="{% url 'subscriptions:dashboard' %}">
+                                    My Subscriptions
+                                    {% get_overdue_count_for_user user as overdue_count %}
+                                    {% if overdue_count > 0 %}
+                                        <span class="badge bg-danger">{{ overdue_count }}</span>
+                                    {% endif %}
+                                </a>
                             </li>
                         {% endif %}
                     {% endif %}
@@ -271,7 +302,7 @@
                             <ul class="dropdown-menu dropdown-menu-end">
                                 {% if user.is_staff or user.is_superuser %}
                                     <li><a class="dropdown-item" href="{% url 'admin_dashboard' %}">Admin Dashboard</a></li>
-                                {% elif user.is_teacher %}
+                                {% elif user.user_type == 'teacher' %}
                                     <li><a class="dropdown-item" href="{% url 'teacher_dashboard' %}">Teacher Dashboard</a></li>
                                 {% else %}
                                     <li><a class="dropdown-item" href="{% url 'student_dashboard' %}">My Dashboard</a></li>
@@ -346,7 +377,7 @@
                                 {% else %}
                                     {% if user.is_staff or user.is_superuser %}
                                         <li class="mb-2"><a href="{% url 'admin_dashboard' %}" class="footer-link">Admin Dashboard</a></li>
-                                    {% elif user.is_teacher %}
+                                    {% elif user.user_type == 'teacher' %}
                                         <li class="mb-2"><a href="{% url 'teacher_dashboard' %}" class="footer-link">Teacher Dashboard</a></li>
                                     {% else %}
                                         <li class="mb-2"><a href="{% url 'student_dashboard' %}" class="footer-link">My Dashboard</a></li>
@@ -429,70 +460,70 @@
         </div>
     </footer>
 
-    <!-- In your base.html template -->
+    <!-- Scripts -->
     <script src="https://code.jquery.com/jquery-3.6.4.min.js"></script>
     <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
     <!-- Custom JS -->
     <script src="{% static 'js/main.js' %}"></script>
     
+    {% block extra_js %}{% endblock %}
     <!-- Smooth scrolling JavaScript for home page sections -->
-    <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        // Only run on home page
-        if (window.location.pathname === '/') {
-            // Smooth scrolling for anchor links
-            document.querySelectorAll('a[href^="#"]').forEach(anchor => {
-                anchor.addEventListener('click', function (e) {
-                    e.preventDefault();
-                    const target = document.querySelector(this.getAttribute('href'));
-                    if (target) {
-                        const offsetTop = target.offsetTop - 80; // Account for fixed navbar
-                        window.scrollTo({
-                            top: offsetTop,
-                            behavior: 'smooth'
-                        });
-                    }
-                });
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Only run on home page
+    if (window.location.pathname === '/') {
+        // Smooth scrolling for anchor links
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                e.preventDefault();
+                const target = document.querySelector(this.getAttribute('href'));
+                if (target) {
+                    const offsetTop = target.offsetTop - 80; // Account for fixed navbar
+                    window.scrollTo({
+                        top: offsetTop,
+                        behavior: 'smooth'
+                    });
+                }
+            });
+        });
+        
+        // Highlight active section in navigation
+        const sections = document.querySelectorAll('div[id]');
+        const navLinks = document.querySelectorAll('.navbar-nav a[href^="#"]');
+        
+        function updateActiveNav() {
+            let current = '';
+            sections.forEach(section => {
+                const sectionTop = section.offsetTop - 100;
+                const sectionHeight = section.offsetHeight;
+                if (window.pageYOffset >= sectionTop && window.pageYOffset < sectionTop + sectionHeight) {
+                    current = section.getAttribute('id');
+                }
             });
             
-            // Highlight active section in navigation
-            const sections = document.querySelectorAll('div[id]');
-            const navLinks = document.querySelectorAll('.navbar-nav a[href^="#"]');
-            
-            function updateActiveNav() {
-                let current = '';
-                sections.forEach(section => {
-                    const sectionTop = section.offsetTop - 100;
-                    const sectionHeight = section.offsetHeight;
-                    if (window.pageYOffset >= sectionTop && window.pageYOffset < sectionTop + sectionHeight) {
-                        current = section.getAttribute('id');
-                    }
-                });
-                
-                navLinks.forEach(link => {
-                    link.classList.remove('section-active');
-                    if (link.getAttribute('href') === '#' + current) {
-                        link.classList.add('section-active');
-                    }
-                });
-            }
-            
-            // Update active nav on scroll
-            window.addEventListener('scroll', updateActiveNav);
-            updateActiveNav(); // Initial call
+            navLinks.forEach(link => {
+                link.classList.remove('section-active');
+                if (link.getAttribute('href') === '#' + current) {
+                    link.classList.add('section-active');
+                }
+            });
         }
-    });
-    </script>
-    
-    {% block extra_js %}{% endblock %}
+        
+        // Update active nav on scroll
+        window.addEventListener('scroll', updateActiveNav);
+        updateActiveNav(); // Initial call
+    }
+});
+</script>
+
 {% if user.is_authenticated %}
 <!-- Session Security Script -->
 <script>
 class SessionSecurity {
     constructor() {
-        this.warningTime = {{ settings.SESSION_WARNING_TIME|default:300 }} * 1000; // Convert to milliseconds
-        this.timeoutDuration = {{ settings.INACTIVE_SESSION_TIMEOUT|default:3600 }} * 1000; // Convert to milliseconds
+        this.warningTime = {{ settings.SESSION_WARNING_TIME|default:300 }} * 1000;
+        this.timeoutDuration = {{ settings.INACTIVE_SESSION_TIMEOUT|default:3600 }} * 1000;
         this.warningShown = false;
         this.lastActivity = Date.now();
         this.warningModal = null;
@@ -508,19 +539,18 @@ class SessionSecurity {
     }
     
     createWarningModal() {
-        // Create modal HTML
         const modalHTML = `
             <div class="modal fade" id="sessionWarningModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false">
                 <div class="modal-dialog modal-dialog-centered">
                     <div class="modal-content border-warning">
                         <div class="modal-header bg-warning text-dark">
                             <h5 class="modal-title">
-                                <i class="fas fa-exclamation-triangle me-2"></i>Session Timeout Warning
+                                <i class="bi bi-exclamation-triangle me-2"></i>Session Timeout Warning
                             </h5>
                         </div>
                         <div class="modal-body text-center">
                             <div class="mb-3">
-                                <i class="fas fa-clock fa-3x text-warning mb-3"></i>
+                                <i class="bi bi-clock fa-3x text-warning mb-3"></i>
                             </div>
                             <h6>Your session will expire in:</h6>
                             <div class="display-4 text-danger mb-3" id="countdownTimer">5:00</div>
@@ -528,10 +558,10 @@ class SessionSecurity {
                         </div>
                         <div class="modal-footer justify-content-center">
                             <button type="button" class="btn btn-success" id="stayLoggedInBtn">
-                                <i class="fas fa-check me-2"></i>Stay Logged In
+                                <i class="bi bi-check me-2"></i>Stay Logged In
                             </button>
                             <button type="button" class="btn btn-secondary" id="logoutNowBtn">
-                                <i class="fas fa-sign-out-alt me-2"></i>Logout Now
+                                <i class="bi bi-box-arrow-right me-2"></i>Logout Now
                             </button>
                         </div>
                     </div>
@@ -539,11 +569,9 @@ class SessionSecurity {
             </div>
         `;
         
-        // Add modal to page
         document.body.insertAdjacentHTML('beforeend', modalHTML);
         this.warningModal = new bootstrap.Modal(document.getElementById('sessionWarningModal'));
         
-        // Bind modal events
         document.getElementById('stayLoggedInBtn').addEventListener('click', () => {
             this.extendSession();
         });
@@ -554,7 +582,6 @@ class SessionSecurity {
     }
     
     bindEvents() {
-        // Track user activity
         const events = ['mousedown', 'mousemove', 'keypress', 'scroll', 'touchstart', 'click'];
         
         events.forEach(event => {
@@ -563,21 +590,18 @@ class SessionSecurity {
             }, { passive: true });
         });
         
-        // Handle page visibility changes
         document.addEventListener('visibilitychange', () => {
             if (!document.hidden) {
                 this.updateActivity();
             }
         });
         
-        // Handle beforeunload to clear timers
         window.addEventListener('beforeunload', () => {
             this.cleanup();
         });
     }
     
     startActivityMonitoring() {
-        // Check session status every 30 seconds
         setInterval(() => {
             this.checkSessionStatus();
         }, 30000);
@@ -586,12 +610,10 @@ class SessionSecurity {
     updateActivity() {
         this.lastActivity = Date.now();
         
-        // Hide warning if user becomes active
         if (this.warningShown) {
             this.hideWarning();
         }
         
-        // Send heartbeat to server
         this.sendHeartbeat();
     }
     
@@ -602,10 +624,8 @@ class SessionSecurity {
         const timeUntilTimeout = this.timeoutDuration - timeSinceActivity;
         
         if (timeUntilTimeout <= 0) {
-            // Session has expired
             this.handleSessionExpired();
         } else if (timeUntilWarning <= 0 && !this.warningShown) {
-            // Show warning
             this.showWarning(timeUntilTimeout);
         }
     }
@@ -647,11 +667,13 @@ class SessionSecurity {
     }
     
     sendHeartbeat() {
-        // Send AJAX request to keep session alive
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]');
+        if (!csrfToken) return;
+        
         fetch('{% url "session_heartbeat" %}', {
             method: 'POST',
             headers: {
-                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                'X-CSRFToken': csrfToken.value,
                 'Content-Type': 'application/json',
             },
             body: JSON.stringify({
@@ -666,11 +688,13 @@ class SessionSecurity {
         this.updateActivity();
         this.hideWarning();
         
-        // Make request to extend session
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]');
+        if (!csrfToken) return;
+        
         fetch('{% url "extend_session" %}', {
             method: 'POST',
             headers: {
-                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                'X-CSRFToken': csrfToken.value,
             }
         }).then(response => {
             if (response.ok) {
@@ -696,7 +720,6 @@ class SessionSecurity {
     }
     
     showNotification(message, type = 'info') {
-        // Create and show a toast notification
         const toastHTML = `
             <div class="toast align-items-center text-white bg-${type} border-0" role="alert">
                 <div class="d-flex">
@@ -729,10 +752,7 @@ class SessionSecurity {
 
 // Initialize session security when DOM is loaded
 document.addEventListener('DOMContentLoaded', function() {
-    // Only initialize if user is authenticated
-    {% if user.is_authenticated %}
-        window.sessionSecurity = new SessionSecurity();
-    {% endif %}
+    window.sessionSecurity = new SessionSecurity();
 });
 </script>
 {% endif %}

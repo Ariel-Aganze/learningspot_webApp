@@ -4,16 +4,18 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib import messages
 from django.urls import reverse
 from django.utils import timezone
-from django.db.models import Q
+from django.db.models import Q, Count
 from django.core.paginator import Paginator, PageNotAnInteger, EmptyPage
 
 from courses.models import Assignment, Course, CourseMaterial, CourseProgress
 from events.forms import EventForm
 from events.models import TimeOption
  
-from .models import CoursePeriod, Organization, User, StudentProfile, PaymentProof
+from .models import CoursePeriod, Organization, StudentCourseAssignment, User, StudentProfile, PaymentProof
 from .forms import (
     CoursePeriodForm,
+    EnhancedOrganizationForm,
+    EnhancedStudentCreationForm,
     PasswordChangeForm,
     StudentCreationForm,
     StudentProfileUpdateForm,
@@ -65,6 +67,10 @@ from django.contrib.auth.decorators import login_required
 from django.utils import timezone
 import json
 import logging
+from django.db import transaction
+from django.views.decorators.http import require_http_methods
+
+
 
 logger = logging.getLogger(__name__)
 
@@ -126,41 +132,96 @@ def signup_view(request):
         'form': form
     })
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 def login_view(request):
+    logger.info(f"Login attempt from IP: {request.META.get('REMOTE_ADDR', 'Unknown')}")
+    
     if request.method == 'POST':
         form = CustomAuthenticationForm(request, data=request.POST)
+        username = request.POST.get('username', '')
+        logger.info(f"Login attempt for username: {username}")
+        
         if form.is_valid():
             username = form.cleaned_data.get('username')
             password = form.cleaned_data.get('password')
             user = authenticate(username=username, password=password)
             
             if user is not None:
+                logger.info(f"Authentication successful for user: {user.username}, user_type: {user.user_type}")
+                
                 if not user.is_active:
+                    logger.warning(f"Login blocked - inactive user: {user.username}")
                     messages.error(request, 'Your account is deactivated or has expired.')
-                    return redirect('login')
+                    return render(request, 'accounts/login.html', {'form': form})
                 
                 login(request, user)
+                logger.info(f"User {user.username} logged in successfully")
                 
                 # Redirect based on user type
                 if user.is_staff or user.is_superuser:
+                    logger.info(f"Redirecting {user.username} to admin dashboard")
                     return redirect('admin_dashboard')
                 elif user.user_type == 'teacher':
+                    logger.info(f"Redirecting {user.username} to teacher dashboard")
                     return redirect('teacher_dashboard')
                 else:
+                    logger.info(f"Redirecting {user.username} to student dashboard")
+                    # Check if user has student profile
+                    if not hasattr(user, 'student_profile'):
+                        logger.warning(f"Student {user.username} missing student profile - creating one")
+                        StudentProfile.objects.get_or_create(user=user)
                     return redirect('student_dashboard')
+            else:
+                # Authentication failed
+                logger.warning(f"Authentication failed for username: {username}")
+                messages.error(request, 'Invalid username or password. Please try again.')
+                return render(request, 'accounts/login.html', {'form': form})
+        else:
+            # Form validation failed
+            logger.warning(f"Form validation failed for username: {username}")
+            logger.warning(f"Form errors: {form.errors}")
+            messages.error(request, 'Please correct the errors below.')
+            return render(request, 'accounts/login.html', {'form': form})
     else:
         form = CustomAuthenticationForm()
     
     return render(request, 'accounts/login.html', {'form': form})
 
+
 @login_required
 def student_dashboard(request):
-    if not request.user.is_student():
-        messages.error(request, "You don't have permission to access this page.")
-        return redirect('home')
+    """
+    Enhanced student dashboard that handles both organization and regular students
+    """
+    from django.utils import timezone
+    from courses.models import CourseProgress
     
-    student_profile = StudentProfile.objects.get(user=request.user)
-    payment_proofs = PaymentProof.objects.filter(user=request.user)
+    # FIXED: Allow admin users to access student dashboard when redirected
+    # Only restrict access to users who are neither students nor admins
+    if request.user.user_type != 'student' and not (request.user.is_staff or request.user.is_superuser):
+        messages.error(request, "Access denied. This page is for students only.")
+        return redirect('login')
+    
+    # If admin is accessing this page, redirect them to their proper dashboard
+    if request.user.is_staff or request.user.is_superuser:
+        return redirect('admin_dashboard')
+    
+    # Get or create student profile
+    try:
+        student_profile = StudentProfile.objects.get(user=request.user)
+    except StudentProfile.DoesNotExist:
+        student_profile = StudentProfile.objects.create(user=request.user)
+    
+    # Initialize variables
+    all_courses = []
+    total_courses = 0
+    active_courses = 0
+    completed_courses = 0
+    avg_progress = 0
+    has_pending_placement_test = False
     
     # Get course periods for this student
     course_periods = CoursePeriod.objects.filter(student=request.user)
@@ -171,46 +232,183 @@ def student_dashboard(request):
     # Get courses ending soon (within 3 days)
     ending_soon_periods = [period for period in course_periods if period.is_ending_soon()]
     
-    # Add course progress and period data to payment proofs
-    for payment in payment_proofs:
-        if payment.status == 'approved':
-            try:
-                # Try to get the associated course progress
+    # Method 1: Handle Organization Students
+    if hasattr(student_profile, 'organization') and student_profile.organization:
+        try:
+            from .models import StudentCourseAssignment
+            
+            # Get assigned courses through organization
+            course_assignments = StudentCourseAssignment.objects.filter(
+                student=request.user,
+                organization=student_profile.organization,
+                is_active=True
+            ).select_related('course')
+            
+            for assignment in course_assignments:
+                course = assignment.course
+                
+                # Get course progress
                 progress = CourseProgress.objects.filter(
                     user=request.user,
-                    course=payment.course
+                    course=course
                 ).first()
                 
-                payment.progress = progress
-            except:
-                payment.progress = None
-            
-            # Add course period if it exists
-            payment.course_period = course_period_dict.get(payment.course.id)
-    
-    # Check for pending placement tests
-    has_pending_placement_test = False
-    for payment in payment_proofs:
-        if payment.status == 'approved':
-            # Only consider courses that are within their access period or don't have a period set
-            course_period = course_period_dict.get(payment.course.id)
-            if not course_period or (course_period and course_period.is_active()):
-                # Check if there's a placement test for this course
-                has_placement_test = payment.course.quizzes.filter(
+                # Get course period if it exists
+                course_period = course_period_dict.get(course.id)
+                
+                # PRESERVE YOUR LOGIC: Organization students skip placement test
+                # Check for placement tests - but organization students should skip them
+                placement_test = course.quizzes.filter(
                     is_placement_test=True,
                     is_active=True
-                ).exists()
+                ).first()
                 
-                if has_placement_test and not student_profile.proficiency_level:
-                    has_pending_placement_test = True
-                    break
+                has_placement_test = bool(placement_test)
+                
+                # IMPORTANT: Organization students should NOT need placement test
+                # But keep your existing logic for now to avoid breaking things
+                if (has_placement_test and 
+                    not student_profile.proficiency_level):
+                    # Only consider courses that are within their access period or don't have a period set
+                    if not course_period or (course_period and course_period.is_active()):
+                        # MODIFIED: Don't set has_pending_placement_test for org students
+                        # Organization students should bypass placement test entirely
+                        pass  # has_pending_placement_test remains False for org students
+                
+                # Check access status - organization students typically have free access
+                can_access = student_profile.has_free_access if hasattr(student_profile, 'has_free_access') else True
+                access_expired = False
+                if can_access and course_period:
+                    access_expired = course_period.is_expired()
+                    can_access = can_access and not access_expired
+                
+                course_data = {
+                    'course': course,
+                    'access_type': 'organization',
+                    'assignment': assignment,
+                    'payment': None,
+                    'course_period': course_period,
+                    'progress': progress,
+                    'can_access': can_access,
+                    'access_expired': access_expired,
+                    'has_placement_test': False,  # FIXED: Org students don't need placement test
+                    'placement_test': None,  # FIXED: No placement test for org students
+                }
+                all_courses.append(course_data)
+                
+                # Update counters
+                total_courses += 1
+                if can_access:
+                    active_courses += 1
+                if progress and progress.status == 'completed':
+                    completed_courses += 1
+                    
+        except ImportError:
+            # Organization models not available, fall back to payment method
+            pass
+    
+    # Method 2: Handle Regular Students (Payment-based)
+    payment_proofs = PaymentProof.objects.filter(user=request.user)
+    
+    for payment in payment_proofs:
+        course = payment.course
+        
+        # Skip if already added as organization course
+        if any(cd['course'].id == course.id for cd in all_courses):
+            continue
+        
+        # Get course progress
+        try:
+            progress = CourseProgress.objects.filter(
+                user=request.user,
+                course=payment.course
+            ).first()
+            payment.progress = progress
+        except:
+            payment.progress = None
+        
+        # Add course period if it exists
+        course_period = course_period_dict.get(payment.course.id)
+        
+        # Check for placement tests - ONLY for regular students
+        placement_test = course.quizzes.filter(
+            is_placement_test=True,
+            is_active=True
+        ).first()
+        
+        has_placement_test = bool(placement_test)
+        if (has_placement_test and 
+            payment.status == 'approved' and 
+            not student_profile.proficiency_level):
+            # Only consider courses that are within their access period or don't have a period set
+            if not course_period or (course_period and course_period.is_active()):
+                has_pending_placement_test = True
+        
+        # Check access status
+        can_access = payment.status == 'approved'
+        access_expired = False
+        if can_access and course_period:
+            access_expired = course_period.is_expired()
+            can_access = can_access and not access_expired
+        
+        course_data = {
+            'course': course,
+            'access_type': 'payment',
+            'assignment': None,
+            'payment': payment,
+            'course_period': course_period,
+            'progress': payment.progress,
+            'can_access': can_access,
+            'access_expired': access_expired,
+            'has_placement_test': has_placement_test,
+            'placement_test': placement_test,
+        }
+        all_courses.append(course_data)
+        
+        # Update counters
+        total_courses += 1
+        if can_access:
+            active_courses += 1
+        if payment.progress and payment.progress.status == 'completed':
+            completed_courses += 1
+    
+    # Calculate average progress
+    if all_courses:
+        total_progress = 0
+        courses_with_progress = 0
+        for course_data in all_courses:
+            if course_data['progress'] and course_data['can_access']:
+                total_progress += course_data['progress'].progress_percentage
+                courses_with_progress += 1
+        
+        if courses_with_progress > 0:
+            avg_progress = int(total_progress / courses_with_progress)
+    
+    # Get upcoming events (if events app is available)
+    upcoming_events = []
+    try:
+        from events.models import Event
+        upcoming_events = Event.objects.filter(
+            students=request.user,
+            start_datetime__gte=timezone.now()
+        ).order_by('start_datetime')[:5]
+    except ImportError:
+        pass
     
     context = {
         'student_profile': student_profile,
-        'payment_proofs': payment_proofs,
+        'all_courses': all_courses,
+        'total_courses': total_courses,
+        'active_courses': active_courses,
+        'completed_courses': completed_courses,
+        'avg_progress': avg_progress,
         'has_pending_placement_test': has_pending_placement_test,
         'course_periods': course_periods,
-        'ending_soon_periods': ending_soon_periods
+        'ending_soon_periods': ending_soon_periods,
+        'upcoming_events': upcoming_events,
+        
+        # Legacy support for existing templates that might still reference these
+        'payment_proofs': payment_proofs if not (hasattr(student_profile, 'organization') and student_profile.organization) else [],
     }
     
     return render(request, 'accounts/student_dashboard.html', context)
@@ -368,6 +566,9 @@ def teacher_dashboard(request):
 @user_passes_test(is_admin)
 def admin_dashboard(request):
     from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
+    from django.db.models import Count, Q, Sum
+    from courses.models import Course, CourseMaterial, Assignment, PaymentSettings
+    from datetime import datetime, timedelta
     
     # Get all data with proper ordering
     pending_payments = PaymentProof.objects.filter(status='pending').order_by('-submitted_at')
@@ -386,6 +587,24 @@ def admin_dashboard(request):
     # Get materials data
     materials = CourseMaterial.objects.all().order_by('course__title', 'order')
     
+    # Get course data for course management tab
+    all_courses = Course.objects.all().order_by('-created_at')
+    
+    # Add enrolled count for each course
+    for course in all_courses:
+        course.enrolled_count = PaymentProof.objects.filter(
+            course=course,
+            status='approved'
+        ).count()
+    
+    # Course statistics
+    active_courses_count = all_courses.filter(is_active=True).count()
+    inactive_courses_count = all_courses.filter(is_active=False).count()
+    total_enrollments = PaymentProof.objects.filter(status='approved').count()
+    
+    # Get payment settings
+    payment_settings = PaymentSettings.get_settings()
+    
     # Get approved payment proofs for each student
     for student in students:
         # Add approved courses to each student object for display in the template
@@ -394,7 +613,7 @@ def admin_dashboard(request):
             status='approved'
         ).select_related('course')
     
-    # User Management Statistics for the new tab
+    # User Management Statistics for the user management tab
     total_users = User.objects.count()
     active_users = User.objects.filter(is_active=True).count()
     students_count = User.objects.filter(user_type='student').count()
@@ -404,6 +623,107 @@ def admin_dashboard(request):
     # Get recent users for the user management preview (last 10 users)
     recent_users = User.objects.all().order_by('-date_joined')[:10]
     
+    # ========== SUBSCRIPTION MANAGEMENT DATA ==========
+    
+    # Get current date for calculations
+    today = timezone.now().date()
+    
+    # All course periods (subscriptions)
+    all_subscriptions = CoursePeriod.objects.all().select_related('student', 'course').order_by('-created_at')
+    
+    # Active subscriptions (currently valid)
+    active_subscriptions = CoursePeriod.objects.filter(
+        start_date__lte=today,
+        end_date__gte=today
+    ).select_related('student', 'course')
+    
+    # Expired subscriptions
+    expired_subscriptions = CoursePeriod.objects.filter(
+        end_date__lt=today
+    ).select_related('student', 'course')
+    
+    # Subscriptions expiring soon (within 7 days)
+    expiring_soon_date = today + timedelta(days=7)
+    expiring_soon_subscriptions = CoursePeriod.objects.filter(
+        end_date__gte=today,
+        end_date__lte=expiring_soon_date
+    ).select_related('student', 'course')
+    
+    # Subscription statistics
+    total_subscriptions = all_subscriptions.count()
+    active_subscriptions_count = active_subscriptions.count()
+    expired_subscriptions_count = expired_subscriptions.count()
+    expiring_soon_count = expiring_soon_subscriptions.count()
+    
+    # Monthly revenue calculation (approximate based on course prices)
+    monthly_revenue = 0
+    for subscription in active_subscriptions:
+        try:
+            # Get the student's proficiency level and corresponding price
+            if hasattr(subscription.student, 'student_profile') and subscription.student.student_profile.proficiency_level:
+                proficiency_level = subscription.student.student_profile.proficiency_level
+                course_level = subscription.course.levels.filter(level=proficiency_level).first()
+                if course_level:
+                    monthly_revenue += float(course_level.price)
+        except:
+            continue
+    
+    # Subscription trends (last 30 days)
+    thirty_days_ago = today - timedelta(days=30)
+    new_subscriptions_30_days = CoursePeriod.objects.filter(
+        created_at__gte=thirty_days_ago
+    ).count()
+    
+    # Students with multiple subscriptions
+    students_with_multiple_subs = CoursePeriod.objects.values('student').annotate(
+        subscription_count=Count('id')
+    ).filter(subscription_count__gt=1)
+    
+    # Organization subscription statistics
+    org_active_subscriptions = 0
+    org_total_students = 0
+    for org in organizations:
+        if org.is_subscription_active:
+            org_active_subscriptions += 1
+            org_total_students += org.get_active_students_count()
+    
+    # Recent subscription activities (last 10)
+    recent_subscription_activities = CoursePeriod.objects.all().order_by('-updated_at')[:10]
+    
+    # Add calculated fields to subscriptions for template display
+    for subscription in all_subscriptions:
+        subscription.is_active = subscription.is_active()
+        subscription.is_expired = subscription.is_expired()
+        subscription.is_expiring_soon = subscription.is_ending_soon(days=7)
+        subscription.days_remaining = subscription.days_remaining()
+        
+        # Get student's current proficiency level and price
+        if hasattr(subscription.student, 'student_profile'):
+            profile = subscription.student.student_profile
+            subscription.proficiency_level = profile.proficiency_level
+            if profile.proficiency_level:
+                try:
+                    course_level = subscription.course.levels.get(level=profile.proficiency_level)
+                    subscription.monthly_price = course_level.price
+                except:
+                    subscription.monthly_price = 0
+            else:
+                subscription.monthly_price = 0
+        else:
+            subscription.proficiency_level = None
+            subscription.monthly_price = 0
+    
+    # Students without active subscriptions but with payment proofs
+    students_needing_subscriptions = User.objects.filter(
+        user_type='student',
+        payment_proofs__status='approved'
+    ).exclude(
+        course_periods__start_date__lte=today,
+        course_periods__end_date__gte=today
+    ).distinct()
+    
+    # ========== END SUBSCRIPTION DATA ==========
+    
     # Pagination - 5 items per page for each tab
     paginator_payments = Paginator(pending_payments, 5)
     paginator_students = Paginator(students, 5)
@@ -411,6 +731,9 @@ def admin_dashboard(request):
     paginator_organizations = Paginator(organizations, 5)
     paginator_assignments = Paginator(assignments, 5)
     paginator_materials = Paginator(materials, 5)
+    paginator_courses = Paginator(all_courses, 10)
+    paginator_subscriptions = Paginator(all_subscriptions, 10)
+    paginator_expiring_subscriptions = Paginator(expiring_soon_subscriptions, 5)
     
     # Get page numbers from request with correct parameter names
     page_payments = request.GET.get('pending_page', 1)
@@ -419,6 +742,9 @@ def admin_dashboard(request):
     page_organizations = request.GET.get('organizations_page', 1)
     page_assignments = request.GET.get('assignments_page', 1)
     page_materials = request.GET.get('materials_page', 1)
+    page_courses = request.GET.get('courses_page', 1)
+    page_subscriptions = request.GET.get('subscriptions_page', 1)
+    page_expiring = request.GET.get('expiring_page', 1)
     
     # Get the paginated data with error handling
     def get_paginated_page(paginator, page_num):
@@ -435,8 +761,11 @@ def admin_dashboard(request):
     organizations_page = get_paginated_page(paginator_organizations, page_organizations)
     assignments_page = get_paginated_page(paginator_assignments, page_assignments)
     materials_page = get_paginated_page(paginator_materials, page_materials)
+    courses_page = get_paginated_page(paginator_courses, page_courses)
+    subscriptions_page = get_paginated_page(paginator_subscriptions, page_subscriptions)
+    expiring_subscriptions_page = get_paginated_page(paginator_expiring_subscriptions, page_expiring)
     
-    # Context with paginated data and new user management data
+    # Context with paginated data and all management data
     context = {
         # Existing paginated data
         'pending_payments': pending_payments_page,
@@ -447,13 +776,51 @@ def admin_dashboard(request):
         'materials': materials_page,
         'now': timezone.now(),
         
-        # New User Management Data
+        # User Management Data
         'total_users': total_users,
         'active_users': active_users,
         'students_count': students_count,
         'teachers_count': teachers_count,
         'admins_count': admins_count,
         'recent_users': recent_users,
+        
+        # Course Management Data
+        'all_courses': courses_page,
+        'all_courses_unpaginated': all_courses,
+        'active_courses_count': active_courses_count,
+        'inactive_courses_count': inactive_courses_count,
+        'total_enrollments': total_enrollments,
+        
+        # Payment Settings Data
+        'payment_settings': payment_settings,
+        
+        # ========== SUBSCRIPTION MANAGEMENT DATA ==========
+        'subscriptions': subscriptions_page,
+        'expiring_subscriptions': expiring_subscriptions_page,
+        'recent_subscription_activities': recent_subscription_activities,
+        'students_needing_subscriptions': students_needing_subscriptions,
+        
+        # Subscription Statistics
+        'total_subscriptions': total_subscriptions,
+        'active_subscriptions_count': active_subscriptions_count,
+        'expired_subscriptions_count': expired_subscriptions_count,
+        'expiring_soon_count': expiring_soon_count,
+        'monthly_revenue': monthly_revenue,
+        'new_subscriptions_30_days': new_subscriptions_30_days,
+        'students_with_multiple_subs_count': students_with_multiple_subs.count(),
+        
+        # Organization Subscription Data
+        'org_active_subscriptions': org_active_subscriptions,
+        'org_total_students': org_total_students,
+        'total_organizations': organizations.count(),
+        
+        # Additional subscription metrics
+        'subscription_conversion_rate': round(
+            (active_subscriptions_count / students_count * 100) if students_count > 0 else 0, 1
+        ),
+        'average_subscription_value': round(
+            monthly_revenue / active_subscriptions_count if active_subscriptions_count > 0 else 0, 2
+        ),
     }
     
     return render(request, 'accounts/admin_dashboard.html', context)
@@ -1037,23 +1404,29 @@ def create_organization(request):
 @login_required
 @user_passes_test(is_admin)
 def update_organization(request, organization_id):
-    """View for admin to update an organization"""
+    """View for updating organization information"""
     organization = get_object_or_404(Organization, id=organization_id)
     
     if request.method == 'POST':
         form = OrganizationForm(request.POST, instance=organization)
         if form.is_valid():
-            form.save()
-            messages.success(request, f"Organization '{organization.name}' updated successfully.")
-            return redirect('admin_dashboard')
+            updated_org = form.save()
+            messages.success(request, f"Organization '{updated_org.name}' updated successfully.")
+            return redirect('admin_dashboard')  # or redirect to organization detail
+        else:
+            messages.error(request, "Please correct the errors below.")
     else:
+        # Pre-populate form with existing organization data
         form = OrganizationForm(instance=organization)
     
-    return render(request, 'accounts/organization_form.html', {
+    context = {
         'form': form,
         'organization': organization,
-        'title': 'Update Organization'
-    })
+        'title': f'Update Organization: {organization.name}',
+        'action': 'update'
+    }
+    
+    return render(request, 'accounts/update_organization_with_students.html', context)
 
 @login_required
 @user_passes_test(is_admin)
@@ -1083,14 +1456,13 @@ def set_organization_period(request, organization_id):
         'organization': organization
     })
 
-# accounts/views.py
 
 @login_required
 @user_passes_test(is_admin)
 def create_student(request):
-    """View for admin to create a student account"""
+    """Enhanced view for admin to create a student account with organization features"""
     if request.method == 'POST':
-        form = StudentCreationForm(request.POST)
+        form = EnhancedStudentCreationForm(request.POST)
         if form.is_valid():
             # Get form data
             email = form.cleaned_data.get('email')
@@ -1098,41 +1470,116 @@ def create_student(request):
             first_name = form.cleaned_data.get('first_name')
             last_name = form.cleaned_data.get('last_name')
             organization = form.cleaned_data.get('organization')
+            courses = form.cleaned_data.get('courses', [])
             
-            # Create user with student type
-            user = User.objects.create_user(
-                username=email,
-                email=email,
-                password=password,
-                first_name=first_name,
-                last_name=last_name,
-                user_type='student'
-            )
-            
-            # Create student profile and connect to organization if selected
-            student_profile, created = StudentProfile.objects.get_or_create(user=user)
-            if organization:
-                student_profile.organization = organization
-                student_profile.save()
-                
-                # If student is from an organization, exempt from placement test payment
-                if organization.is_subscription_active:
-                    # Automatically create a placement test approval
-                    CourseApproval.objects.create(
-                        student=user,
-                        is_placement_test_paid=True,
-                        approved_by=request.user,
-                        approval_date=timezone.now()
+            try:
+                with transaction.atomic():
+                    # Create user with student type
+                    user = User.objects.create_user(
+                        username=email,
+                        email=email,
+                        password=password,
+                        first_name=first_name,
+                        last_name=last_name,
+                        user_type='student'
                     )
-            
-            messages.success(request, f"Student account for {user.get_full_name()} created successfully.")
-            return redirect('admin_dashboard')
+                    
+                    # Create student profile
+                    student_profile_data = {
+                        'user': user,
+                        'student_id': form.cleaned_data.get('student_id'),
+                        'proficiency_level': form.cleaned_data.get('proficiency_level'),
+                        'assigned_teacher': form.cleaned_data.get('assigned_teacher'),
+                    }
+                    
+                    # Add enhanced fields if they exist
+                    if organization:
+                        student_profile_data['organization'] = organization
+                        
+                        # PRESERVE LOGIC: Organization students get free access and skip placement test
+                        if hasattr(StudentProfile, 'has_free_access'):
+                            student_profile_data['has_free_access'] = True
+                        if hasattr(StudentProfile, 'is_active'):
+                            student_profile_data['is_active'] = True
+                            
+                        # PRESERVE LOGIC: Auto-assign proficiency level to skip placement test
+                        if not student_profile_data.get('proficiency_level'):
+                            student_profile_data['proficiency_level'] = 'intermediate'  # Skip placement test
+                    
+                    student_profile = StudentProfile.objects.create(**student_profile_data)
+                    
+                    # Handle organization-specific logic
+                    if organization:
+                        # FIXED: Create placement test approval for organization students (no placement_test_taken field)
+                        CourseApproval.objects.create(
+                            student=user,
+                            course=None,  # General approval for placement test bypass
+                            is_placement_test_paid=True,  # PRESERVE LOGIC: They skip placement test
+                            approved_by=request.user,
+                            payment_amount=0.00,
+                            payment_reference=f'ORG_{organization.id}_PLACEMENT_FREE',
+                            is_organization_student=True
+                            # REMOVED: placement_test_taken (field doesn't exist in database)
+                        )
+                        
+                        # Create course assignments if courses are selected and model exists
+                        try:
+                            from .models import StudentCourseAssignment
+                            for course in courses:
+                                StudentCourseAssignment.objects.create(
+                                    student=user,
+                                    course=course,
+                                    organization=organization,
+                                    assigned_by=request.user
+                                )
+                        except ImportError:
+                            # StudentCourseAssignment model doesn't exist yet
+                            pass
+                    else:
+                        # For non-organization students, create basic approval if needed
+                        if not CourseApproval.objects.filter(student=user, course=None).exists():
+                            CourseApproval.objects.create(
+                                student=user,
+                                course=None,
+                                is_placement_test_paid=False,  # They need to pay for placement test
+                                approved_by=request.user
+                                # REMOVED: placement_test_taken (field doesn't exist in database)
+                            )
+                    
+                    # Send notification
+                    try:
+                        from notifications.admin_notifications import new_user_registration_notification
+                        new_user_registration_notification(user)
+                    except ImportError:
+                        pass  # Notifications not set up yet
+                    
+                    success_message = f"Student account for {user.get_full_name()} created successfully."
+                    if organization:
+                        success_message += f" Organization: {organization.name}"
+                        success_message += " (Placement test bypassed for organization student)"
+                    if courses:
+                        success_message += f" Courses assigned: {len(courses)}"
+                        
+                    messages.success(request, success_message)
+                    return redirect('admin_dashboard')
+                    
+            except Exception as e:
+                messages.error(request, f"Error creating student: {str(e)}")
+        else:
+            messages.error(request, "Please correct the errors below.")
     else:
-        form = StudentCreationForm()
+        form = EnhancedStudentCreationForm()
     
-    return render(request, 'accounts/create_student.html', {
+    # Get context data
+    context = {
         'form': form,
-    })
+        'organizations': Organization.objects.filter(is_active=True),
+        'courses': Course.objects.filter(is_active=True),
+        'teachers': User.objects.filter(user_type='teacher', is_active=True),
+        'title': 'Create Student Account'
+    }
+    
+    return render(request, 'accounts/create_student.html', context)
 
 @login_required
 @user_passes_test(is_admin)
@@ -1914,3 +2361,725 @@ def admin_session_management(request):
     }
     
     return render(request, 'accounts/admin_session_management.html', context)
+
+
+
+
+@login_required
+@user_passes_test(is_admin)
+def create_organization_with_students(request):
+    """Enhanced view for creating organization with students"""
+    
+    if request.method == 'POST':
+        organization_form = EnhancedOrganizationForm(request.POST)
+        
+        # Get student data from POST
+        students_data = []
+        student_count = int(request.POST.get('student_count', 0))
+        
+        for i in range(student_count):
+            if request.POST.get(f'student_{i}_email'):
+                student_data = {
+                    'email': request.POST.get(f'student_{i}_email'),
+                    'password': request.POST.get(f'student_{i}_password'),
+                    'first_name': request.POST.get(f'student_{i}_first_name'),
+                    'last_name': request.POST.get(f'student_{i}_last_name'),
+                    'student_id': request.POST.get(f'student_{i}_student_id'),
+                    'proficiency_level': request.POST.get(f'student_{i}_proficiency_level'),
+                    'assigned_teacher': request.POST.get(f'student_{i}_assigned_teacher'),
+                    'courses': request.POST.getlist(f'student_{i}_courses'),
+                }
+                students_data.append(student_data)
+        
+        if organization_form.is_valid():
+            try:
+                with transaction.atomic():
+                    # Create organization
+                    organization = organization_form.save()
+                    
+                    # Create students
+                    created_students = []
+                    for student_data in students_data:
+                        if student_data['email']:  # Only create if email is provided
+                            created_student = create_organization_student(
+                                organization, student_data, request.user
+                            )
+                            if created_student:
+                                created_students.append(created_student)
+                    
+                    # Update organization student count
+                    organization.number_of_students = len(created_students)
+                    organization.save()
+                    
+                    messages.success(
+                        request, 
+                        f"Organization '{organization.name}' created successfully with {len(created_students)} students."
+                    )
+                    return redirect('admin_dashboard')
+                    
+            except Exception as e:
+                messages.error(request, f"Error creating organization: {str(e)}")
+        else:
+            messages.error(request, "Please correct the errors in the organization form.")
+    
+    else:
+        organization_form = EnhancedOrganizationForm()
+    
+    # Get available courses and teachers for the form
+    courses = Course.objects.filter(is_active=True)
+    teachers = User.objects.filter(user_type='teacher', is_active=True)
+    
+    context = {
+        'organization_form': organization_form,
+        'courses': courses,
+        'teachers': teachers,
+        'title': 'Create Organization with Students'
+    }
+    
+    return render(request, 'accounts/create_organization_with_students.html', context)
+
+
+# accounts/views.py - Add this missing view
+
+@login_required
+@user_passes_test(is_admin)
+def update_organization_with_students(request, organization_id):
+    """View for updating organization and managing students - simplified version"""
+    
+    organization = get_object_or_404(Organization, id=organization_id)
+    students = StudentProfile.objects.filter(organization=organization).select_related(
+        'user', 'assigned_teacher'
+    )
+    
+    if request.method == 'POST':
+        action = request.POST.get('action')
+        
+        if action == 'update_organization':
+            # Handle organization update
+            org_form = OrganizationForm(request.POST, instance=organization)
+            if org_form.is_valid():
+                org_form.save()
+                messages.success(request, f"Organization '{organization.name}' updated successfully.")
+                return redirect('update_organization_with_students', organization_id=organization.id)
+        
+        elif action == 'add_student':
+            # Handle adding new student
+            try:
+                email = request.POST.get('new_student_email')
+                password = request.POST.get('new_student_password') 
+                first_name = request.POST.get('new_student_first_name')
+                last_name = request.POST.get('new_student_last_name')
+                student_id = request.POST.get('new_student_student_id')
+                proficiency_level = request.POST.get('new_student_proficiency_level')
+                assigned_teacher_id = request.POST.get('new_student_assigned_teacher')
+                
+                if email and password and first_name and last_name:
+                    # Create user
+                    user = User.objects.create_user(
+                        username=email,
+                        email=email,
+                        password=password,
+                        first_name=first_name,
+                        last_name=last_name,
+                        user_type='student'
+                    )
+                    
+                    # Get teacher if provided
+                    teacher = None
+                    if assigned_teacher_id:
+                        try:
+                            teacher = User.objects.get(id=assigned_teacher_id, user_type='teacher')
+                        except User.DoesNotExist:
+                            pass
+                    
+                    # Create student profile
+                    student_profile_data = {
+                        'user': user,
+                        'organization': organization,
+                        'student_id': student_id,
+                        'proficiency_level': proficiency_level,
+                        'assigned_teacher': teacher,
+                    }
+                    
+                    # Add enhanced fields if they exist
+                    if hasattr(StudentProfile, 'has_free_access'):
+                        student_profile_data['has_free_access'] = True
+                    if hasattr(StudentProfile, 'is_active'):
+                        student_profile_data['is_active'] = True
+                    
+                    StudentProfile.objects.create(**student_profile_data)
+                    
+                    # Create placement test approval
+                    CourseApproval.objects.create(
+                        student=user,
+                        is_placement_test_paid=True,
+                        approved_by=request.user,
+                        approval_date=timezone.now(),
+                        payment_amount=0.00,
+                        payment_reference=f'ORG_{organization.id}_PLACEMENT_FREE'
+                    )
+                    
+                    messages.success(request, f"Student '{user.get_full_name()}' added successfully.")
+                else:
+                    messages.error(request, "Please fill in all required fields.")
+                    
+            except Exception as e:
+                messages.error(request, f"Error adding student: {str(e)}")
+        
+        elif action == 'update_student':
+            # Handle updating existing student
+            student_profile_id = request.POST.get('student_id')
+            try:
+                student_profile = StudentProfile.objects.get(id=student_profile_id, organization=organization)
+                
+                # Update user info
+                student_profile.user.first_name = request.POST.get('first_name', student_profile.user.first_name)
+                student_profile.user.last_name = request.POST.get('last_name', student_profile.user.last_name)
+                student_profile.user.save()
+                
+                # Update profile info
+                student_profile.student_id = request.POST.get('student_id_field', student_profile.student_id)
+                student_profile.proficiency_level = request.POST.get('proficiency_level', student_profile.proficiency_level)
+                
+                # Update teacher assignment
+                teacher_id = request.POST.get('assigned_teacher')
+                if teacher_id:
+                    try:
+                        teacher = User.objects.get(id=teacher_id, user_type='teacher')
+                        student_profile.assigned_teacher = teacher
+                    except User.DoesNotExist:
+                        pass
+                else:
+                    student_profile.assigned_teacher = None
+                
+                student_profile.save()
+                messages.success(request, f"Student '{student_profile.user.get_full_name()}' updated successfully.")
+                
+            except StudentProfile.DoesNotExist:
+                messages.error(request, "Student not found.")
+            except Exception as e:
+                messages.error(request, f"Error updating student: {str(e)}")
+        
+        elif action == 'delete_student':
+            # Handle deleting student
+            student_profile_id = request.POST.get('student_id')
+            try:
+                student_profile = StudentProfile.objects.get(id=student_profile_id, organization=organization)
+                student_name = student_profile.user.get_full_name()
+                
+                # Delete the user account (this will cascade to StudentProfile)
+                student_profile.user.delete()
+                
+                messages.success(request, f"Student '{student_name}' deleted successfully.")
+            except StudentProfile.DoesNotExist:
+                messages.error(request, "Student not found.")
+            except Exception as e:
+                messages.error(request, f"Error deleting student: {str(e)}")
+        
+        return redirect('update_organization_with_students', organization_id=organization.id)
+    
+    else:
+        # GET request - show the form
+        org_form = OrganizationForm(instance=organization)
+    
+    # Get available courses and teachers
+    courses = Course.objects.filter(is_active=True)
+    teachers = User.objects.filter(user_type='teacher', is_active=True)
+    
+    context = {
+        'organization': organization,
+        'organization_form': org_form,
+        'students': students,
+        'courses': courses,
+        'teachers': teachers,
+        'title': f'Manage Organization: {organization.name}'
+    }
+    
+    return render(request, 'accounts/update_organization_with_students.html', context)
+
+
+def create_organization_student(organization, student_data, created_by):
+    """Helper function to create a student for an organization"""
+    
+    # Check if email already exists
+    if User.objects.filter(email=student_data['email']).exists():
+        raise ValueError(f"Email {student_data['email']} already exists")
+    
+    # Create user
+    user = User.objects.create_user(
+        username=student_data['email'],
+        email=student_data['email'],
+        password=student_data['password'],
+        first_name=student_data['first_name'],
+        last_name=student_data['last_name'],
+        user_type='student'
+    )
+    
+    # Create student profile
+    teacher = None
+    if student_data.get('assigned_teacher'):
+        try:
+            teacher = User.objects.get(id=student_data['assigned_teacher'], user_type='teacher')
+        except User.DoesNotExist:
+            pass
+    
+    student_profile = StudentProfile.objects.create(
+        user=user,
+        student_id=student_data.get('student_id'),
+        proficiency_level=student_data.get('proficiency_level'),
+        assigned_teacher=teacher,
+        organization=organization,
+        has_free_access=True
+    )
+    
+    # Create course assignments
+    course_ids = student_data.get('courses', [])
+    for course_id in course_ids:
+        try:
+            course = Course.objects.get(id=course_id)
+            assignment = StudentCourseAssignment.objects.create(
+                student=user,
+                course=course,
+                organization=organization,
+                assigned_by=created_by
+            )
+        except Course.DoesNotExist:
+            continue
+    
+    # Create placement test approval for organization students
+    CourseApproval.objects.create(
+        student=user,
+        is_placement_test_paid=True,
+        approved_by=created_by,
+        approval_date=timezone.now(),
+        payment_amount=0.00,
+        payment_reference=f'ORG_{organization.id}_PLACEMENT_FREE',
+        is_organization_student=True
+    )
+    
+    return student_profile
+
+
+def update_organization_student(student_profile, post_data, updated_by):
+    """Helper function to update a student's information"""
+    
+    # Update basic info
+    student_profile.user.first_name = post_data.get('first_name', student_profile.user.first_name)
+    student_profile.user.last_name = post_data.get('last_name', student_profile.user.last_name)
+    student_profile.user.save()
+    
+    # Update profile
+    student_profile.student_id = post_data.get('student_id', student_profile.student_id)
+    student_profile.proficiency_level = post_data.get('proficiency_level', student_profile.proficiency_level)
+    
+    # Update teacher assignment
+    teacher_id = post_data.get('assigned_teacher')
+    if teacher_id:
+        try:
+            teacher = User.objects.get(id=teacher_id, user_type='teacher')
+            student_profile.assigned_teacher = teacher
+        except User.DoesNotExist:
+            pass
+    else:
+        student_profile.assigned_teacher = None
+    
+    student_profile.save()
+    
+    # Update course assignments
+    course_ids = post_data.getlist('courses')
+    
+    # Remove existing assignments
+    StudentCourseAssignment.objects.filter(student=student_profile.user).delete()
+    
+    # Add new assignments
+    for course_id in course_ids:
+        try:
+            course = Course.objects.get(id=course_id)
+            StudentCourseAssignment.objects.create(
+                student=student_profile.user,
+                course=course,
+                organization=student_profile.organization,
+                assigned_by=updated_by
+            )
+        except Course.DoesNotExist:
+            continue
+
+@login_required
+@user_passes_test(is_admin)
+def organization_list(request):
+    """View to list all organizations with student counts"""
+    
+    search = request.GET.get('search', '')
+    status = request.GET.get('status', '')
+    
+    organizations = Organization.objects.annotate(
+        student_count=Count('students')
+    ).order_by('-created_at')
+    
+    if search:
+        organizations = organizations.filter(
+            Q(name__icontains=search) |
+            Q(contact_person__icontains=search) |
+            Q(contact_email__icontains=search)
+        )
+    
+    if status == 'active':
+        organizations = organizations.filter(is_active=True)
+    elif status == 'inactive':
+        organizations = organizations.filter(is_active=False)
+    
+    # Paginate results
+    paginator = Paginator(organizations, 25)
+    page = request.GET.get('page')
+    organizations = paginator.get_page(page)
+    
+    context = {
+        'organizations': organizations,
+        'search': search,
+        'status': status,
+        'title': 'Organizations'
+    }
+    
+    return render(request, 'accounts/organization_list.html', context)
+
+
+@login_required
+@user_passes_test(is_admin)
+def organization_detail(request, organization_id):
+    """View to show detailed organization information with student management"""
+    
+    organization = get_object_or_404(Organization, id=organization_id)
+    
+    # Get students safely - remove prefetch for non-existent relationship
+    students = StudentProfile.objects.filter(organization=organization).select_related(
+        'user', 'assigned_teacher'
+    )
+    
+    # Get statistics - only use fields that exist
+    stats = {
+        'total_students': students.count(),
+        'students_with_teachers': students.exclude(assigned_teacher=None).count(),
+    }
+    
+    # Add enhanced statistics only if fields exist
+    try:
+        stats['active_students'] = students.filter(is_active=True).count()
+    except:
+        stats['active_students'] = students.count()  # Fallback if is_active doesn't exist
+    
+    # Only add course assignment stats if StudentCourseAssignment model exists
+    try:
+        from .models import StudentCourseAssignment
+        stats['total_course_assignments'] = StudentCourseAssignment.objects.filter(
+            organization=organization, is_active=True
+        ).count()
+        stats['unique_courses'] = StudentCourseAssignment.objects.filter(
+            organization=organization, is_active=True
+        ).values('course').distinct().count()
+    except (ImportError, AttributeError):
+        # StudentCourseAssignment model doesn't exist yet
+        stats['total_course_assignments'] = 0
+        stats['unique_courses'] = 0
+    
+    context = {
+        'organization': organization,
+        'students': students,
+        'stats': stats,
+        'title': f'Organization: {organization.name}'
+    }
+    
+    return render(request, 'accounts/organization_detail.html', context)
+
+@login_required
+@user_passes_test(is_admin)
+@require_http_methods(["POST"])
+def bulk_assign_courses(request, organization_id):
+    """View to bulk assign courses to multiple students in an organization"""
+    
+    organization = get_object_or_404(Organization, id=organization_id)
+    
+    student_ids = request.POST.getlist('student_ids')
+    course_ids = request.POST.getlist('course_ids')
+    
+    if not student_ids or not course_ids:
+        messages.error(request, "Please select both students and courses.")
+        return redirect('organization_detail', organization_id=organization.id)
+    
+    try:
+        with transaction.atomic():
+            success_count = 0
+            
+            for student_id in student_ids:
+                try:
+                    student = User.objects.get(id=student_id, user_type='student')
+                    
+                    for course_id in course_ids:
+                        try:
+                            course = Course.objects.get(id=course_id)
+                            
+                            # Create assignment if it doesn't exist
+                            assignment, created = StudentCourseAssignment.objects.get_or_create(
+                                student=student,
+                                course=course,
+                                defaults={
+                                    'organization': organization,
+                                    'assigned_by': request.user,
+                                    'is_active': True
+                                }
+                            )
+                            
+                            if created:
+                                success_count += 1
+                                
+                        except Course.DoesNotExist:
+                            continue
+                            
+                except User.DoesNotExist:
+                    continue
+            
+            messages.success(
+                request, 
+                f"Successfully created {success_count} course assignments."
+            )
+            
+    except Exception as e:
+        messages.error(request, f"Error during bulk assignment: {str(e)}")
+    
+    return redirect('organization_detail', organization_id=organization.id)
+
+
+@login_required
+@user_passes_test(is_admin)
+def toggle_organization_status(request, organization_id):
+    """View to toggle organization active status"""
+    
+    organization = get_object_or_404(Organization, id=organization_id)
+    organization.is_active = not organization.is_active
+    organization.save()
+    
+    status = "activated" if organization.is_active else "deactivated"
+    messages.success(request, f"Organization '{organization.name}' has been {status}.")
+    
+    return redirect('organization_list')
+
+
+# AJAX Views for dynamic form management
+
+@login_required
+@user_passes_test(is_admin)
+def get_student_courses_ajax(request, student_id):
+    """AJAX view to get courses assigned to a specific student"""
+    
+    try:
+        student = User.objects.get(id=student_id, user_type='student')
+        assignments = StudentCourseAssignment.objects.filter(
+            student=student, is_active=True
+        ).select_related('course')
+        
+        courses_data = [
+            {
+                'id': assignment.course.id,
+                'title': assignment.course.title,
+                'assigned_date': assignment.assigned_date.strftime('%Y-%m-%d')
+            }
+            for assignment in assignments
+        ]
+        
+        return JsonResponse({'courses': courses_data})
+        
+    except User.DoesNotExist:
+        return JsonResponse({'error': 'Student not found'}, status=404)
+
+
+@login_required
+@user_passes_test(is_admin)
+def validate_student_email_ajax(request):
+    """AJAX view to validate if student email is available"""
+    
+    email = request.GET.get('email', '')
+    student_id = request.GET.get('student_id', '')  # For updates
+    
+    if not email:
+        return JsonResponse({'available': False, 'message': 'Email is required'})
+    
+    # Check if email exists for a different user
+    existing_user = User.objects.filter(email=email)
+    if student_id:
+        existing_user = existing_user.exclude(id=student_id)
+    
+    if existing_user.exists():
+        return JsonResponse({
+            'available': False, 
+            'message': 'This email is already registered'
+        })
+    
+    return JsonResponse({'available': True, 'message': 'Email is available'})
+
+
+# Enhanced middleware to check organization student access
+
+def check_organization_student_access(user, course=None, placement_test=False):
+    """Helper function to check if organization student has free access"""
+    
+    if not hasattr(user, 'student_profile') or not user.student_profile.organization:
+        return False
+    
+    organization = user.student_profile.organization
+    
+    # Check if organization subscription is active
+    if not organization.is_subscription_active:
+        return False
+    
+    # For placement test access
+    if placement_test:
+        return user.student_profile.has_free_access
+    
+    # For course access
+    if course:
+        return StudentCourseAssignment.objects.filter(
+            student=user,
+            course=course,
+            organization=organization,
+            is_active=True
+        ).exists()
+    
+    return user.student_profile.has_free_access
+
+
+# Views for students to access their organization benefits
+
+@login_required
+def student_organization_dashboard(request):
+    """Dashboard view for organization students to see their benefits"""
+    
+    if not hasattr(request.user, 'student_profile') or not request.user.student_profile.organization:
+        messages.error(request, "You are not part of an organization.")
+        return redirect('student_dashboard')
+    
+    student_profile = request.user.student_profile
+    organization = student_profile.organization
+    
+    # Get assigned courses
+    course_assignments = StudentCourseAssignment.objects.filter(
+        student=request.user,
+        organization=organization,
+        is_active=True
+    ).select_related('course')
+    
+    # Check placement test access
+    placement_test_access = CourseApproval.objects.filter(
+        student=request.user,
+        is_placement_test_paid=True
+    ).exists()
+    
+    # Get course progress if any
+    from courses.models import CourseProgress
+    course_progress = CourseProgress.objects.filter(
+        user=request.user
+    ).select_related('course')
+    
+    context = {
+        'organization': organization,
+        'student_profile': student_profile,
+        'course_assignments': course_assignments,
+        'placement_test_access': placement_test_access,
+        'course_progress': course_progress,
+        'has_free_access': student_profile.has_free_access,
+        'title': f'My Organization: {organization.name}'
+    }
+    
+    return render(request, 'accounts/student_organization_dashboard.html', context)
+
+@login_required
+@user_passes_test(is_admin)
+def get_student_data_ajax(request, student_id):
+    """AJAX view to get student data for editing - handles both User ID and StudentProfile ID"""
+    try:
+        # First try to get by StudentProfile ID
+        try:
+            student_profile = StudentProfile.objects.get(id=student_id)
+        except StudentProfile.DoesNotExist:
+            # If not found, try to get by User ID (in case student_id is actually user.id)
+            try:
+                user = User.objects.get(id=student_id, user_type='student')
+                student_profile = user.student_profile
+            except (User.DoesNotExist, AttributeError):
+                return JsonResponse({'error': 'Student not found'}, status=404)
+        
+        # Build response data with safe field access
+        data = {
+            'id': student_profile.id,
+            'user_id': student_profile.user.id,
+            'first_name': student_profile.user.first_name,
+            'last_name': student_profile.user.last_name,
+            'email': student_profile.user.email,
+            'student_id': student_profile.student_id or '',
+            'proficiency_level': student_profile.proficiency_level or '',
+            'assigned_teacher': student_profile.assigned_teacher.id if student_profile.assigned_teacher else None,
+            'organization': student_profile.organization.id if hasattr(student_profile, 'organization') and student_profile.organization else None,
+            'courses': [],  # Will be populated below
+        }
+        
+        # Add enhanced fields if they exist
+        if hasattr(student_profile, 'has_free_access'):
+            data['has_free_access'] = student_profile.has_free_access
+        if hasattr(student_profile, 'is_active'):
+            data['is_active'] = student_profile.is_active
+        if hasattr(student_profile, 'enrollment_date'):
+            data['enrollment_date'] = student_profile.enrollment_date.isoformat() if student_profile.enrollment_date else None
+            
+        # Get course assignments if StudentCourseAssignment model exists
+        try:
+            from .models import StudentCourseAssignment
+            course_assignments = StudentCourseAssignment.objects.filter(
+                student=student_profile.user, is_active=True
+            ).select_related('course')
+            data['courses'] = [
+                {
+                    'id': assignment.course.id,
+                    'title': assignment.course.title,
+                    'assigned_date': assignment.assigned_date.isoformat()
+                }
+                for assignment in course_assignments
+            ]
+        except (ImportError, AttributeError):
+            # StudentCourseAssignment model doesn't exist yet
+            data['courses'] = []
+        
+        return JsonResponse(data)
+        
+    except Exception as e:
+        # Log the error for debugging
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.error(f"Error in get_student_data_ajax: {str(e)}")
+        
+        return JsonResponse({
+            'error': 'Error loading student data',
+            'details': str(e) if request.user.is_superuser else 'Please try again'
+        }, status=500)
+    
+@login_required
+@user_passes_test(is_admin)
+def update_payment_settings(request):
+    """Update payment settings from admin dashboard"""
+    from courses.models import PaymentSettings
+    
+    if request.method == 'POST':
+        # Get or create payment settings
+        payment_settings = PaymentSettings.get_settings()
+        
+        # Update fields from form
+        payment_settings.payment_title = request.POST.get('payment_title', 'Payment Instructions')
+        payment_settings.reference_format = request.POST.get('reference_format', 'Your full name + Course title')
+        payment_settings.mtn_momo_code = request.POST.get('mtn_momo_code', '*182*8*1#')
+        payment_settings.mtn_momo_name = request.POST.get('mtn_momo_name', 'E-Learning Platform')
+        
+        # Save the settings
+        payment_settings.save()
+        
+        messages.success(request, 'Payment settings updated successfully!')
+        return redirect('admin_dashboard')
+    
+    # If not POST, redirect back to admin dashboard
+    return redirect('admin_dashboard')

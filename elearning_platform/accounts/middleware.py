@@ -11,6 +11,10 @@ from django.conf import settings
 from datetime import timedelta
 import logging
 
+from courses.views import HAS_ORGANIZATION_MODELS
+from .models import StudentProfile, Organization, StudentCourseAssignment, CourseApproval
+
+
 logger = logging.getLogger(__name__)
 
 
@@ -273,3 +277,187 @@ class SessionWarningMiddleware:
                     'show_warning': False,
                     'time_remaining': int(time_until_logout)
                 }
+
+class OrganizationAccessMiddleware:
+    """
+    Middleware to handle organization student access to placement tests and courses
+    This middleware ensures organization students bypass payment requirements
+    """
+    
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        return response
+
+    def process_view(self, request, view_func, view_args, view_kwargs):
+        """
+        Process view to check organization student access before the view is called
+        """
+        # Skip if organization models are not available
+        if not HAS_ORGANIZATION_MODELS:
+            return None
+            
+        # Skip if user is not authenticated
+        if not request.user.is_authenticated:
+            return None
+
+        # Skip for admin and teacher users
+        if request.user.is_staff or getattr(request.user, 'user_type', '') in ['teacher', 'admin']:
+            return None
+
+        # Only process for students
+        if not hasattr(request.user, 'student_profile'):
+            return None
+
+        # Check if this is a course-related request that needs organization handling
+        if self.is_course_related_request(request):
+            return self.handle_organization_access(request, view_kwargs)
+
+        return None
+
+    def is_course_related_request(self, request):
+        """Check if the request is for course-related content"""
+        if not request.resolver_match:
+            return False
+            
+        url_name = request.resolver_match.url_name
+        
+        # Define URL patterns that require course access checking
+        course_related_patterns = [
+            'course_enroll',
+            'course_payment', 
+            'student_course_dashboard',
+            'take_placement_test',
+            'start_quiz',
+            'take_quiz',
+            'student_assignments',
+            'assignment_detail',
+            'course_materials',
+        ]
+        
+        return url_name in course_related_patterns
+
+    def handle_organization_access(self, request, view_kwargs):
+        """Handle access for organization students"""
+        try:
+            student_profile = request.user.student_profile
+            
+            # If student is not part of an organization, proceed normally
+            if not student_profile.organization:
+                return None
+
+            organization = student_profile.organization
+
+            # Check if organization subscription is active
+            if not organization.is_subscription_active:
+                messages.error(
+                    request, 
+                    "Your organization's subscription has expired. Please contact your administrator."
+                )
+                return redirect('student_dashboard')
+
+            # Handle specific course access
+            return self.check_course_access(request, student_profile, view_kwargs)
+
+        except Exception as e:
+            # Log error but don't break the request
+            logger.error(f"Error in organization access middleware: {str(e)}")
+            return None
+
+    def check_course_access(self, request, student_profile, view_kwargs):
+        """Check and ensure proper course access for organization students"""
+        
+        # Get course from view kwargs
+        course = self.get_course_from_kwargs(view_kwargs)
+        if not course:
+            return None
+
+        organization = student_profile.organization
+        url_name = request.resolver_match.url_name
+
+        # Check if student is assigned to this course through organization
+        has_assignment = StudentCourseAssignment.objects.filter(
+            student=request.user,
+            course=course,
+            organization=organization,
+            is_active=True
+        ).exists()
+
+        if not has_assignment:
+            # Student is not assigned to this course
+            if url_name in ['course_enroll', 'course_payment']:
+                messages.error(
+                    request, 
+                    f"You are not assigned to the course '{course.title}'. Please contact your administrator."
+                )
+                return redirect('student_dashboard')
+            return None
+
+        # Student has assignment - ensure proper access
+        self.ensure_course_approval(request.user, course, organization)
+
+        # Redirect enrollment/payment requests directly to course dashboard
+        if url_name in ['course_enroll', 'course_payment']:
+            messages.success(
+                request, 
+                f'You have access to {course.title} through your organization.'
+            )
+            return redirect('student_course_dashboard', slug=course.slug)
+
+        return None
+
+    def get_course_from_kwargs(self, view_kwargs):
+        """Extract course from view kwargs"""
+        from courses.models import Course
+        
+        try:
+            # Try different ways to get the course
+            if 'course_id' in view_kwargs:
+                return Course.objects.get(id=view_kwargs['course_id'])
+            elif 'slug' in view_kwargs:
+                return Course.objects.get(slug=view_kwargs['slug'])
+            elif 'quiz_id' in view_kwargs:
+                # For quiz-related views, get course through quiz
+                from quizzes.models import Quiz
+                quiz = Quiz.objects.get(id=view_kwargs['quiz_id'])
+                return quiz.course
+            elif 'assignment_id' in view_kwargs:
+                # For assignment-related views, get course through assignment
+                from courses.models import Assignment
+                assignment = Assignment.objects.get(id=view_kwargs['assignment_id'])
+                return assignment.course
+        except Exception:
+            pass
+        
+        return None
+
+    def ensure_course_approval(self, user, course, organization):
+        """Ensure CourseApproval exists for organization students"""
+        
+        # Create or get course approval for organization students
+        approval, created = CourseApproval.objects.get_or_create(
+            student=user,
+            course=course,
+            defaults={
+                'is_placement_test_paid': True,
+                'approved_by': None,
+                'payment_amount': 0.00,
+                'payment_reference': f'ORG_{organization.id}_COURSE_{course.id}_FREE',
+                'is_organization_student': True
+            }
+        )
+        
+        # Also ensure placement test approval exists
+        placement_approval, created = CourseApproval.objects.get_or_create(
+            student=user,
+            course=None,  # Placement test
+            defaults={
+                'is_placement_test_paid': True,
+                'approved_by': None,
+                'payment_amount': 0.00,
+                'payment_reference': f'ORG_{organization.id}_PLACEMENT_FREE',
+                'is_organization_student': True
+            }
+        )

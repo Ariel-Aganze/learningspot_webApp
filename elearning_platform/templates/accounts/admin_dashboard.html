@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load subscription_filters %}
 
 {% block title %}Admin Dashboard - E-Learning Platform{% endblock %}
 
@@ -56,6 +57,16 @@
                 <button class="nav-link" id="user-management-tab" data-bs-toggle="pill" data-bs-target="#user-management" type="button" role="tab">User Management</button>
             </li>
             <li class="nav-item" role="presentation">
+                <button class="nav-link" id="courses-tab" data-bs-toggle="pill" data-bs-target="#courses" type="button" role="tab">
+                    <i class="fas fa-graduation-cap"></i> Course Management
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="payment-settings-tab" data-bs-toggle="pill" data-bs-target="#payment-settings" type="button" role="tab">
+                    <i class="fas fa-credit-card"></i> Payment Settings
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
                 <button class="nav-link" id="students-tab" data-bs-toggle="pill" data-bs-target="#students" type="button" role="tab">Students</button>
             </li>
             <li class="nav-item" role="presentation">
@@ -70,6 +81,14 @@
             <li class="nav-item" role="presentation">
                 <button class="nav-link" id="materials-tab" data-bs-toggle="pill" data-bs-target="#materials" type="button" role="tab">Learning Materials</button>
             </li>
+            <li class="nav-item" role="presentation">
+    <button class="nav-link" id="subscriptions-tab" data-bs-toggle="pill" data-bs-target="#subscriptions" type="button" role="tab">
+        <i class="fas fa-credit-card"></i> Subscription Management
+        {% if admin_pending_payments > 0 %}
+            <span class="badge bg-warning">{{ admin_pending_payments }}</span>
+        {% endif %}
+    </button>
+</li>
         </ul>
 
         <div class="tab-content" id="adminTabContent">
@@ -87,7 +106,7 @@
                                         <tr>
                                             <th>Student</th>
                                             <th>Course</th>
-                                            <th>Amount</th>
+                                            <!-- <th>Amount</th> -->
                                             <th>Submitted</th>
                                             <th>Proof</th>
                                             <th>Actions</th>
@@ -103,7 +122,7 @@
                                                 </div>
                                             </td>
                                             <td>{{ payment.course.title }}</td>
-                                            <td>${{ payment.amount }}</td>
+                                            <!-- <td>${{ payment.amount }}</td> -->
                                             <td>{{ payment.submitted_at|date:"M d, Y H:i" }}</td>
                                             <td>
                                                 {% if payment.proof_image %}
@@ -284,6 +303,278 @@
                 </div>
             </div>
 
+            <!-- NEW: Course Management Tab -->
+            <div class="tab-pane fade" id="courses" role="tabpanel">
+                <div class="card">
+                    <div class="card-header bg-white text-dark d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <i class="fas fa-graduation-cap"></i> Course Management
+                        </h5>
+                        <a href="{% url 'course_create' %}" class="btn btn-light btn-sm">
+                            <i class="fas fa-plus"></i> Create New Course
+                        </a>
+                    </div>
+                    <div class="card-body">
+                        <!-- Course Statistics -->
+                        <div class="course-stats">
+                            <div class="row">
+                                <div class="col-md-3">
+                                    <div class="stat-card">
+                                        <h3 class="mb-1">{{ all_courses.count }}</h3>
+                                        <small>Total Courses</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="stat-card">
+                                        <h3 class="mb-1">{{ active_courses_count }}</h3>
+                                        <small>Active Courses</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="stat-card">
+                                        <h3 class="mb-1">{{ inactive_courses_count }}</h3>
+                                        <small>Inactive Courses</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="stat-card">
+                                        <h3 class="mb-1">{{ total_enrollments }}</h3>
+                                        <small>Total Enrollments</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Course Filters -->
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <div class="btn-group" role="group">
+                                    <button type="button" class="btn btn-outline-primary active" onclick="filterCourses('all')">
+                                        All Courses
+                                    </button>
+                                    <button type="button" class="btn btn-outline-success" onclick="filterCourses('active')">
+                                        Active Only
+                                    </button>
+                                    <button type="button" class="btn btn-outline-warning" onclick="filterCourses('inactive')">
+                                        Inactive Only
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="input-group">
+                                    <input type="text" class="form-control" id="courseSearch" placeholder="Search courses...">
+                                    <button class="btn btn-outline-secondary" type="button">
+                                        <i class="fas fa-search"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Courses Table -->
+                        {% if all_courses %}
+                        <div class="table-responsive">
+                            <table class="table table-hover" id="coursesTable">
+                                <thead>
+                                    <tr>
+                                        <th>Course Title</th>
+                                        <th>Status</th>
+                                        <th>Enrolled Students</th>
+                                        <th>Registration Price</th>
+                                        <th>Created</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for course in all_courses %}
+                                    <tr class="course-row" data-status="{% if course.is_active %}active{% else %}inactive{% endif %}">
+                                        <td>
+                                            <div>
+                                                <strong>{{ course.title }}</strong>
+                                                <br><small class="text-muted">{{ course.slug }}</small>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            {% if course.is_active %}
+                                                <span class="badge bg-success">Active</span>
+                                            {% else %}
+                                                <span class="badge bg-warning">Inactive</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-info">{{ course.enrolled_count|default:0 }}</span>
+                                        </td>
+                                        <td>RWF{{ course.placement_test_price|default:0 }}</td>
+                                        <td>{{ course.created_at|date:"M d, Y" }}</td>
+                                        <td>
+                                            <div class="btn-group" role="group">
+                                                <!-- View/Manage Course -->
+                                                <a href="{% url 'course_admin_detail' course.slug %}" 
+                                                   class="btn btn-sm btn-outline-primary" 
+                                                   title="Manage Course">
+                                                    <i class="fas fa-cog"></i>
+                                                </a>
+                                                
+                                                <!-- Edit Course -->
+                                                <a href="{% url 'course_update' course.id %}" 
+                                                   class="btn btn-sm btn-outline-warning" 
+                                                   title="Edit Course">
+                                                    <i class="fas fa-edit"></i>
+                                                </a>
+                                                
+                                                <!-- Toggle Status -->
+                                                <form method="post" action="{% url 'toggle_course_status' course.id %}" class="d-inline">
+                                                    {% csrf_token %}
+                                                    <button type="submit" 
+                                                            class="btn btn-sm btn-outline-{% if course.is_active %}danger{% else %}success{% endif %}"
+                                                            title="{% if course.is_active %}Deactivate{% else %}Activate{% endif %} Course"
+                                                            onclick="return confirm('Are you sure you want to {% if course.is_active %}deactivate{% else %}activate{% endif %} this course?')">
+                                                        {% if course.is_active %}
+                                                            <i class="fas fa-pause"></i>
+                                                        {% else %}
+                                                            <i class="fas fa-play"></i>
+                                                        {% endif %}
+                                                    </button>
+                                                </form>
+                                                
+                                                <!-- View Public Page (only if active) -->
+                                                {% if course.is_active %}
+                                                <a href="{% url 'course_detail' course.slug %}" 
+                                                   class="btn btn-sm btn-outline-info" 
+                                                   title="View Public Page" 
+                                                   target="_blank">
+                                                    <i class="fas fa-external-link-alt"></i>
+                                                </a>
+                                                {% endif %}
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <div class="alert alert-info">
+                            <h5>No Courses Found</h5>
+                            <p class="mb-0">You haven't created any courses yet.</p>
+                            <a href="{% url 'course_create' %}" class="btn btn-primary mt-2">
+                                <i class="fas fa-plus"></i> Create Your First Course
+                            </a>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Payment Settings Tab Content to add to admin_dashboard.html -->
+<div class="tab-pane fade" id="payment-settings" role="tabpanel">
+    <div class="card">
+        <div class="card-header bg-success text-white">
+            <h5 class="mb-0">
+                <i class="fas fa-credit-card"></i> Payment Settings
+            </h5>
+        </div>
+        <div class="card-body">
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+
+            <form method="post" action="{% url 'update_payment_settings' %}">
+                {% csrf_token %}
+                
+                <!-- Basic Settings -->
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h6 class="mb-0">Basic Payment Information</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label for="payment_title" class="form-label">Payment Instructions Title</label>
+                            <input type="text" class="form-control" id="payment_title" name="payment_title" 
+                                   value="{{ payment_settings.payment_title|default:'Payment Instructions' }}" 
+                                   placeholder="e.g., Payment Instructions">
+                            <div class="form-text">This title will appear at the top of payment instructions.</div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="reference_format" class="form-label">Payment Reference Format</label>
+                            <input type="text" class="form-control" id="reference_format" name="reference_format" 
+                                   value="{{ payment_settings.reference_format|default:'Your full name + Course title' }}" 
+                                   placeholder="e.g., Your full name + Course title">
+                            <div class="form-text">Instructions for students on how to format their payment reference.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MTN Mobile Money Settings -->
+                <div class="card mb-4">
+                    <div class="card-header bg-warning">
+                        <h6 class="mb-0">MTN Mobile Money Details</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="mtn_momo_code" class="form-label">MTN Mobile Money Code/Number</label>
+                                    <input type="text" class="form-control" id="mtn_momo_code" name="mtn_momo_code" 
+                                           value="{{ payment_settings.mtn_momo_code|default:'*182*8*1#' }}" 
+                                           placeholder="e.g., *182*8*1# or phone number">
+                                    <div class="form-text">USSD code or phone number for MTN Mobile Money payments.</div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="mtn_momo_name" class="form-label">Account Name</label>
+                                    <input type="text" class="form-control" id="mtn_momo_name" name="mtn_momo_name" 
+                                           value="{{ payment_settings.mtn_momo_name|default:'E-Learning Platform' }}" 
+                                           placeholder="e.g., E-Learning Platform">
+                                    <div class="form-text">Name registered with MTN Mobile Money account.</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Preview Section -->
+                <div class="card mb-4">
+                    <div class="card-header bg-info text-white">
+                        <h6 class="mb-0">Preview - How Students Will See Payment Instructions</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="border p-3 bg-light">
+                            <h6 id="preview-title">{{ payment_settings.payment_title|default:'Payment Instructions' }}</h6>
+                            <p>To proceed with the placement test for <strong>[Course Name]</strong>, please complete the payment of <strong>RWF[Amount]</strong> using the method below:</p>
+                            <hr>
+                            
+                            <div class="mb-0">
+                                <p class="mb-0">
+                                    <strong>MTN Mobile Money:</strong><br>
+                                    Code/Number: <span id="preview-momo-code">{{ payment_settings.mtn_momo_code|default:'*182*8*1#' }}</span><br>
+                                    Name: <span id="preview-momo-name">{{ payment_settings.mtn_momo_name|default:'E-Learning Platform' }}</span><br>
+                                    Reference: <span id="preview-reference">{{ payment_settings.reference_format|default:'Your full name + Course title' }}</span>
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="text-center">
+                    <button type="submit" class="btn btn-success">
+                        <i class="fas fa-save"></i> Save Payment Settings
+                    </button>
+                    <button type="button" class="btn btn-secondary" onclick="resetForm()">
+                        <i class="fas fa-undo"></i> Reset to Defaults
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
             <!-- Students Tab -->
             <div class="tab-pane fade" id="students" role="tabpanel">
                 <div class="card shadow">
@@ -339,7 +630,7 @@
                                         <td>
                                             <div class="btn-group btn-group-sm">
                                                 <a href="{% url 'assign_teacher' student.id %}" class="btn btn-outline-primary">Assign Teacher</a>
-                                                <a href="{% url 'set_course_periods' student.id %}" class="btn btn-outline-info">Set Periods</a>
+                                                <!-- <a href="{% url 'set_course_periods' student.id %}" class="btn btn-outline-info">Set Periods</a> -->
                                                 <form method="post" action="{% url 'toggle_user_status' student.id %}" style="display: inline;">
                                                     {% csrf_token %}
                                                     {% if student.is_active %}
@@ -501,114 +792,290 @@
                 </div>
             </div>
             
-            <!-- Organizations Tab -->
-            <div class="tab-pane fade" id="organizations" role="tabpanel">
-                <div class="card shadow">
-                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                        <h5 class="mb-0">Organization Management</h5>
-                        <a href="{% url 'create_organization' %}" class="btn btn-sm btn-primary">Add New Organization</a>
-                    </div>
-                    <div class="card-body">
-                        {% if organizations %}
-                        <div class="table-responsive">
-                            <table class="table">
-                                <thead>
-                                    <tr>
-                                        <th>Company Name</th>
-                                        <th>Contact Person</th>
-                                        <th>Email</th>
-                                        <th>Phone</th>
-                                        <th>Subscription Period</th>
-                                        <th>Status</th>
-                                        <th>Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {% for org in organizations %}
-                                    <tr>
-                                        <td>
-                                            <strong>{{ org.company_name }}</strong>
-                                            <br><small class="text-muted">{{ org.number_of_trainees }} trainees</small>
-                                        </td>
-                                        <td>{{ org.contact_person }}</td>
-                                        <td>{{ org.email }}</td>
-                                        <td>{{ org.phone_number|default:"Not provided" }}</td>
-                                        <td>
-                                            {% if org.start_date and org.end_date %}
-                                                {{ org.start_date|date:"M d, Y" }} - {{ org.end_date|date:"M d, Y" }}
+           <!-- Enhanced Organizations Tab -->
+<div class="tab-pane fade" id="organizations" role="tabpanel">
+    <div class="card shadow">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Organization Management</h5>
+            <div class="btn-group">
+                <!-- <a href="{% url 'create_organization' %}" class="btn btn-sm btn-outline-primary">
+                    <i class="fas fa-plus"></i> Add Organization
+                </a> -->
+                <a href="{% url 'create_organization_with_students' %}" class="btn btn-sm btn-primary">
+                    <i class="fas fa-users"></i> Create with Students
+                </a>
+            </div>
+        </div>
+        <div class="card-body">
+            {% if organizations %}
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Organization</th>
+                            <th>Contact Info</th>
+                            <th>Students</th>
+                            <th>Subscription Period</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for org in organizations %}
+                        <tr>
+                            <td>
+                                <div>
+                                    <strong>{{ org.name }}</strong>
+                                    {% if org.contact_position %}
+                                        <br><small class="text-muted">{{ org.contact_position }}</small>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td>
+                                <div>
+                                    <strong>{{ org.contact_person }}</strong>
+                                    <br><small class="text-muted">{{ org.contact_email }}</small>
+                                    {% if org.contact_phone %}
+                                        <br><small class="text-muted">{{ org.contact_phone }}</small>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <span class="badge bg-info me-2">
+                                        {% if org.get_active_students_count %}
+                                            {{ org.get_active_students_count }}
+                                        {% else %}
+                                            {{ org.students.count|default:0 }}
+                                        {% endif %}
+                                    </span>
+                                    <small class="text-muted">
+                                        {% if org.number_of_students %}
+                                            / {{ org.number_of_students }} expected
+                                        {% else %}
+                                            students
+                                        {% endif %}
+                                    </small>
+                                </div>
+                            </td>
+                            <td>
+                                {% if org.start_date and org.end_date %}
+                                    <div>
+                                        <small class="text-muted">From:</small> {{ org.start_date|date:"M d, Y" }}
+                                        <br><small class="text-muted">To:</small> {{ org.end_date|date:"M d, Y" }}
+                                        <br>
+                                        {% if org.is_subscription_active %}
+                                            <span class="badge bg-success">Active Period</span>
+                                        {% else %}
+                                            <span class="badge bg-warning">Expired/Inactive</span>
+                                        {% endif %}
+                                    </div>
+                                {% else %}
+                                    <span class="text-muted">Not set</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="badge {% if org.is_active %}bg-success{% else %}bg-secondary{% endif %}">
+                                    {% if org.is_active %}Active{% else %}Inactive{% endif %}
+                                </span>
+                            </td>
+                            <td>
+                                <div class="btn-group btn-group-sm" role="group">
+                                    <!-- View Details -->
+                                    <a href="{% url 'organization_detail' org.id %}" 
+                                       class="btn btn-outline-info" 
+                                       title="View Details">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                    
+                                    <!-- Edit Organization -->
+                                    <a href="{% url 'update_organization' org.id %}" 
+                                       class="btn btn-outline-primary" 
+                                       title="Edit Organization">
+                                        <i class="fas fa-edit"></i>
+                                    </a>
+                                    
+                                    <!-- Manage Students -->
+                                    <a href="{% url 'update_organization_with_students' org.id %}" 
+                                       class="btn btn-outline-success" 
+                                       title="Manage Students">
+                                        <i class="fas fa-users"></i>
+                                    </a>
+                                    
+                                    <!-- Set Period -->
+                                    <a href="{% url 'set_organization_period' org.id %}" 
+                                       class="btn btn-outline-warning" 
+                                       title="Set Period">
+                                        <i class="fas fa-calendar"></i>
+                                    </a>
+                                    
+                                    <!-- Toggle Status -->
+                                    <div class="btn-group">
+                                        <button type="button" class="btn btn-outline-secondary dropdown-toggle" 
+                                                data-bs-toggle="dropdown" title="More Actions">
+                                            <i class="fas fa-ellipsis-h"></i>
+                                        </button>
+                                        <ul class="dropdown-menu">
+                                            {% if org.is_active %}
+                                                <li>
+                                                    <form method="post" action="{% url 'toggle_organization_status' org.id %}" class="dropdown-item-form">
+                                                        {% csrf_token %}
+                                                        <button type="submit" class="dropdown-item text-warning" 
+                                                                onclick="return confirm('Deactivate {{ org.name }}?')">
+                                                            <i class="fas fa-pause"></i> Deactivate
+                                                        </button>
+                                                    </form>
+                                                </li>
                                             {% else %}
-                                                <span class="text-muted">Not set</span>
+                                                <li>
+                                                    <form method="post" action="{% url 'toggle_organization_status' org.id %}" class="dropdown-item-form">
+                                                        {% csrf_token %}
+                                                        <button type="submit" class="dropdown-item text-success" 
+                                                                onclick="return confirm('Activate {{ org.name }}?')">
+                                                            <i class="fas fa-play"></i> Activate
+                                                        </button>
+                                                    </form>
+                                                </li>
                                             {% endif %}
-                                        </td>
-                                        <td>
-                                            <span class="badge {% if org.is_active %}bg-success{% else %}bg-secondary{% endif %}">
-                                                {% if org.is_active %}Active{% else %}Inactive{% endif %}
-                                            </span>
-                                        </td>
-                                        <td>
-                                            <div class="btn-group btn-group-sm">
-                                                <a href="{% url 'update_organization' org.id %}" class="btn btn-outline-primary">Edit</a>
-                                                <a href="{% url 'set_organization_period' org.id %}" class="btn btn-outline-info">Set Period</a>
-                                                <form method="post" action="{% url 'toggle_user_status' org.id %}" style="display: inline;">
-                                                    {% csrf_token %}
-                                                    {% if org.is_active %}
-                                                        <button type="submit" class="btn btn-outline-warning btn-sm" onclick="return confirm('Deactivate this organization?')">Deactivate</button>
-                                                    {% else %}
-                                                        <button type="submit" class="btn btn-outline-success btn-sm" onclick="return confirm('Activate this organization?')">Activate</button>
-                                                    {% endif %}
-                                                </form>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
+                                            <li><hr class="dropdown-divider"></li>
+                                            <li>
+                                                <a class="dropdown-item text-info" href="{% url 'organization_detail' org.id %}">
+                                                    <i class="fas fa-chart-bar"></i> View Statistics
+                                                </a>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            
+            <!-- Enhanced Statistics Summary -->
+            <div class="row mt-4">
+                <div class="col-md-3">
+                    <div class="card text-center border-primary">
+                        <div class="card-body">
+                            <h5 class="card-title text-primary">{{ organizations|length }}</h5>
+                            <p class="card-text small">Total Organizations</p>
                         </div>
-                        
-                        <!-- Pagination for Organizations -->
-                        {% if organizations.has_other_pages %}
-                        <nav aria-label="Organizations pagination">
-                            <ul class="pagination justify-content-center">
-                                {% if organizations.has_previous %}
-                                <li class="page-item">
-                                    <a class="page-link" href="?organizations_page={{ organizations.previous_page_number }}#organizations" tabindex="-1">Previous</a>
-                                </li>
-                                {% else %}
-                                <li class="page-item disabled">
-                                    <span class="page-link">Previous</span>
-                                </li>
-                                {% endif %}
-                                
-                                {% for i in organizations.paginator.page_range %}
-                                {% if organizations.number == i %}
-                                <li class="page-item active">
-                                    <span class="page-link">{{ i }}</span>
-                                </li>
-                                {% else %}
-                                <li class="page-item">
-                                    <a class="page-link" href="?organizations_page={{ i }}#organizations">{{ i }}</a>
-                                </li>
-                                {% endif %}
-                                {% endfor %}
-                                
-                                {% if organizations.has_next %}
-                                <li class="page-item">
-                                    <a class="page-link" href="?organizations_page={{ organizations.next_page_number }}#organizations">Next</a>
-                                </li>
-                                {% else %}
-                                <li class="page-item disabled">
-                                    <span class="page-link">Next</span>
-                                </li>
-                                {% endif %}
-                            </ul>
-                        </nav>
-                        {% endif %}
-                        {% else %}
-                        <div class="alert alert-info">No organizations registered yet.</div>
-                        {% endif %}
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card text-center border-success">
+                        <div class="card-body">
+                            <h5 class="card-title text-success">
+                                {% with active_orgs=organizations|length %}0{% endwith %}
+                            </h5>
+                            <p class="card-text small">Active Subscriptions</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card text-center border-info">
+                        <div class="card-body">
+                            <h5 class="card-title text-info">
+                                {% with total_students=0 %}
+                                    {% for org in organizations %}
+                                        {% with total_students=total_students|add:org.students.count %}{% endwith %}
+                                    {% endfor %}
+                                    {{ total_students }}
+                                {% endwith %}
+                            </h5>
+                            <p class="card-text small">Total Students</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card text-center border-warning">
+                        <div class="card-body">
+                            <h5 class="card-title text-warning">0</h5>
+                            <p class="card-text small">Pending Approvals</p>
+                        </div>
                     </div>
                 </div>
             </div>
+            
+            <!-- Pagination for Organizations -->
+            {% if organizations.has_other_pages %}
+            <nav aria-label="Organizations pagination" class="mt-4">
+                <ul class="pagination justify-content-center">
+                    {% if organizations.has_previous %}
+                    <li class="page-item">
+                        <a class="page-link" href="?organizations_page={{ organizations.previous_page_number }}#organizations">
+                            <i class="fas fa-chevron-left"></i> Previous
+                        </a>
+                    </li>
+                    {% else %}
+                    <li class="page-item disabled">
+                        <span class="page-link"><i class="fas fa-chevron-left"></i> Previous</span>
+                    </li>
+                    {% endif %}
+                    
+                    {% for i in organizations.paginator.page_range %}
+                    {% if organizations.number == i %}
+                    <li class="page-item active">
+                        <span class="page-link">{{ i }}</span>
+                    </li>
+                    {% else %}
+                    <li class="page-item">
+                        <a class="page-link" href="?organizations_page={{ i }}#organizations">{{ i }}</a>
+                    </li>
+                    {% endif %}
+                    {% endfor %}
+                    
+                    {% if organizations.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" href="?organizations_page={{ organizations.next_page_number }}#organizations">
+                            Next <i class="fas fa-chevron-right"></i>
+                        </a>
+                    </li>
+                    {% else %}
+                    <li class="page-item disabled">
+                        <span class="page-link">Next <i class="fas fa-chevron-right"></i></span>
+                    </li>
+                    {% endif %}
+                </ul>
+            </nav>
+            {% endif %}
+            
+            {% else %}
+            <div class="text-center py-5">
+                <div class="mb-4">
+                    <i class="fas fa-building fa-4x text-muted"></i>
+                </div>
+                <h5 class="text-muted">No Organizations Yet</h5>
+                <p class="text-muted">Start by creating your first organization.</p>
+                <div class="mt-3">
+                    <a href="{% url 'create_organization' %}" class="btn btn-outline-primary me-2">
+                        <i class="fas fa-plus"></i> Create Organization
+                    </a>
+                    <a href="{% url 'create_organization_with_students' %}" class="btn btn-primary">
+                        <i class="fas fa-users"></i> Create with Students
+                    </a>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<style>
+.dropdown-item-form {
+    margin: 0;
+}
+.dropdown-item-form .dropdown-item {
+    border: none;
+    background: none;
+    width: 100%;
+    text-align: left;
+}
+.dropdown-item-form .dropdown-item:hover {
+    background-color: var(--bs-dropdown-link-hover-bg);
+}
+</style>
             
             <!-- Assignments Tab -->
             <div class="tab-pane fade" id="assignments" role="tabpanel">
@@ -672,6 +1139,192 @@
                 </div>
             </div>
             
+            <!-- Subscription tab -->
+
+            <div class="tab-pane fade" id="subscriptions" role="tabpanel">
+    <div class="row mb-4">
+        <!-- Quick Stats -->
+        <div class="col-md-3">
+            <div class="card bg-primary text-white">
+                <div class="card-body text-center">
+                    <h3>{{ subscription_stats.total_subscriptions|default:0 }}</h3>
+                    <small>Total Subscriptions</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-success text-white">
+                <div class="card-body text-center">
+                    <h3>{{ subscription_stats.active_subscriptions|default:0 }}</h3>
+                    <small>Active</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-warning text-white">
+                <div class="card-body text-center">
+                    <h3>{{ subscription_stats.pending_payments|default:0 }}</h3>
+                    <small>Pending Payments</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-info text-white">
+                <div class="card-body text-center">
+                    <h3>RWF{{ subscription_stats.monthly_revenue|default:0 }}</h3>
+                    <small>Monthly Revenue</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Subscription Management</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-3">
+                            <div class="d-grid">
+                                <a href="{% url 'subscriptions:verification_queue' %}" class="btn btn-warning">
+                                    <i class="fas fa-check-circle"></i> Payment Queue
+                                    {% if subscription_stats.pending_payments > 0 %}
+                                        <span class="badge bg-light text-dark">{{ subscription_stats.pending_payments }}</span>
+                                    {% endif %}
+                                </a>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="d-grid">
+                                <a href="{% url 'subscriptions:subscription_management' %}" class="btn btn-primary">
+                                    <i class="fas fa-users"></i> Manage All
+                                </a>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="d-grid">
+                                <a href="{% url 'subscriptions:admin_dashboard' %}" class="btn btn-info">
+                                    <i class="fas fa-chart-bar"></i> Full Dashboard
+                                </a>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="d-grid">
+                                <a href="{% url 'subscriptions:settings' %}" class="btn btn-secondary">
+                                    <i class="fas fa-cog"></i> Settings
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Activity -->
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Recent Payment Submissions</h5>
+                </div>
+                <div class="card-body">
+                    {% if recent_subscription_payments %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Student</th>
+                                        <th>Course</th>
+                                        <th>Amount</th>
+                                        <th>Status</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for payment in recent_subscription_payments %}
+                                    <tr>
+                                        <td>{{ payment.subscription.student.get_full_name|default:payment.subscription.student.username }}</td>
+                                        <td>{{ payment.subscription.course.title }}</td>
+                                        <td>RWF{{ payment.amount_due }}</td>
+                                        <td>
+                                            <span class="badge {{ payment.status|payment_status_badge }}">
+                                                {{ payment.get_status_display }}
+                                            </span>
+                                        </td>
+                                        <td>
+                                            {% if payment.status == 'pending' %}
+                                                <a href="{% url 'subscriptions:verify_payment' payment.id %}" class="btn btn-success btn-sm">Verify</a>
+                                            {% else %}
+                                                <span class="text-muted">{{ payment.verified_at|date:"M d" }}</span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="text-center">
+                            <a href="{% url 'subscriptions:verification_queue' %}" class="btn btn-outline-primary">View All Payments</a>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-4">
+                            <i class="fas fa-check-circle fa-2x text-success mb-2"></i>
+                            <p class="text-muted">No pending payment submissions</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">System Health</h5>
+                </div>
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>Active Subscriptions</span>
+                        <span class="badge bg-success">{{ subscription_stats.active_subscriptions|default:0 }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>Suspended</span>
+                        <span class="badge bg-danger">{{ subscription_stats.suspended_subscriptions|default:0 }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>Grace Period</span>
+                        <span class="badge bg-warning">{{ admin_grace_period_count|default:0 }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span>This Month Revenue</span>
+                        <span class="badge bg-info">RWF{{ subscription_stats.monthly_revenue|default:0 }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mt-3">
+                <div class="card-header">
+                    <h5 class="mb-0">Quick Actions</h5>
+                </div>
+                <div class="card-body">
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-outline-primary btn-sm" onclick="runSubscriptionCheck()">
+                            <i class="fas fa-sync"></i> Check Overdue Payments
+                        </button>
+                        <a href="{% url 'subscriptions:settings' %}" class="btn btn-outline-secondary btn-sm">
+                            <i class="fas fa-cog"></i> Subscription Settings
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
             <!-- Learning Materials Tab -->
             <div class="tab-pane fade" id="materials" role="tabpanel">
                 <div class="card shadow">
@@ -749,5 +1402,110 @@ $(document).ready(function() {
         localStorage.setItem('activeAdminTab', $(e.target).data('bs-target'));
     });
 });
+
+// Course filtering functionality
+function filterCourses(status) {
+    const rows = document.querySelectorAll('.course-row');
+    const buttons = document.querySelectorAll('.btn-group button');
+    
+    // Update button states
+    buttons.forEach(btn => btn.classList.remove('active'));
+    event.target.classList.add('active');
+    
+    // Filter rows
+    rows.forEach(row => {
+        const courseStatus = row.getAttribute('data-status');
+        if (status === 'all' || courseStatus === status) {
+            row.style.display = '';
+        } else {
+            row.style.display = 'none';
+        }
+    });
+}
+
+// Course search functionality
+document.getElementById('courseSearch').addEventListener('input', function() {
+    const searchTerm = this.value.toLowerCase();
+    const rows = document.querySelectorAll('.course-row');
+    
+    rows.forEach(row => {
+        const title = row.querySelector('strong').textContent.toLowerCase();
+        const slug = row.querySelector('small').textContent.toLowerCase();
+        
+        if (title.includes(searchTerm) || slug.includes(searchTerm)) {
+            row.style.display = '';
+        } else {
+            row.style.display = 'none';
+        }
+    });
+});
+
+// Real-time preview update
+document.addEventListener('DOMContentLoaded', function() {
+    const titleInput = document.getElementById('payment_title');
+    const momoCodeInput = document.getElementById('mtn_momo_code');
+    const momoNameInput = document.getElementById('mtn_momo_name');
+    const referenceInput = document.getElementById('reference_format');
+    
+    const previewTitle = document.getElementById('preview-title');
+    const previewMomoCode = document.getElementById('preview-momo-code');
+    const previewMomoName = document.getElementById('preview-momo-name');
+    const previewReference = document.getElementById('preview-reference');
+    
+    function updatePreview() {
+        previewTitle.textContent = titleInput.value || 'Payment Instructions';
+        previewMomoCode.textContent = momoCodeInput.value || '*182*8*1#';
+        previewMomoName.textContent = momoNameInput.value || 'E-Learning Platform';
+        previewReference.textContent = referenceInput.value || 'Your full name + Course title';
+    }
+    
+    titleInput.addEventListener('input', updatePreview);
+    momoCodeInput.addEventListener('input', updatePreview);
+    momoNameInput.addEventListener('input', updatePreview);
+    referenceInput.addEventListener('input', updatePreview);
+});
+
+function resetForm() {
+    if (confirm('Reset all fields to default values?')) {
+        document.getElementById('payment_title').value = 'Payment Instructions';
+        document.getElementById('mtn_momo_code').value = '*182*8*1#';
+        document.getElementById('mtn_momo_name').value = 'E-Learning Platform';
+        document.getElementById('reference_format').value = 'Your full name + Course title';
+        
+        // Update preview
+        document.getElementById('preview-title').textContent = 'Payment Instructions';
+        document.getElementById('preview-momo-code').textContent = '*182*8*1#';
+        document.getElementById('preview-momo-name').textContent = 'E-Learning Platform';
+        document.getElementById('preview-reference').textContent = 'Your full name + Course title';
+    }
+}
+
+function runSubscriptionCheck() {
+    if (confirm('This will check for overdue payments and send reminders. Continue?')) {
+        // You can implement an AJAX call to run the management command
+        // Or redirect to a view that runs the check
+        fetch('/subscriptions/ajax/run-check/', {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                'Content-Type': 'application/json',
+            },
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert('Subscription check completed successfully!');
+                location.reload();
+            } else {
+                alert('Error running subscription check: ' + data.error);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('An error occurred while running the subscription check.');
+        });
+    }
+}
+
 </script>
 {% endblock %}

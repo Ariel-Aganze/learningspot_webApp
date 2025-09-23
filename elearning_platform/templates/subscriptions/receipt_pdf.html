@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Payment Receipt</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            font-size: 14px;
+            line-height: 1.6;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+            background-color: white;
+        }
+        
+        .header {
+            border-bottom: 3px solid #47e205;
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+            overflow: hidden;
+        }
+        
+        .company-logo {
+            float: left;
+            width: 80px;
+            height: 80px;
+        }
+        
+        .company-info {
+            float: right;
+            text-align: right;
+            margin-top: 10px;
+        }
+        
+        .company-name {
+            font-size: 24px;
+            font-weight: bold;
+            color: #47e205;
+            margin-bottom: 5px;
+        }
+        
+        .company-details {
+            font-size: 12px;
+            color: #666;
+            line-height: 1.8;
+        }
+        
+        .clear {
+            clear: both;
+        }
+        
+        .receipt-title {
+            text-align: center;
+            font-size: 32px;
+            font-weight: bold;
+            color: #2e206d;
+            margin: 30px 0 20px 0;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+        }
+        
+        .receipt-info {
+            background-color: #f8f9fa;
+            padding: 20px;
+            margin-bottom: 25px;
+            text-align: center;
+        }
+        
+        .receipt-number {
+            font-size: 18px;
+            font-weight: bold;
+            color: #47e205;
+            margin-bottom: 10px;
+        }
+        
+        .two-column {
+            width: 100%;
+            margin-bottom: 30px;
+            overflow: hidden;
+        }
+        
+        .column {
+            width: 48%;
+            float: left;
+            vertical-align: top;
+        }
+        
+        .column.right {
+            float: right;
+        }
+        
+        .section-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #2e206d;
+            margin-bottom: 15px;
+            border-bottom: 2px solid #47e205;
+            padding-bottom: 8px;
+        }
+        
+        .info-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+        }
+        
+        .info-table td {
+            padding: 10px 5px;
+            border-bottom: 1px solid #eee;
+            vertical-align: top;
+        }
+        
+        .info-table td:first-child {
+            font-weight: bold;
+            width: 40%;
+            color: #555;
+        }
+        
+        .payment-details {
+            background-color: #f0fdf4;
+            border: 2px solid #47e205;
+            padding: 25px;
+            margin: 25px 0;
+            clear: both;
+        }
+        
+        .amount-highlight {
+            text-align: center;
+            font-size: 28px;
+            font-weight: bold;
+            color: #47e205;
+            margin: 25px 0;
+            padding: 20px;
+            background-color: #f8f9fa;
+        }
+        
+        .verification-box {
+            background-color: #e8f5e8;
+            border: 2px solid #47e205;
+            padding: 20px;
+            margin: 25px 0;
+            text-align: center;
+        }
+        
+        .verification-stamp {
+            color: #47e205;
+            font-weight: bold;
+            font-size: 18px;
+        }
+        
+        .footer {
+            margin-top: 50px;
+            padding-top: 25px;
+            border-top: 2px solid #47e205;
+            text-align: center;
+            color: #666;
+            font-size: 12px;
+            clear: both;
+        }
+        
+        .thank-you {
+            background-color: #47e205;
+            color: white;
+            padding: 25px;
+            text-align: center;
+            margin: 30px 0;
+            font-size: 16px;
+            font-weight: bold;
+        }
+        
+        .security-notice {
+            background-color: #fff3cd;
+            border: 1px solid #ffeaa7;
+            padding: 15px;
+            margin: 25px 0;
+            font-size: 12px;
+            text-align: center;
+        }
+        
+        .logo-placeholder {
+            width: 80px;
+            height: 80px;
+            border: 2px solid #47e205;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #47e205;
+            font-weight: bold;
+            font-size: 14px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <!-- Header Section -->
+    <div class="header">
+        <div class="company-logo">
+            <div class="logo-placeholder">LOGO</div>
+        </div>
+        <div class="company-info">
+            <div class="company-name">{{ company_info.name }}</div>
+            <div class="company-details">
+                {{ company_info.address }}<br>
+                Phone: {{ company_info.phone }}<br>
+                Email: {{ company_info.email }}<br>
+                Website: {{ company_info.website }}
+            </div>
+        </div>
+        <div class="clear"></div>
+    </div>
+
+    <!-- Receipt Title -->
+    <div class="receipt-title">Payment Receipt</div>
+    
+    <!-- Receipt Info -->
+    <div class="receipt-info">
+        <div class="receipt-number">Receipt #: {{ receipt_number }}</div>
+        <div style="text-align: center; font-size: 12px; color: #666;">
+            Issue Date: {{ issue_date|date:"F d, Y" }}
+        </div>
+    </div>
+
+    <!-- Student & Course Information -->
+    <div class="two-column">
+        <div class="column">
+            <div class="section-title">Student Information</div>
+            <table class="info-table">
+                <tr>
+                    <td>Name:</td>
+                    <td>{{ student.get_full_name|default:student.username }}</td>
+                </tr>
+                <tr>
+                    <td>Email:</td>
+                    <td>{{ student.email }}</td>
+                </tr>
+                <tr>
+                    <td>Student ID:</td>
+                    <td>LS-{{ student.id|stringformat:"04d" }}</td>
+                </tr>
+            </table>
+        </div>
+        
+        <div class="column right">
+            <div class="section-title">Course Information</div>
+            <table class="info-table">
+                <tr>
+                    <td>Course:</td>
+                    <td>{{ subscription.course.title }}</td>
+                </tr>
+                <tr>
+                    <td>Level:</td>
+                    <td>{{ subscription.proficiency_level|capfirst }}</td>
+                </tr>
+                <tr>
+                    <td>Subscription:</td>
+                    <td>Monthly Plan</td>
+                </tr>
+            </table>
+        </div>
+        <div class="clear"></div>
+    </div>
+
+    <!-- Payment Details -->
+    <div class="payment-details">
+        <div class="section-title">Payment Details</div>
+        <table class="info-table">
+            <tr>
+                <td>Payment Month:</td>
+                <td>{{ payment.payment_month|date:"F Y" }}</td>
+            </tr>
+            <tr>
+                <td>Payment Method:</td>
+                <td>{{ payment.payment_method }}</td>
+            </tr>
+            <tr>
+                <td>Transaction Reference:</td>
+                <td>{{ payment.payment_reference }}</td>
+            </tr>
+            <tr>
+                <td>Payment Date:</td>
+                <td>{{ payment.submitted_at|date:"F d, Y" }}</td>
+            </tr>
+            <tr>
+                <td>Verification Date:</td>
+                <td>{{ payment.verified_at|date:"F d, Y" }}</td>
+            </tr>
+            {% if payment.verified_by %}
+            <tr>
+                <td>Verified By:</td>
+                <td>{{ payment.verified_by.get_full_name|default:"System Admin" }}</td>
+            </tr>
+            {% endif %}
+        </table>
+        
+        <div class="amount-highlight">
+            Amount Paid: RWF {{ payment.amount_paid|floatformat:0 }}
+        </div>
+    </div>
+
+    <!-- Verification Status -->
+    <div class="verification-box">
+        <div class="verification-stamp">✓ PAYMENT VERIFIED</div>
+        <div style="margin-top: 10px; font-size: 12px;">
+            This payment has been successfully verified and processed by LearningSpot.
+        </div>
+    </div>
+
+    <!-- Thank You Message -->
+    <div class="thank-you">
+        Thank you for your payment! Your subscription for {{ payment.payment_month|date:"F Y" }} is now active.
+        Continue enjoying our premium learning content.
+    </div>
+
+    <!-- Footer -->
+    <div class="footer">
+        <p>This receipt was generated electronically and is valid without signature.</p>
+        <p>&copy; {{ issue_date.year }} LearningSpot Ltd. All rights reserved.</p>
+        <div style="margin-top: 15px;">
+            <small>For verification or support, please contact us at {{ company_info.email }}</small>
+        </div>
+    </div>
+</body>
+</html>

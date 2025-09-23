@@ -1,0 +1,368 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Make Payment - {{ subscription.course.title }}{% endblock %}
+
+{% block extra_css %}
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+<style>
+    :root {
+        --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        --mtn-gradient: linear-gradient(135deg, #ffcc02 0%, #ff6600 100%);
+        --success-gradient: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        --card-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+        --border-radius: 12px;
+    }
+
+    body { background-color: #f8fafc; }
+
+    .payment-container { max-width: 800px; margin: 0 auto; padding: 2rem 1rem; }
+
+    .payment-header {
+        background: var(--primary-gradient);
+        color: white;
+        border-radius: var(--border-radius);
+        padding: 2rem;
+        margin-bottom: 2rem;
+        box-shadow: var(--card-shadow);
+        text-align: center;
+    }
+
+    .payment-amount {
+        font-size: 2.5rem;
+        font-weight: 700;
+        margin: 1rem 0;
+    }
+
+    .payment-card {
+        background: white;
+        border-radius: var(--border-radius);
+        box-shadow: var(--card-shadow);
+        border: none;
+        overflow: hidden;
+        margin-bottom: 2rem;
+    }
+
+    .card-header-custom {
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        padding: 1.5rem;
+        font-weight: 600;
+        color: #1a202c;
+    }
+
+    .card-body-custom { padding: 2rem; }
+
+    .mtn-payment-section {
+        background: var(--mtn-gradient);
+        color: white;
+        border-radius: var(--border-radius);
+        padding: 2rem;
+        margin-bottom: 2rem;
+        text-align: center;
+    }
+
+    .step-guide {
+        background: #f8fafc;
+        border-radius: var(--border-radius);
+        padding: 1.5rem;
+        margin-bottom: 2rem;
+    }
+
+    .step-item {
+        display: flex;
+        align-items: center;
+        margin-bottom: 1rem;
+        padding: 1rem;
+        background: white;
+        border-radius: 8px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+    }
+
+    .step-number {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: var(--primary-gradient);
+        color: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        margin-right: 1rem;
+        flex-shrink: 0;
+    }
+
+    .form-section {
+        background: white;
+        border-radius: var(--border-radius);
+        padding: 2rem;
+        box-shadow: var(--card-shadow);
+    }
+
+    .form-label {
+        font-weight: 600;
+        color: #374151;
+        margin-bottom: 0.5rem;
+    }
+
+    .form-control-custom {
+        border: 2px solid #e5e7eb;
+        border-radius: 8px;
+        padding: 0.75rem 1rem;
+        font-size: 1rem;
+        transition: all 0.2s ease;
+    }
+
+    .form-control-custom:focus {
+        border-color: #667eea;
+        box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+
+    .btn-pay {
+        background: var(--success-gradient);
+        border: none;
+        border-radius: 8px;
+        padding: 1rem 2rem;
+        font-weight: 600;
+        font-size: 1.1rem;
+        transition: all 0.2s ease;
+        width: 100%;
+    }
+
+    .btn-pay:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(79, 172, 254, 0.3);
+    }
+
+    .info-card {
+        background: #eff6ff;
+        border: 1px solid #dbeafe;
+        border-radius: var(--border-radius);
+        padding: 1.5rem;
+        margin-bottom: 2rem;
+    }
+
+    .upload-zone {
+        border: 2px dashed #d1d5db;
+        border-radius: 8px;
+        padding: 2rem;
+        text-align: center;
+        transition: all 0.2s ease;
+        cursor: pointer;
+    }
+
+    .upload-zone:hover {
+        border-color: #667eea;
+        background-color: #f8fafc;
+    }
+
+    .upload-icon {
+        font-size: 3rem;
+        color: #9ca3af;
+        margin-bottom: 1rem;
+    }
+
+    .file-info {
+        background: #f0fdf4;
+        border: 1px solid #bbf7d0;
+        border-radius: 8px;
+        padding: 1rem;
+        margin-top: 1rem;
+    }
+
+    @media (max-width: 768px) {
+        .payment-container { padding: 1rem 0.5rem; }
+        .payment-header { padding: 1.5rem; }
+        .payment-amount { font-size: 2rem; }
+        .card-body-custom, .form-section { padding: 1.5rem; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="payment-container">
+    <!-- Payment Header -->
+    <div class="payment-header">
+        <h1 class="h3 mb-2">Monthly Payment</h1>
+        <h4 class="mb-3">{{ subscription.course.title }}</h4>
+        <div class="payment-amount">RWF {{ subscription.monthly_price|floatformat:0 }}</div>
+        <p class="mb-0 opacity-90">{{ subscription.proficiency_level|capfirst }} Level • {{ current_month_name }} {{ current_year }}</p>
+    </div>
+
+    <!-- MTN Mobile Money Instructions -->
+    <div class="mtn-payment-section">
+        <h5 class="mb-3"><i class="bi bi-phone me-2"></i>MTN Mobile Money Payment</h5>
+        <div class="row text-center">
+            <div class="col-md-6 mb-3">
+                <div class="fw-bold">Payment Number</div>
+                <div class="h4">{{ payment_settings.mtn_payment_number|default:"*182*8*1#" }}</div>
+                {% if payment_settings.mtn_merchant_code %}
+                    <small>Merchant: {{ payment_settings.mtn_merchant_code }}</small>
+                {% endif %}
+            </div>
+            <div class="col-md-6 mb-3">
+                <div class="fw-bold">Amount to Pay</div>
+                <div class="h4">RWF {{ subscription.monthly_price|floatformat:0 }}</div>
+            </div>
+        </div>
+        {% if payment_settings.mtn_payment_instructions %}
+            <div class="mt-3">
+                <small class="opacity-90">{{ payment_settings.mtn_payment_instructions }}</small>
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Payment Steps -->
+    <div class="step-guide">
+        <h5 class="mb-3 text-center">How to Pay</h5>
+        <div class="step-item">
+            <div class="step-number">1</div>
+            <div>
+                <strong>Dial *182*8*1#</strong> on your MTN phone or use MTN MoMo app
+            </div>
+        </div>
+        <div class="step-item">
+            <div class="step-number">2</div>
+            <div>
+                <strong>Send RWF {{ subscription.monthly_price|floatformat:0 }}</strong> to our payment number
+            </div>
+        </div>
+        <div class="step-item">
+            <div class="step-number">3</div>
+            <div>
+                <strong>Take a screenshot</strong> of the confirmation message
+            </div>
+        </div>
+        <div class="step-item">
+            <div class="step-number">4</div>
+            <div>
+                <strong>Upload the screenshot</strong> using the form below
+            </div>
+        </div>
+    </div>
+
+    <!-- Upload Form -->
+    <div class="form-section">
+        <h5 class="mb-4">Submit Payment Proof</h5>
+        
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            
+            <!-- Payment Proof Upload -->
+            <div class="mb-4">
+                <label for="id_payment_proof" class="form-label">
+                    <i class="bi bi-image me-2"></i>Payment Screenshot
+                </label>
+                <div class="upload-zone" onclick="document.getElementById('id_payment_proof').click();">
+                    <div class="upload-icon">
+                        <i class="bi bi-cloud-upload"></i>
+                    </div>
+                    <div class="h6">Click to upload payment screenshot</div>
+                    <div class="text-muted">PNG, JPG up to 5MB</div>
+                    <input type="file" id="id_payment_proof" name="payment_proof" accept="image/*" style="display: none;" onchange="showFileInfo(this)">
+                </div>
+                <div id="file-info" class="file-info" style="display: none;">
+                    <i class="bi bi-check-circle text-success me-2"></i>
+                    <span id="file-name"></span>
+                </div>
+                {% if form.payment_proof.errors %}
+                    <div class="text-danger mt-2">
+                        {% for error in form.payment_proof.errors %}{{ error }}{% endfor %}
+                    </div>
+                {% endif %}
+            </div>
+
+            <!-- Transaction Reference -->
+            <div class="mb-4">
+                <label for="id_payment_reference" class="form-label">
+                    <i class="bi bi-hash me-2"></i>Transaction Reference
+                </label>
+                <input type="text" 
+                       class="form-control form-control-custom" 
+                       id="id_payment_reference" 
+                       name="payment_reference" 
+                       placeholder="Enter MTN transaction reference (e.g., MP240915.1234.A12345)"
+                       required>
+                <small class="form-text text-muted">
+                    Find this reference in your MTN confirmation SMS
+                </small>
+                {% if form.payment_reference.errors %}
+                    <div class="text-danger mt-2">
+                        {% for error in form.payment_reference.errors %}{{ error }}{% endfor %}
+                    </div>
+                {% endif %}
+            </div>
+
+            <!-- Info Card -->
+            <div class="info-card">
+                <div class="d-flex align-items-center">
+                    <i class="bi bi-info-circle text-primary me-3" style="font-size: 1.5rem;"></i>
+                    <div>
+                        <strong>Payment Verification:</strong>
+                        Your payment will be verified within 24 hours. You'll receive email confirmation once approved.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Submit Button -->
+            <div class="d-grid">
+                <button type="submit" class="btn btn-pay text-white">
+                    <i class="bi bi-upload me-2"></i>Submit Payment Proof
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Back Button -->
+    <div class="text-center mt-3">
+        <a href="{% url 'subscriptions:detail' subscription.id %}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-2"></i>Back to Subscription
+        </a>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+function showFileInfo(input) {
+    const fileInfo = document.getElementById('file-info');
+    const fileName = document.getElementById('file-name');
+    
+    if (input.files && input.files[0]) {
+        fileName.textContent = input.files[0].name;
+        fileInfo.style.display = 'block';
+        
+        // Update upload zone appearance
+        const uploadZone = input.parentElement;
+        uploadZone.style.borderColor = '#10b981';
+        uploadZone.style.backgroundColor = '#f0fdf4';
+    }
+}
+
+// Form validation
+document.querySelector('form').addEventListener('submit', function(e) {
+    const fileInput = document.getElementById('id_payment_proof');
+    const referenceInput = document.getElementById('id_payment_reference');
+    
+    if (!fileInput.files || !fileInput.files[0]) {
+        e.preventDefault();
+        alert('Please upload a payment screenshot');
+        return false;
+    }
+    
+    if (!referenceInput.value.trim()) {
+        e.preventDefault();
+        alert('Please enter the transaction reference');
+        return false;
+    }
+    
+    // Show loading state
+    const submitBtn = document.querySelector('.btn-pay');
+    submitBtn.innerHTML = '<i class="bi bi-hourglass-split me-2"></i>Submitting...';
+    submitBtn.disabled = true;
+});
+</script>
+{% endblock %}

@@ -1,0 +1,215 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ course.title }} - Admin Management{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <div class="row">
+        <div class="col-12">
+            <!-- Course Header -->
+            <div class="card mb-4">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <div>
+                        <h4 class="mb-0">
+                            <i class="fas fa-graduation-cap"></i> {{ course.title }}
+                        </h4>
+                        <small>Admin Course Management</small>
+                    </div>
+                    <div>
+                        {% if course.is_active %}
+                            <span class="badge bg-success">Active</span>
+                        {% else %}
+                            <span class="badge bg-warning">Inactive</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-8">
+                            <h5>Course Description</h5>
+                            <p>{{ course.description }}</p>
+                            
+                            {% if course.placement_test_price %}
+                            <div class="alert alert-info">
+                                <strong>Placement Test Required:</strong> RWF{{ course.placement_test_price }}
+                            </div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-4">
+                            <div class="card bg-light">
+                                <div class="card-body text-center">
+                                    <h3 class="text-primary">{{ enrolled_count }}</h3>
+                                    <p class="mb-0">Enrolled Students</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Course Management Actions -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0">Course Management</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6>Course Actions</h6>
+                            <div class="btn-group-vertical w-100" role="group">
+                                <a href="{% url 'course_update' course.id %}" class="btn btn-outline-primary mb-2">
+                                    <i class="fas fa-edit"></i> Edit Course Details
+                                </a>
+                                <a href="{% url 'course_level_create' course.id %}" class="btn btn-outline-success mb-2">
+                                    <i class="fas fa-plus"></i> Add Course Level
+                                </a>
+                                <a href="{% url 'material_create_for_course' course.id %}" class="btn btn-outline-info mb-2">
+                                    <i class="fas fa-file-alt"></i> Add Learning Material
+                                </a>
+                                <form method="post" action="{% url 'toggle_course_status' course.id %}" class="d-inline">
+                                    {% csrf_token %}
+                                    <button type="submit" 
+                                            class="btn btn-outline-{% if course.is_active %}danger{% else %}success{% endif %} w-100"
+                                            onclick="return confirm('Are you sure you want to {% if course.is_active %}deactivate{% else %}activate{% endif %} this course?')">
+                                        <i class="fas fa-{% if course.is_active %}pause{% else %}play{% endif %}"></i> 
+                                        {% if course.is_active %}Deactivate{% else %}Activate{% endif %} Course
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <h6>Navigation</h6>
+                            <div class="btn-group-vertical w-100" role="group">
+                                <a href="{% url 'admin_course_list' %}" class="btn btn-outline-secondary mb-2">
+                                    <i class="fas fa-arrow-left"></i> Back to All Courses
+                                </a>
+                                {% if course.is_active %}
+                                <a href="{% url 'course_detail' course.slug %}" class="btn btn-outline-primary mb-2">
+                                    <i class="fas fa-eye"></i> View Public Course Page
+                                </a>
+                                {% endif %}
+                                <a href="{% url 'admin_dashboard' %}" class="btn btn-outline-dark mb-2">
+                                    <i class="fas fa-tachometer-alt"></i> Admin Dashboard
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Course Levels -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0">Course Levels</h5>
+                </div>
+                <div class="card-body">
+                    {% if levels %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Level Name</th>
+                                        <th>Description</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for level in levels %}
+                                    <tr>
+                                        <td><strong>{{ level.name }}</strong></td>
+                                        <td>{{ level.description|default:"No description" }}</td>
+                                        <td>
+                                            <a href="{% url 'course_level_update' level.id %}" class="btn btn-sm btn-outline-warning">
+                                                <i class="fas fa-edit"></i> Edit
+                                            </a>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="alert alert-info">
+                            <p class="mb-0">No levels defined for this course yet.</p>
+                            <a href="{% url 'course_level_create' course.id %}" class="btn btn-primary mt-2">
+                                <i class="fas fa-plus"></i> Add First Level
+                            </a>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Recent Enrollments -->
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Recent Enrollments</h5>
+                </div>
+                <div class="card-body">
+                    {% if recent_enrollments %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Student</th>
+                                        <th>Status</th>
+                                        <th>Submitted</th>
+                                        <th>Processed</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for enrollment in recent_enrollments %}
+                                    <tr>
+                                        <td>
+                                            <div>
+                                                <strong>{{ enrollment.user.get_full_name|default:enrollment.user.username }}</strong>
+                                                <br><small class="text-muted">{{ enrollment.user.email }}</small>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            {% if enrollment.status == 'pending' %}
+                                                <span class="badge bg-warning">Pending</span>
+                                            {% elif enrollment.status == 'approved' %}
+                                                <span class="badge bg-success">Approved</span>
+                                            {% elif enrollment.status == 'rejected' %}
+                                                <span class="badge bg-danger">Rejected</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>{{ enrollment.submitted_at|date:"M d, Y H:i" }}</td>
+                                        <td>
+                                            {% if enrollment.processed_at %}
+                                                {{ enrollment.processed_at|date:"M d, Y H:i" }}
+                                            {% else %}
+                                                <span class="text-muted">Not processed</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if enrollment.proof_image %}
+                                                <a href="{{ enrollment.proof_image.url }}" target="_blank" class="btn btn-sm btn-outline-info">
+                                                    <i class="fas fa-image"></i> View Proof
+                                                </a>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        {% if enrolled_count > 5 %}
+                        <div class="text-center mt-3">
+                            <p class="text-muted">Showing latest 5 enrollments. Total enrolled: {{ enrolled_count }}</p>
+                        </div>
+                        {% endif %}
+                    {% else %}
+                        <div class="alert alert-info">
+                            <p class="mb-0">No enrollments for this course yet.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

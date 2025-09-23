@@ -1,0 +1,201 @@
+<!-- templates/emails/student_placement_test_results.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Placement Test Results - {{ course.title }}</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f4f4f4;
+        }
+        .container {
+            background-color: #ffffff;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px 10px 0 0;
+            text-align: center;
+            margin: -30px -30px 30px -30px;
+        }
+        .level-badge {
+            display: inline-block;
+            padding: 10px 20px;
+            border-radius: 25px;
+            font-weight: bold;
+            font-size: 18px;
+            margin: 10px 0;
+        }
+        .level-beginner {
+            background-color: #17a2b8;
+            color: white;
+        }
+        .level-intermediate {
+            background-color: #0d6efd;
+            color: white;
+        }
+        .level-advanced {
+            background-color: #198754;
+            color: white;
+        }
+        .price-box {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            margin: 20px 0;
+        }
+        .price-amount {
+            font-size: 32px;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        .info-box {
+            background-color: #e7f3ff;
+            border-left: 4px solid #2196F3;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 5px;
+        }
+        .next-steps {
+            background-color: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        .button {
+            display: inline-block;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 25px;
+            text-decoration: none;
+            border-radius: 25px;
+            font-weight: bold;
+            margin: 10px 5px;
+        }
+        .footer {
+            text-align: center;
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #ddd;
+            color: #666;
+            font-size: 12px;
+        }
+        .score-details {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎉 Placement Test Results</h1>
+            <p>{{ course.title }}</p>
+        </div>
+        
+        <p>Congratulations, <strong>{{ student.get_full_name|default:student.username }}</strong>!</p>
+        
+        <p>You have successfully completed the placement test for <strong>{{ course.title }}</strong>. You can subscribe now and start learning.</p>
+        
+        <!-- Level Result -->
+        <!-- <div style="text-align: center; margin: 30px 0;">
+            <h2>Your Proficiency Level:</h2>
+            <div class="level-badge level-{{ proficiency_level|lower }}">
+                {{ proficiency_level }} Level
+            </div>
+        </div> -->
+        
+        <!-- Test Score Details -->
+        <div class="score-details">
+            <h3>📊 Test Performance Summary:</h3>
+            <p><strong>Quiz:</strong> {{ quiz_attempt.quiz.title }}</p>
+            <p><strong>Score:</strong> {{ quiz_attempt.score }}%</p>
+            <p><strong>Completed:</strong> {{ quiz_attempt.completed_at|date:"F d, Y at g:i A" }}</p>
+            <p><strong>Time Taken:</strong> {{ quiz_attempt.time_taken|default:"N/A" }}</p>
+        </div>
+        
+        <!-- Monthly Price Information -->
+        {% if level_price and level_price > 0 %}
+        <div class="price-box">
+            <h2>💰 Monthly Subscription for {{ proficiency_level }} Level</h2>
+            <div class="price-amount">RWF {{ level_price|floatformat:2 }}</div>
+            <p>This is your monthly fee to continue learning at the {{ proficiency_level }} level</p>
+        </div>
+        
+        <div class="info-box">
+            <h4>💡 About Your Monthly Subscription:</h4>
+            <ul>
+                <li><strong>Access to level-appropriate content:</strong> Materials designed for {{ proficiency_level }} learners</li>
+                <li><strong>Personalized learning path:</strong> Curriculum tailored to your skill level</li>
+                <li><strong>Progress tracking:</strong> Monitor your advancement through the {{ proficiency_level }} level</li>
+                <li><strong>Teacher support:</strong> Get help from instructors specialized in {{ proficiency_level }} level content</li>
+                <li><strong>Monthly billing:</strong> Pay RWF {{ level_price|floatformat:2 }} each month to maintain access</li>
+            </ul>
+        </div>
+        {% else %}
+        <div class="info-box">
+            <h4>📚 Your Learning Level:</h4>
+            <p>You've been placed at the <strong>{{ proficiency_level }}</strong> level. This will help us provide you with the most appropriate learning materials and challenges.</p>
+        </div>
+        {% endif %}
+        
+        <!-- Next Steps -->
+        <div class="next-steps">
+            <h3>🚀 What's Next?</h3>
+            <ol>
+                <li><strong>Review your results:</strong> Check your detailed answers and explanations</li>
+                {% if level_price and level_price > 0 %}
+                <li><strong>Set up your subscription:</strong> Complete the monthly payment setup to continue learning</li>
+                {% endif %}
+                <li><strong>Access your course materials:</strong> Start with content designed for your level</li>
+                <li><strong>Meet your instructor:</strong> Get introduced to teachers who specialize in {{ proficiency_level }} level content</li>
+                <li><strong>Begin your learning journey:</strong> Start with lessons appropriate for your skill level</li>
+            </ol>
+        </div>
+        
+        <!-- Action Buttons -->
+        <div style="text-align: center; margin: 30px 0;">
+            <a href="{{ quiz_url }}" class="button">📋 Review Your Answers</a>
+            <a href="{{ dashboard_url }}" class="button">🏠 Go to Dashboard</a>
+        </div>
+        
+        <!-- Level Advancement Info -->
+        <div class="info-box">
+            <h4>📈 Advancing to the Next Level:</h4>
+            <p>As you progress through the {{ proficiency_level }} level content, you'll have opportunities to advance to higher levels. Your progress will be continuously monitored, and you'll be notified when you're ready for the next level assessment.</p>
+        </div>
+        
+        <!-- Support Information -->
+        <div style="background-color: #fff3cd; padding: 15px; border-radius: 8px; margin: 20px 0;">
+            <h4>🤝 Need Help?</h4>
+            <p>If you have any questions about your placement results, subscription, or the learning process, please don't hesitate to contact our support team or your assigned instructor.</p>
+        </div>
+        
+        <p>We're excited to see you progress in your learning journey at the {{ proficiency_level }} level!</p>
+        
+        <p>Best regards,<br>
+        The {{ site_name|default:"Learning Spot" }} Team</p>
+    </div>
+    
+    <div class="footer">
+        <p>© {{ current_year }} {{ site_name|default:"Learning Spot" }}. All rights reserved.</p>
+        <p>This is an automated message regarding your placement test results.</p>
+        <p>Your level: <strong>{{ proficiency_level }}</strong> | Monthly fee: <strong>RWF {{ level_price|floatformat:2|default:"Contact support" }}</strong></p>
+    </div>
+</body>
+</html>

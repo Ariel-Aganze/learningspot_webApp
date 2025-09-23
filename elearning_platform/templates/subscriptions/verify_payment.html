@@ -1,0 +1,151 @@
+{% extends 'base.html' %}
+
+{% block title %}Verify Payment - Admin{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-md-8 mx-auto">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0">Payment Verification</h4>
+                </div>
+                <div class="card-body">
+                    {% if payment %}
+                        <div class="row">
+                            <div class="col-md-6">
+                                <h5>Payment Details</h5>
+                                <table class="table table-borderless">
+                                    <tr>
+                                        <td><strong>Payment ID:</strong></td>
+                                        <td>{{ payment.id }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Amount:</strong></td>
+                                        <td>RWF {{ payment.amount_paid|floatformat:0 }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Status:</strong></td>
+                                        <td>
+                                            <span class="badge 
+                                                {% if payment.status == 'verified' %}badge-success
+                                                {% elif payment.status == 'pending' %}badge-warning
+                                                {% elif payment.status == 'rejected' %}badge-danger
+                                                {% else %}badge-secondary{% endif %}">
+                                                {{ payment.get_status_display }}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Payment Month:</strong></td>
+                                        <td>{{ payment.payment_month|date:"F Y" }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Due Date:</strong></td>
+                                        <td>{{ payment.due_date|date:"F j, Y" }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Submitted:</strong></td>
+                                        <td>{{ payment.created_at|date:"F j, Y g:i A" }}</td>
+                                    </tr>
+                                    {% if payment.payment_reference %}
+                                    <tr>
+                                        <td><strong>Reference:</strong></td>
+                                        <td>{{ payment.payment_reference }}</td>
+                                    </tr>
+                                    {% endif %}
+                                </table>
+                            </div>
+                            <div class="col-md-6">
+                                <h5>Student Information</h5>
+                                <table class="table table-borderless">
+                                    <tr>
+                                        <td><strong>Student:</strong></td>
+                                        <td>{{ payment.subscription.student.get_full_name|default:payment.subscription.student.username }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Email:</strong></td>
+                                        <td>{{ payment.subscription.student.email }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Course:</strong></td>
+                                        <td>{{ payment.subscription.course.title }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Level:</strong></td>
+                                        <td>{{ payment.subscription.proficiency_level|capfirst }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Monthly Price:</strong></td>
+                                        <td>RWF {{ payment.subscription.monthly_price|floatformat:0 }}</td>
+                                    </tr>
+                                    {% if payment.subscription.is_organization_student %}
+                                    <tr>
+                                        <td><strong>Organization:</strong></td>
+                                        <td>{{ payment.subscription.organization.name }}</td>
+                                    </tr>
+                                    {% endif %}
+                                </table>
+                            </div>
+                        </div>
+
+                        {% if payment.proof_file %}
+                        <div class="mt-4">
+                            <h5>Payment Proof</h5>
+                            <div class="card">
+                                <div class="card-body">
+                                    <p><strong>File:</strong> {{ payment.proof_file.name }}</p>
+                                    <a href="{{ payment.proof_file.url }}" target="_blank" class="btn btn-outline-primary">
+                                        View Payment Proof
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        {% if payment.notes %}
+                        <div class="mt-4">
+                            <h5>Notes</h5>
+                            <div class="card">
+                                <div class="card-body">
+                                    {{ payment.notes }}
+                                </div>
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        {% if payment.status == 'pending' %}
+                        <div class="mt-4">
+                            <h5>Admin Actions</h5>
+                            <form method="post" class="d-inline">
+                                {% csrf_token %}
+                                <button type="submit" name="action" value="verify" class="btn btn-success">
+                                    Verify Payment
+                                </button>
+                                <button type="submit" name="action" value="reject" class="btn btn-danger ml-2">
+                                    Reject Payment
+                                </button>
+                            </form>
+                        </div>
+                        {% endif %}
+
+                        <div class="mt-4">
+                            <a href="{% url 'admin_dashboard' %}" class="btn btn-secondary">
+                                Back to Dashboard
+                            </a>
+                        </div>
+
+                    {% else %}
+                        <div class="alert alert-warning">
+                            Payment not found.
+                        </div>
+                        <a href="{% url 'admin_dashboard' %}" class="btn btn-secondary">
+                            Back to Dashboard
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

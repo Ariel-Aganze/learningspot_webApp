@@ -1,0 +1,496 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Global Subscription Settings{% endblock %}
+
+{% block extra_css %}
+<style>
+    .global-header {
+        background: linear-gradient(135deg, #ffeaa7 0%, #fab1a0 100%);
+        color: #2d3436;
+        padding: 2rem;
+        border-radius: 10px;
+        margin-bottom: 2rem;
+    }
+    
+    .settings-card {
+        border: none;
+        border-radius: 10px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        margin-bottom: 2rem;
+        background: white;
+    }
+    
+    .card-header-custom {
+        background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+        border-bottom: 1px solid #dee2e6;
+        padding: 1.25rem 1.5rem;
+        font-weight: 600;
+        color: #495057;
+        border-radius: 10px 10px 0 0;
+    }
+    
+    .card-body-custom {
+        padding: 2rem;
+    }
+    
+    .form-section {
+        margin-bottom: 2rem;
+        padding-bottom: 2rem;
+        border-bottom: 1px solid #e9ecef;
+    }
+    
+    .form-section:last-child {
+        border-bottom: none;
+        margin-bottom: 0;
+        padding-bottom: 0;
+    }
+    
+    .section-title {
+        font-size: 1.1rem;
+        font-weight: 600;
+        color: #495057;
+        margin-bottom: 0.5rem;
+        display: flex;
+        align-items: center;
+    }
+    
+    .section-description {
+        color: #6c757d;
+        margin-bottom: 1.5rem;
+        font-size: 0.95rem;
+    }
+    
+    .pricing-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+    }
+    
+    .price-input-group {
+        display: flex;
+        align-items: center;
+        background: white;
+        border: 1px solid #ced4da;
+        border-radius: 6px;
+        overflow: hidden;
+    }
+    
+    .currency-label {
+        background: #e9ecef;
+        padding: 0.5rem 0.75rem;
+        border-right: 1px solid #ced4da;
+        font-weight: 600;
+        color: #495057;
+    }
+    
+    .price-input-group input {
+        border: none;
+        flex: 1;
+        padding: 0.5rem 0.75rem;
+        outline: none;
+    }
+    
+    .stats-overview {
+        background: #f8f9fa;
+        border-radius: 8px;
+        padding: 1.5rem;
+        margin-bottom: 2rem;
+    }
+    
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 1rem;
+    }
+    
+    .stat-item {
+        text-align: center;
+        padding: 1rem;
+        background: white;
+        border-radius: 6px;
+        border: 1px solid #e9ecef;
+    }
+    
+    .stat-number {
+        font-size: 1.5rem;
+        font-weight: bold;
+        color: #007bff;
+        margin-bottom: 0.5rem;
+    }
+    
+    .stat-label {
+        color: #6c757d;
+        font-size: 0.875rem;
+    }
+    
+    .btn-save {
+        background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+        border: none;
+        color: white;
+        padding: 0.75rem 2rem;
+        font-weight: 600;
+        border-radius: 6px;
+        transition: all 0.3s ease;
+    }
+    
+    .btn-save:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(40, 167, 69, 0.3);
+        color: white;
+    }
+    
+    .feature-toggle {
+        background: #e7f3ff;
+        border: 1px solid #b3d9ff;
+        border-radius: 8px;
+        padding: 1.5rem;
+        margin-bottom: 2rem;
+    }
+    
+    .toggle-enabled {
+        background: #d4edda;
+        border-color: #c3e6cb;
+    }
+    
+    .toggle-disabled {
+        background: #f8d7da;
+        border-color: #f5c6cb;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+    <!-- Global Settings Header -->
+    <div class="global-header">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <h1 class="h3 mb-2">Global Subscription Settings</h1>
+                <p class="mb-0">Configure default settings applied to all courses</p>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{% url 'subscriptions:course_settings_list' %}" class="btn btn-dark">
+                    <i class="bi bi-arrow-left me-2"></i>Back to Courses
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-8">
+            <!-- Settings Form -->
+            <div class="settings-card">
+                <div class="card-header-custom">
+                    <i class="bi bi-globe me-2"></i>Global Default Settings
+                </div>
+                <div class="card-body-custom">
+                    <form method="post" id="globalSettingsForm">
+                        {% csrf_token %}
+                        
+                        <!-- Course-Specific Settings Toggle -->
+                        <div class="feature-toggle {% if settings.enable_course_specific_settings %}toggle-enabled{% else %}toggle-disabled{% endif %}">
+                            <div class="form-check">
+                                {{ form.enable_course_specific_settings }}
+                                <label class="form-check-label fw-bold" for="{{ form.enable_course_specific_settings.id_for_label }}">
+                                    {{ form.enable_course_specific_settings.label }}
+                                </label>
+                                <div class="mt-2">
+                                    <small class="text-muted">{{ form.enable_course_specific_settings.help_text }}</small>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Default Pricing -->
+                        <div class="form-section">
+                            <div class="section-title">
+                                <i class="bi bi-currency-dollar me-2"></i>Default Pricing
+                            </div>
+                            <div class="section-description">
+                                These prices will be used as defaults when creating new course settings
+                            </div>
+
+                            <div class="pricing-grid">
+                                <div>
+                                    <label class="form-label">{{ form.default_beginner_price.label }}</label>
+                                    <div class="price-input-group">
+                                        <div class="currency-label">RWF</div>
+                                        {{ form.default_beginner_price }}
+                                    </div>
+                                    <small class="text-muted">{{ form.default_beginner_price.help_text }}</small>
+                                    {% if form.default_beginner_price.errors %}
+                                        <div class="text-danger mt-1">
+                                            {% for error in form.default_beginner_price.errors %}{{ error }}{% endfor %}
+                                        </div>
+                                    {% endif %}
+                                </div>
+
+                                <div>
+                                    <label class="form-label">{{ form.default_intermediate_price.label }}</label>
+                                    <div class="price-input-group">
+                                        <div class="currency-label">RWF</div>
+                                        {{ form.default_intermediate_price }}
+                                    </div>
+                                    <small class="text-muted">{{ form.default_intermediate_price.help_text }}</small>
+                                    {% if form.default_intermediate_price.errors %}
+                                        <div class="text-danger mt-1">
+                                            {% for error in form.default_intermediate_price.errors %}{{ error }}{% endfor %}
+                                        </div>
+                                    {% endif %}
+                                </div>
+
+                                <div>
+                                    <label class="form-label">{{ form.default_advanced_price.label }}</label>
+                                    <div class="price-input-group">
+                                        <div class="currency-label">RWF</div>
+                                        {{ form.default_advanced_price }}
+                                    </div>
+                                    <small class="text-muted">{{ form.default_advanced_price.help_text }}</small>
+                                    {% if form.default_advanced_price.errors %}
+                                        <div class="text-danger mt-1">
+                                            {% for error in form.default_advanced_price.errors %}{{ error }}{% endfor %}
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Default Payment Settings -->
+                        <div class="form-section">
+                            <div class="section-title">
+                                <i class="bi bi-credit-card me-2"></i>Default Payment Settings
+                            </div>
+                            <div class="section-description">
+                                Default MTN Mobile Money configuration for all courses
+                            </div>
+                            
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">{{ form.default_mtn_payment_number.label }}</label>
+                                    {{ form.default_mtn_payment_number }}
+                                    <small class="form-text text-muted">{{ form.default_mtn_payment_number.help_text }}</small>
+                                    {% if form.default_mtn_payment_number.errors %}
+                                        <div class="text-danger">{% for error in form.default_mtn_payment_number.errors %}{{ error }}{% endfor %}</div>
+                                    {% endif %}
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">{{ form.default_mtn_merchant_code.label }}</label>
+                                    {{ form.default_mtn_merchant_code }}
+                                    <small class="form-text text-muted">{{ form.default_mtn_merchant_code.help_text }}</small>
+                                    {% if form.default_mtn_merchant_code.errors %}
+                                        <div class="text-danger">{% for error in form.default_mtn_merchant_code.errors %}{{ error }}{% endfor %}</div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label">{{ form.default_mtn_payment_instructions.label }}</label>
+                                {{ form.default_mtn_payment_instructions }}
+                                <small class="form-text text-muted">{{ form.default_mtn_payment_instructions.help_text }}</small>
+                                {% if form.default_mtn_payment_instructions.errors %}
+                                    <div class="text-danger">{% for error in form.default_mtn_payment_instructions.errors %}{{ error }}{% endfor %}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <!-- Default Billing & Reminder Settings -->
+                        <div class="form-section">
+                            <div class="section-title">
+                                <i class="bi bi-clock me-2"></i>Default Billing & Reminder Settings
+                            </div>
+                            <div class="section-description">
+                                Default timing for reminders and grace periods
+                            </div>
+                            
+                            <div class="row">
+                                <div class="col-md-3 mb-3">
+                                    <label class="form-label">{{ form.default_grace_period_days.label }}</label>
+                                    {{ form.default_grace_period_days }}
+                                    <small class="form-text text-muted">{{ form.default_grace_period_days.help_text }}</small>
+                                    {% if form.default_grace_period_days.errors %}
+                                        <div class="text-danger">{% for error in form.default_grace_period_days.errors %}{{ error }}{% endfor %}</div>
+                                    {% endif %}
+                                </div>
+                                <div class="col-md-3 mb-3">
+                                    <label class="form-label">{{ form.default_reminder_days_before.label }}</label>
+                                    {{ form.default_reminder_days_before }}
+                                    <small class="form-text text-muted">{{ form.default_reminder_days_before.help_text }}</small>
+                                    {% if form.default_reminder_days_before.errors %}
+                                        <div class="text-danger">{% for error in form.default_reminder_days_before.errors %}{{ error }}{% endfor %}</div>
+                                    {% endif %}
+                                </div>
+                                <div class="col-md-3 mb-3">
+                                    <label class="form-label">{{ form.default_first_overdue_reminder_days.label }}</label>
+                                    {{ form.default_first_overdue_reminder_days }}
+                                    <small class="form-text text-muted">{{ form.default_first_overdue_reminder_days.help_text }}</small>
+                                    {% if form.default_first_overdue_reminder_days.errors %}
+                                        <div class="text-danger">{% for error in form.default_first_overdue_reminder_days.errors %}{{ error }}{% endfor %}</div>
+                                    {% endif %}
+                                </div>
+                                <div class="col-md-3 mb-3">
+                                    <label class="form-label">{{ form.default_final_notice_days.label }}</label>
+                                    {{ form.default_final_notice_days }}
+                                    <small class="form-text text-muted">{{ form.default_final_notice_days.help_text }}</small>
+                                    {% if form.default_final_notice_days.errors %}
+                                        <div class="text-danger">{% for error in form.default_final_notice_days.errors %}{{ error }}{% endfor %}</div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <div class="form-check">
+                                        {{ form.default_auto_suspend_after_grace }}
+                                        <label class="form-check-label" for="{{ form.default_auto_suspend_after_grace.id_for_label }}">
+                                            {{ form.default_auto_suspend_after_grace.label }}
+                                        </label>
+                                        <small class="form-text text-muted d-block">{{ form.default_auto_suspend_after_grace.help_text }}</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <div class="form-check">
+                                        {{ form.default_allow_partial_payments }}
+                                        <label class="form-check-label" for="{{ form.default_allow_partial_payments.id_for_label }}">
+                                            {{ form.default_allow_partial_payments.label }}
+                                        </label>
+                                        <small class="form-text text-muted d-block">{{ form.default_allow_partial_payments.help_text }}</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Save Button -->
+                        <div class="text-center">
+                            <button type="submit" class="btn btn-save">
+                                <i class="bi bi-check-lg me-2"></i>Save Global Settings
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <!-- Statistics Overview -->
+            <div class="settings-card">
+                <div class="card-header-custom">
+                    <i class="bi bi-bar-chart me-2"></i>System Overview
+                </div>
+                <div class="card-body-custom">
+                    <div class="stats-overview">
+                        <h6 class="mb-3">Course Settings Distribution</h6>
+                        <div class="stats-grid">
+                            <div class="stat-item">
+                                <div class="stat-number">{{ total_courses }}</div>
+                                <div class="stat-label">Total Courses</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-number">{{ courses_with_custom_settings }}</div>
+                                <div class="stat-label">Custom Settings</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-number">{{ courses_using_defaults }}</div>
+                                <div class="stat-label">Using Defaults</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="alert alert-info">
+                        <h6><i class="bi bi-info-circle me-2"></i>How It Works</h6>
+                        <p class="mb-2">
+                            <strong>Course-Specific Enabled:</strong> Each course can have its own pricing and settings.
+                        </p>
+                        <p class="mb-0">
+                            <strong>Course-Specific Disabled:</strong> All courses use these global settings.
+                        </p>
+                    </div>
+
+                    <div class="d-grid gap-2">
+                        <a href="{% url 'subscriptions:course_settings_list' %}" class="btn btn-outline-primary">
+                            <i class="bi bi-gear me-2"></i>Manage Course Settings
+                        </a>
+                        {% if courses_using_defaults > 0 %}
+                        <button class="btn btn-outline-secondary" onclick="showMigrationHelp()">
+                            <i class="bi bi-arrow-right-circle me-2"></i>Create Course Settings
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Migration Help -->
+            {% if courses_using_defaults > 0 %}
+            <div class="settings-card" id="migrationHelp" style="display: none;">
+                <div class="card-header-custom">
+                    <i class="bi bi-terminal me-2"></i>Migration Command
+                </div>
+                <div class="card-body-custom">
+                    <p>To create course-specific settings for all courses, run:</p>
+                    <div class="bg-dark text-light p-3 rounded mb-3" style="font-family: monospace; font-size: 0.9rem;">
+                        python manage.py migrate_to_course_settings --create-for-all
+                    </div>
+                    <p class="mb-0">
+                        <small>This will create individual settings for each course using the current global defaults.</small>
+                    </p>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function showMigrationHelp() {
+    const helpSection = document.getElementById('migrationHelp');
+    if (helpSection.style.display === 'none') {
+        helpSection.style.display = 'block';
+        helpSection.scrollIntoView({ behavior: 'smooth' });
+    } else {
+        helpSection.style.display = 'none';
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    // Form validation
+    document.getElementById('globalSettingsForm').addEventListener('submit', function(e) {
+        let hasError = false;
+        
+        // Validate prices
+        const priceFields = ['default_beginner_price', 'default_intermediate_price', 'default_advanced_price'];
+        priceFields.forEach(field => {
+            const input = document.querySelector(`input[name="${field}"]`);
+            if (input && (parseFloat(input.value) < 0 || input.value === '')) {
+                hasError = true;
+                input.classList.add('is-invalid');
+            } else if (input) {
+                input.classList.remove('is-invalid');
+            }
+        });
+        
+        if (hasError) {
+            e.preventDefault();
+            alert('Please fix the pricing errors before saving.');
+        }
+    });
+    
+    // Toggle feature toggle styling
+    const toggle = document.querySelector('input[name="enable_course_specific_settings"]');
+    const featureDiv = document.querySelector('.feature-toggle');
+    
+    if (toggle && featureDiv) {
+        toggle.addEventListener('change', function() {
+            if (this.checked) {
+                featureDiv.classList.remove('toggle-disabled');
+                featureDiv.classList.add('toggle-enabled');
+            } else {
+                featureDiv.classList.remove('toggle-enabled');
+                featureDiv.classList.add('toggle-disabled');
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,271 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Payment Receipts - LearningSpot{% endblock %}
+
+{% block extra_css %}
+<style>
+    .receipts-header {
+        background: linear-gradient(135deg, #47e205, #3ac004);
+        color: white;
+        padding: 2rem 0;
+        margin-bottom: 2rem;
+    }
+    
+    .receipt-card {
+        border: none;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        border-radius: 10px;
+        transition: transform 0.2s;
+        margin-bottom: 1rem;
+    }
+    
+    .receipt-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+    }
+    
+    .receipt-status {
+        background-color: #d4edda;
+        color: #155724;
+        padding: 0.25rem 0.75rem;
+        border-radius: 20px;
+        font-size: 0.875rem;
+        font-weight: 500;
+    }
+    
+    .download-btn {
+        background: linear-gradient(135deg, #47e205, #3ac004);
+        border: none;
+        color: white;
+        padding: 0.5rem 1rem;
+        border-radius: 25px;
+        font-weight: 500;
+        transition: all 0.3s;
+    }
+    
+    .download-btn:hover {
+        background: linear-gradient(135deg, #3ac004, #2ea003);
+        color: white;
+        transform: scale(1.05);
+    }
+    
+    .stats-card {
+        background: white;
+        border-radius: 15px;
+        padding: 1.5rem;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        border: 1px solid rgba(71, 226, 5, 0.1);
+    }
+    
+    .stats-icon {
+        width: 60px;
+        height: 60px;
+        background: linear-gradient(135deg, #47e205, #3ac004);
+        color: white;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.5rem;
+        margin-bottom: 1rem;
+    }
+    
+    .empty-state {
+        text-align: center;
+        padding: 4rem 2rem;
+        color: #6c757d;
+    }
+    
+    .empty-state i {
+        font-size: 4rem;
+        color: #dee2e6;
+        margin-bottom: 1rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Header -->
+<div class="receipts-header">
+    <div class="container">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <h1 class="mb-2">
+                    <i class="bi bi-receipt me-2"></i>Payment Receipts
+                </h1>
+                <p class="mb-0">Download receipts for all your verified payments</p>
+            </div>
+            <div class="col-md-4 text-md-end">
+                <a href="{% url 'subscriptions:payment_history' %}" class="btn btn-light">
+                    <i class="bi bi-clock-history me-2"></i>View Payment History
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+    <!-- Statistics -->
+    <div class="row mb-4">
+        <div class="col-md-4">
+            <div class="stats-card">
+                <div class="stats-icon">
+                    <i class="bi bi-receipt"></i>
+                </div>
+                <h3 class="text-primary mb-1">{{ total_verified_payments }}</h3>
+                <p class="text-muted mb-0">Total Receipts</p>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="stats-card">
+                <div class="stats-icon">
+                    <i class="bi bi-currency-dollar"></i>
+                </div>
+                <h3 class="text-primary mb-1">RWF {{ total_amount_paid|floatformat:0 }}</h3>
+                <p class="text-muted mb-0">Total Amount Paid</p>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="stats-card">
+                <div class="stats-icon">
+                    <i class="bi bi-calendar-check"></i>
+                </div>
+                <h3 class="text-primary mb-1">{{ payments.paginator.count }}</h3>
+                <p class="text-muted mb-0">Available Downloads</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Receipts List -->
+    {% if payments %}
+        <div class="row">
+            {% for payment in payments %}
+            <div class="col-md-6 col-lg-4">
+                <div class="card receipt-card">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start mb-3">
+                            <h6 class="card-title mb-0">
+                                {{ payment.payment_month|date:"F Y" }}
+                            </h6>
+                            <span class="receipt-status">
+                                <i class="bi bi-check-circle me-1"></i>Verified
+                            </span>
+                        </div>
+                        
+                        <div class="receipt-details mb-3">
+                            <p class="mb-1">
+                                <strong>Course:</strong> {{ payment.subscription.course.title }}
+                            </p>
+                            <p class="mb-1">
+                                <strong>Amount:</strong> RWF {{ payment.amount_paid|floatformat:0 }}
+                            </p>
+                            <p class="mb-1">
+                                <strong>Paid:</strong> {{ payment.submitted_at|date:"M d, Y" }}
+                            </p>
+                            <p class="mb-0">
+                                <strong>Reference:</strong> 
+                                <code>{{ payment.payment_reference|truncatechars:15 }}</code>
+                            </p>
+                        </div>
+                        
+                        <a href="{% url 'subscriptions:download_receipt' payment.id %}" 
+                           class="btn download-btn w-100">
+                            <i class="bi bi-download me-2"></i>Download Receipt
+                        </a>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Pagination -->
+        {% if payments.has_other_pages %}
+        <nav aria-label="Receipts pagination" class="mt-4">
+            <ul class="pagination justify-content-center">
+                {% if payments.has_previous %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ payments.previous_page_number }}">
+                            <i class="bi bi-chevron-left"></i>
+                        </a>
+                    </li>
+                {% endif %}
+                
+                {% for num in payments.paginator.page_range %}
+                    {% if payments.number == num %}
+                        <li class="page-item active">
+                            <span class="page-link">{{ num }}</span>
+                        </li>
+                    {% else %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ num }}">{{ num }}</a>
+                        </li>
+                    {% endif %}
+                {% endfor %}
+                
+                {% if payments.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ payments.next_page_number }}">
+                            <i class="bi bi-chevron-right"></i>
+                        </a>
+                    </li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
+
+    {% else %}
+        <!-- Empty State -->
+        <div class="empty-state">
+            <i class="bi bi-receipt"></i>
+            <h3>No Receipts Available</h3>
+            <p>You don't have any verified payments yet. Once your payments are verified, you'll be able to download receipts here.</p>
+            <a href="{% url 'subscriptions:dashboard' %}" class="btn btn-primary">
+                <i class="bi bi-arrow-left me-2"></i>Back to Dashboard
+            </a>
+        </div>
+    {% endif %}
+</div>
+
+<!-- Download Success Modal -->
+<div class="modal fade" id="downloadModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-body text-center py-4">
+                <div class="text-success mb-3">
+                    <i class="bi bi-check-circle" style="font-size: 3rem;"></i>
+                </div>
+                <h5>Receipt Downloaded Successfully!</h5>
+                <p class="text-muted">Your payment receipt has been downloaded to your device.</p>
+                <button type="button" class="btn btn-primary" data-bs-dismiss="modal">
+                    <i class="bi bi-check me-2"></i>Got it
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Handle download button clicks
+    const downloadButtons = document.querySelectorAll('.download-btn');
+    
+    downloadButtons.forEach(button => {
+        button.addEventListener('click', function(e) {
+            // Optional: Show loading state
+            const originalText = this.innerHTML;
+            this.innerHTML = '<i class="bi bi-hourglass-split me-2"></i>Generating...';
+            this.disabled = true;
+            
+            // Re-enable after a short delay (PDF generation happens on server)
+            setTimeout(() => {
+                this.innerHTML = originalText;
+                this.disabled = false;
+            }, 2000);
+        });
+    });
+});
+</script>
+{% endblock %}
