@@ -15,8 +15,7 @@ DEBUG = False
 ALLOWED_HOSTS = [
     '127.0.0.1',
     'localhost',
-    'yourdomain.com',  # Add your actual domain
-    'www.yourdomain.com',  # Add your www domain
+    'learningspot.onrender.com',
     '192.168.1.68',  # Local network IP for testing
 ]
 
