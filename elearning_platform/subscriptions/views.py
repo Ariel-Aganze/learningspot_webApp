@@ -1061,7 +1061,7 @@ def download_payment_receipt(request, payment_id):
                          f'Date: <b>{issue_date.strftime("%B %d, %Y")}</b>', 
                          ParagraphStyle('HeaderLeft', parent=styles['Normal'], alignment=TA_LEFT,
                                        fontSize=10)),
-                Paragraph('+250 788 XXX XXX<br/>'
+                Paragraph('+250 784 602 752<br/>'
                          'Kigali, Rwanda', 
                          ParagraphStyle('HeaderRight', parent=styles['Normal'], alignment=TA_RIGHT,
                                        fontSize=10)),
