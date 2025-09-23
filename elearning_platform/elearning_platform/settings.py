@@ -159,7 +159,7 @@ DATABASES['default']['OPTIONS'] = {
 }
 
 
-SITE_URL = 'https://learningspotltd.org/'
+SITE_URL = 'https://learningspotltd.org'
 
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
@@ -209,6 +209,8 @@ CRISPY_TEMPLATE_PACK = "bootstrap5"
 
 CSRF_TRUSTED_ORIGINS = [
     'https://f8b2-2c0f-eb68-693-a400-b981-b5a8-ac9e-4443.ngrok-free.app',
+    'https://learningspotltd.org',
+    'https://learningspot.onrender.com',
     # more domains 
 ]
 
@@ -263,7 +265,7 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = 'DENY'
 
 # For production, uncomment these:
-# SECURE_SSL_REDIRECT = True
-# SECURE_HSTS_SECONDS = 31536000  # 1 year
-# SECURE_HSTS_INCLUDE_SUBDOMAINS = True
-# SECURE_HSTS_PRELOAD = True
+SECURE_SSL_REDIRECT = True
+SECURE_HSTS_SECONDS = 31536000  # 1 year
+SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+SECURE_HSTS_PRELOAD = True
