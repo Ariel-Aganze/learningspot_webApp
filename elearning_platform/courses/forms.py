@@ -47,7 +47,7 @@ class CourseForm(forms.ModelForm):
             'title': 'Course Title',
             'description': 'Course Description',
             'overview': 'Course Overview (Optional)',
-            'placement_test_price': 'Placement Test Price',
+            'placement_test_price': 'Registration Price',
             'is_active': 'Make course active immediately'
         }
         help_texts = {

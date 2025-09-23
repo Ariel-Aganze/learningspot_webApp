@@ -134,20 +134,20 @@ LOGGING = {
 WSGI_APPLICATION = 'elearning_platform.wsgi.application'
 
 # Database
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'elearning_platform',  
-        'USER': 'postgres',  
-        'PASSWORD': 'arikuagz',  
-        'HOST': 'localhost',
-        'PORT': '5432',
-    }
-}
-
 # DATABASES = {
-#     'default': dj_database_url.parse(config('DATABASE_URL'))
+#     'default': {
+#         'ENGINE': 'django.db.backends.postgresql',
+#         'NAME': 'elearning_platform',  
+#         'USER': 'postgres',  
+#         'PASSWORD': 'arikuagz',  
+#         'HOST': 'localhost',
+#         'PORT': '5432',
+#     }
 # }
+
+DATABASES = {
+    'default': dj_database_url.parse(config('DATABASE_URL'))
+}
 
 SITE_URL = 'http://192.168.1.68:8000'
 
