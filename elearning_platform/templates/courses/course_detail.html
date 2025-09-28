@@ -3,6 +3,18 @@
 {% block title %}{{ course.title }} - E-Learning Platform{% endblock %}
 
 {% block content %}
+<style>
+.registration-fee {
+    background-color: #e0f7fa; /* light cyan */
+    color: #00796b; /* dark teal text */
+    border-left: 5px solid #00796b; /* accent line on the left */
+    padding: 15px;
+    margin-bottom: 20px;
+    font-weight: 500;
+    border-radius: 5px;
+}
+</style>
+
 <div class="row">
     <div class="col-md-8">
         <div class="card">
@@ -12,12 +24,12 @@
                     <span class="badge badge-warning">Inactive Course</span>
                 {% endif %}
             </div>
-            <div class="card-body">
+            <div class="card-body" style="display:block; text-align:justify;">
                 <p class="card-text">{{ course.description }}</p>
                 
                 {% if course.placement_test_price %}
-                <div class="alert alert-info">
-                    <strong>Placement Test Required:</strong> RWF{{ course.placement_test_price }}
+                <div class="registration-fee">
+                    <strong>Registration Fee Required:</strong> RWF{{ course.placement_test_price }}
                 </div>
                 {% endif %}
                 
@@ -26,12 +38,17 @@
                     <ul class="list-group">
                         {% for level in levels %}
                         <li class="list-group-item">
-                            <strong>{{ level.name }}</strong>
-                            {% if level.description %}
-                                <br><small class="text-muted">{{ level.description }}</small>
+                            <strong>{{ level.get_level_display }}</strong>
+                           {% if level.description %}
+                                <br>
+                                    <small class="text-muted" style="display:block; text-align:justify;">
+                                        {{ level.description }}
+                                    </small>
                             {% endif %}
+                            <br><small class="text-info">Monthly Fee: RWF{{ level.price }}</small>
                         </li>
                         {% endfor %}
+
                     </ul>
                 {% else %}
                     <p class="text-muted">No levels defined for this course yet.</p>
@@ -114,4 +131,5 @@
         </div>
     </div>
 </div>
+
 {% endblock %}
