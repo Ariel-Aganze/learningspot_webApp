@@ -2,6 +2,8 @@ from django.db import models
 from django.utils.text import slugify
 from django.urls import reverse
 from django.core.exceptions import ValidationError
+from django.utils import timezone
+
 
 
 from accounts.models import User
@@ -57,6 +59,33 @@ class Course(models.Model):
     def get_admin_url(self):
         """Get URL for admin view (works for both active and inactive courses)"""
         return reverse('course_admin_detail', args=[self.slug])
+    def is_user_enrolled(self, user):
+        """
+        Check if a user is enrolled in this course.
+        Handles:
+        - Regular students via CoursePeriod
+        - Organization students via StudentCourseAssignment
+        - Students with approved CourseApproval
+        """
+        if hasattr(user, 'user_type') and user.user_type in ['teacher', 'admin']:
+            return True
+
+        from accounts.models import CourseApproval, StudentCourseAssignment
+
+    # Check if user has a course approval (placement test paid or organization access)
+        if CourseApproval.objects.filter(student=user, course=self, is_placement_test_paid=True).exists():
+            return True
+
+    # Check if user has a direct course assignment (organization student)
+        if StudentCourseAssignment.objects.filter(student=user, course=self, is_active=True).exists():
+            return True
+
+    # Check if user has a valid course period
+        if hasattr(user, 'course_periods'):
+            if user.course_periods.filter(course=self, start_date__lte=timezone.now().date(), end_date__gte=timezone.now().date()).exists():
+                return True
+
+        return False
 
 class CourseLevel(models.Model):
     LEVEL_CHOICES = (

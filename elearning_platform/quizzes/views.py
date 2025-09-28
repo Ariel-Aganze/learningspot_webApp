@@ -251,75 +251,81 @@ def edit_question_choices(request, question_id):
 def quiz_detail(request, quiz_id):
     """
     Display quiz details and handle quiz taking.
-    Fixed version with proper deadline validation for placement tests.
+    Teachers/admins can access any quiz without enrollment/payment.
+    Students must be enrolled and, for placement tests, have completed payment.
     """
     quiz = get_object_or_404(Quiz, id=quiz_id)
-    
-    # Check if user has permission to access this quiz
-    if not quiz.course.is_user_enrolled(request.user):
-        messages.error(request, "You are not enrolled in this course.")
-        return redirect('course_detail', slug=quiz.course.slug)
-    
-    # For placement tests, check if payment is required and made
-    if quiz.is_placement_test:
+    user = request.user
+
+    # --- Admin/Teacher bypass ---
+    if user.user_type in ['teacher', 'admin']:
+        bypass_enrollment = True
+    else:
+        bypass_enrollment = False
+
+    # --- Check enrollment for regular students ---
+    if not bypass_enrollment:
+        if not hasattr(quiz.course, 'is_user_enrolled') or not quiz.course.is_user_enrolled(user):
+            messages.error(request, "You are not enrolled in this course.")
+            return redirect('course_detail', slug=quiz.course.slug)
+
+    # --- Placement test payment check for students ---
+    if quiz.is_placement_test and not bypass_enrollment:
         try:
-            from courses.models import CourseApproval
-            approval = CourseApproval.objects.get(student=request.user)
+            approval = CourseApproval.objects.get(student=user)
             if not approval.is_placement_test_paid:
                 messages.warning(request, "Please complete payment before taking the placement test.")
                 return redirect('course_detail', slug=quiz.course.slug)
         except CourseApproval.DoesNotExist:
             messages.warning(request, "Please complete payment before taking the placement test.")
             return redirect('course_detail', slug=quiz.course.slug)
-    
-    # Check if user has already completed this quiz
+
+    # --- Check if user has already completed this quiz ---
     existing_attempt = QuizAttempt.objects.filter(
-        user=request.user, 
-        quiz=quiz, 
-        is_completed=True
+        user=user,
+        quiz=quiz,
+        completed=True
     ).first()
-    
+
     if existing_attempt:
-        # For placement tests, if already completed, show results
         if quiz.is_placement_test:
             messages.info(request, "You have already completed this placement test.")
             return redirect('quiz_results', attempt_id=existing_attempt.id)
-        # For regular quizzes, check if retakes are allowed
         elif not getattr(quiz, 'allow_retakes', False):
             messages.info(request, "You have already completed this quiz and retakes are not allowed.")
             return redirect('quiz_results', attempt_id=existing_attempt.id)
-    
-    # FIXED: Deadline validation - only apply to regular quizzes, not placement tests
+
+    # --- Current time ---
     current_time = timezone.now()
+
+    # --- Deadline check for regular quizzes ---
     if not quiz.is_placement_test and quiz.deadline and current_time > quiz.deadline:
         messages.error(request, f"This quiz deadline has passed on {quiz.deadline.strftime('%B %d, %Y at %I:%M %p')}.")
         return redirect('course_detail', slug=quiz.course.slug)
-    
-    # FIXED: For placement tests, ignore deadline and always allow access if payment is made
+
+    # --- Resume incomplete placement test attempt ---
     if quiz.is_placement_test:
-        # Check if there's an incomplete attempt
         incomplete_attempt = QuizAttempt.objects.filter(
-            user=request.user,
+            user=user,
             quiz=quiz,
-            is_completed=False
+            completed=False
         ).first()
-        
         if incomplete_attempt:
-            # Resume existing attempt
             messages.info(request, "Resuming your placement test...")
             return redirect('take_quiz', attempt_id=incomplete_attempt.id)
-    
-    # For regular quizzes, check start time
+
+    # --- Quiz start time check for regular quizzes ---
     if not quiz.is_placement_test and quiz.start_time and current_time < quiz.start_time:
         messages.info(request, f"This quiz will be available on {quiz.start_time.strftime('%B %d, %Y at %I:%M %p')}.")
         return redirect('course_detail', slug=quiz.course.slug)
-    
+
+    # --- Render quiz detail ---
     context = {
         'quiz': quiz,
         'existing_attempt': existing_attempt,
         'current_time': current_time,
     }
-    
+
     return render(request, 'quizzes/quiz_detail.html', context)
 
 @login_required
@@ -1613,10 +1619,10 @@ def quiz_results(request, attempt_id):
                 logger.debug(f"Processing placement test completion for {request.user.username}")
                 
                 # Calculate percentages for each level and determine new level
-                if accuracy_percentage < 40:
+                if accuracy_percentage <= 30:
                     new_level = 'beginner'
                     beginner_percentage = 100
-                elif accuracy_percentage < 75:
+                elif accuracy_percentage <= 70:
                     new_level = 'intermediate'
                     beginner_percentage = 100
                     intermediate_percentage = accuracy_percentage
@@ -1624,7 +1630,7 @@ def quiz_results(request, attempt_id):
                     new_level = 'advanced'
                     beginner_percentage = 100
                     intermediate_percentage = 100
-                    advanced_percentage = (accuracy_percentage - 75) * 4  # Scale to 100
+                    advanced_percentage = (accuracy_percentage - 70) * (100 / 30)  # Scale to 100
                 
                 logger.debug(f"Determined level: {new_level} based on score: {accuracy_percentage}%")
                 

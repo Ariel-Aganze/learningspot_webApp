@@ -34,7 +34,7 @@ class CourseForm(forms.ModelForm):
             }),
             'placement_test_price': forms.NumberInput(attrs={
                 'class': 'form-control',
-                'placeholder': 'Enter placement test price',
+                'placeholder': 'Enter Registration fee price',
                 'min': '0',
                 'step': '0.01',
                 'required': True
