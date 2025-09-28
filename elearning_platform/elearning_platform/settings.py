@@ -18,6 +18,7 @@ ALLOWED_HOSTS = [
     'learningspot.onrender.com',
     'learningspotltd.org',
     '192.168.1.68',
+    'c9a974691248.ngrok-free.app',
 ]
 
 # For 404 errors
@@ -161,6 +162,7 @@ DATABASES['default']['OPTIONS'] = {
 
 
 SITE_URL = 'https://learningspotltd.org'
+# SITE_URL = 'https://c9a974691248.ngrok-free.app' 
 
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
@@ -212,7 +214,7 @@ CRISPY_ALLOWED_TEMPLATE_PACKS = "bootstrap5"
 CRISPY_TEMPLATE_PACK = "bootstrap5"
 
 CSRF_TRUSTED_ORIGINS = [
-    'https://f8b2-2c0f-eb68-693-a400-b981-b5a8-ac9e-4443.ngrok-free.app',
+    'https://c9a974691248.ngrok-free.app',
     'https://learningspotltd.org',
     'https://learningspot.onrender.com',
     # more domains 
@@ -238,13 +240,13 @@ SESSION_SAVE_EVERY_REQUEST = True  # Refresh session on every request
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True  # Session expires when browser closes
 
 # Session Cookie Security
-SESSION_COOKIE_SECURE = True  # Set to True when using HTTPS in production
+# SESSION_COOKIE_SECURE = True  # Set to True when using HTTPS in production
 SESSION_COOKIE_HTTPONLY = True  # Prevent JavaScript access to session cookies
 SESSION_COOKIE_SAMESITE = 'Lax'  # CSRF protection
 SESSION_COOKIE_NAME = 'elearning_sessionid'  # Custom session cookie name
 
 # CSRF Cookie Security
-CSRF_COOKIE_SECURE = True  # Set to True when using HTTPS in production
+# CSRF_COOKIE_SECURE = True  # Set to True when using HTTPS in production
 CSRF_COOKIE_HTTPONLY = True  # Prevent JavaScript access to CSRF cookies
 CSRF_COOKIE_SAMESITE = 'Lax'  # CSRF protection
 CSRF_COOKIE_AGE = 7200  # Match session age
@@ -269,7 +271,17 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = 'DENY'
 
 # For production, uncomment these:
-SECURE_SSL_REDIRECT = True
+# SECURE_SSL_REDIRECT = True
 SECURE_HSTS_SECONDS = 31536000  # 1 year
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 SECURE_HSTS_PRELOAD = True
+
+if not DEBUG and not any(host.endswith('ngrok-free.app') for host in ALLOWED_HOSTS):
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+else:
+    SECURE_SSL_REDIRECT = False
+    SESSION_COOKIE_SECURE = False
+    CSRF_COOKIE_SECURE = False
+
