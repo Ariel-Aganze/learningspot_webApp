@@ -1618,35 +1618,23 @@ def quiz_results(request, attempt_id):
             try:
                 logger.debug(f"Processing placement test completion for {request.user.username}")
                 
-                # FIXED: Correct level determination logic
-                # 0-30% = Beginner
-                # 31-70% = Intermediate  
-                # 71-100% = Advanced
+                # Updated scoring logic: 0-30% = beginner, 31-70% = intermediate, 71-100% = advanced
                 if accuracy_percentage <= 30:
                     new_level = 'beginner'
                     beginner_percentage = 100
-                    intermediate_percentage = 0
-                    advanced_percentage = 0
-                    logger.debug(f"Level: Beginner (score: {accuracy_percentage}% <= 30%)")
-                elif accuracy_percentage <= 70:  # This will catch 31-70%
+                elif accuracy_percentage <= 70:
                     new_level = 'intermediate'
                     beginner_percentage = 100
-                    # Calculate intermediate progress: (score - 31) / (70 - 31) * 100
-                    intermediate_percentage = int(((accuracy_percentage - 31) / (70 - 31)) * 100)
-                    intermediate_percentage = max(0, min(100, intermediate_percentage))  # Ensure 0-100 range
-                    advanced_percentage = 0
-                    logger.debug(f"Level: Intermediate (score: {accuracy_percentage}% between 31-70%)")
-                else:  # This will catch 71-100%
+                    # Scale intermediate percentage: 31-70% maps to 0-100%
+                    intermediate_percentage = int(((accuracy_percentage - 30) / 40) * 100)
+                else:
                     new_level = 'advanced'
                     beginner_percentage = 100
                     intermediate_percentage = 100
-                    # Calculate advanced progress: (score - 71) / (100 - 71) * 100
-                    advanced_percentage = int(((accuracy_percentage - 71) / (100 - 71)) * 100)
-                    advanced_percentage = max(0, min(100, advanced_percentage))  # Ensure 0-100 range
-                    logger.debug(f"Level: Advanced (score: {accuracy_percentage}% >= 71%)")
+                    # Scale advanced percentage: 71-100% maps to 0-100%
+                    advanced_percentage = int(((accuracy_percentage - 70) / 30) * 100)
                 
                 logger.debug(f"Determined level: {new_level} based on score: {accuracy_percentage}%")
-                logger.debug(f"Progress bars - Beginner: {beginner_percentage}%, Intermediate: {intermediate_percentage}%, Advanced: {advanced_percentage}%")
                 
                 # Update the student's proficiency level in their profile
                 from accounts.models import StudentProfile
@@ -1689,7 +1677,7 @@ def quiz_results(request, attempt_id):
                             if subscription.is_organization_student:
                                 # Organization student - free access
                                 messages.success(request, 
-                                    f"Congratulations! You've been placed at {new_level.title()} level. "
+                                    f"🎉 Congratulations! You've been placed at {new_level.title()} level. "
                                     f"As an organization member, you have free access to all course content. "
                                     f"You can start learning immediately!"
                                 )
@@ -1698,13 +1686,13 @@ def quiz_results(request, attempt_id):
                                 # Regular student - needs to pay
                                 if was_existing and level_changed and not is_first_completion:
                                     messages.success(request, 
-                                        f"Level updated to {new_level.title()}! "
+                                        f"🎉 Level updated to {new_level.title()}! "
                                         f"Your subscription has been updated to RWF {subscription.monthly_price:,.0f}/month. "
                                         f"<a href='/subscriptions/payment/{subscription.id}/' class='alert-link fw-bold'>Make payment</a> to continue accessing content."
                                     )
                                 else:
                                     messages.success(request, 
-                                        f"Congratulations! You've been placed at {new_level.title()} level. "
+                                        f"🎉 Congratulations! You've been placed at {new_level.title()} level. "
                                         f"Monthly subscription fee: RWF {subscription.monthly_price:,.0f}. "
                                     )
                                     subscription_created = True
@@ -1715,7 +1703,7 @@ def quiz_results(request, attempt_id):
                         subscription_error = "Subscription module not available"
                         logger.warning("Subscription utils not available - placement test completed without subscription creation")
                         messages.info(request, 
-                            f"Congratulations! You've been placed at {new_level.title()} level. "
+                            f"🎉 Congratulations! You've been placed at {new_level.title()} level. "
                             f"Please contact support to set up your subscription."
                         )
                     except Exception as e:
