@@ -53,6 +53,8 @@ import io
 import os
 from datetime import datetime
 import calendar
+from subscriptions.models import get_effective_subscription_settings
+
 
 
 def is_admin(user):
@@ -153,6 +155,7 @@ def subscription_detail(request, subscription_id):
     
     return render(request, 'subscriptions/subscription_detail.html', context)
 
+
 @login_required
 def make_payment(request, subscription_id):
     """Handle monthly payment submission"""
@@ -200,23 +203,20 @@ def make_payment(request, subscription_id):
     else:
         form = MonthlyPaymentForm(instance=payment)
     
-    # Get payment settings for display - UPDATED
-    from subscriptions.models import SubscriptionSettings
-    try:
-        payment_settings = SubscriptionSettings.get_settings()
-    except:
-        payment_settings = None
+    # Use effective settings for this course
+    payment_settings = get_effective_subscription_settings(subscription.course)
     
     context = {
         'subscription': subscription,
         'payment': payment,
         'form': form,
-        'payment_settings': payment_settings,  # This now includes MTN settings
+        'payment_settings': payment_settings,  # Now includes course-specific or global MTN settings
         'current_month_name': calendar.month_name[current_month.month],
         'current_year': current_month.year,
     }
     
     return render(request, 'subscriptions/make_payment.html', context)
+
 
 @login_required
 def payment_history(request):
