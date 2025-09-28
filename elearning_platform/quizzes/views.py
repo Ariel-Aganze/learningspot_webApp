@@ -1622,15 +1622,18 @@ def quiz_results(request, attempt_id):
                 if accuracy_percentage <= 30:
                     new_level = 'beginner'
                     beginner_percentage = 100
+                    intermediate_percentage = 0
+                    advanced_percentage = 0
                 elif accuracy_percentage <= 70:
                     new_level = 'intermediate'
                     beginner_percentage = 100
-                    intermediate_percentage = accuracy_percentage
+                    intermediate_percentage = int(((accuracy_percentage - 31) / (70 - 31)) * 100)  # normalized 0-100
+                    advanced_percentage = 0
                 else:
                     new_level = 'advanced'
                     beginner_percentage = 100
                     intermediate_percentage = 100
-                    advanced_percentage = (accuracy_percentage - 70) * (100 / 30)  # Scale to 100
+                    advanced_percentage = int(((accuracy_percentage - 71) / (100 - 71)) * 100)   # Scale to 100
                 
                 logger.debug(f"Determined level: {new_level} based on score: {accuracy_percentage}%")
                 
