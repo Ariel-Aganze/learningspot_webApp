@@ -161,8 +161,8 @@ DATABASES['default']['OPTIONS'] = {
 }
 
 
-# SITE_URL = 'https://learningspotltd.org'
-SITE_URL = 'https://c9a974691248.ngrok-free.app' 
+SITE_URL = 'https://learningspotltd.org'
+# SITE_URL = 'https://c9a974691248.ngrok-free.app' 
 
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
