@@ -1602,9 +1602,15 @@ def quiz_results(request, attempt_id):
         else:
             accuracy_percentage = 0
         
-        # Update attempt score if not already calculated
+        # Calculate score percentage based on points earned
+        if total_possible > 0:
+            score_percentage = int((points_earned / total_possible) * 100)
+        else:
+            score_percentage = 0
+        
+        # Update attempt score if not already calculated (use score_percentage, not accuracy_percentage)
         if not attempt.score or attempt.score == 0:
-            attempt.score = accuracy_percentage
+            attempt.score = score_percentage
             attempt.save()
         
         # For placement tests, show the detailed score breakdown and handle level assignment
@@ -1618,23 +1624,23 @@ def quiz_results(request, attempt_id):
             try:
                 logger.debug(f"Processing placement test completion for {request.user.username}")
                 
-                # Updated scoring logic: 0-30% = beginner, 31-70% = intermediate, 71-100% = advanced
-                if accuracy_percentage <= 30:
+                # Updated scoring logic based on POINTS EARNED: 0-30% = beginner, 31-70% = intermediate, 71-100% = advanced
+                if score_percentage <= 30:
                     new_level = 'beginner'
                     beginner_percentage = 100
-                elif accuracy_percentage <= 70:
+                elif score_percentage <= 70:
                     new_level = 'intermediate'
                     beginner_percentage = 100
                     # Scale intermediate percentage: 31-70% maps to 0-100%
-                    intermediate_percentage = int(((accuracy_percentage - 30) / 40) * 100)
+                    intermediate_percentage = int(((score_percentage - 30) / 40) * 100)
                 else:
                     new_level = 'advanced'
                     beginner_percentage = 100
                     intermediate_percentage = 100
                     # Scale advanced percentage: 71-100% maps to 0-100%
-                    advanced_percentage = int(((accuracy_percentage - 70) / 30) * 100)
+                    advanced_percentage = int(((score_percentage - 70) / 30) * 100)
                 
-                logger.debug(f"Determined level: {new_level} based on score: {accuracy_percentage}%")
+                logger.debug(f"Determined level: {new_level} based on points score: {score_percentage}% (points: {points_earned}/{total_possible})")
                 
                 # Update the student's proficiency level in their profile
                 from accounts.models import StudentProfile
@@ -1861,6 +1867,7 @@ def quiz_results(request, attempt_id):
             'correct_answers': correct_answers,
             'incorrect_answers': total_questions - correct_answers,
             'accuracy_percentage': accuracy_percentage,
+            'score_percentage': score_percentage,
             'points_earned': points_earned,
             'total_possible': total_possible,
             'score_percentage': int((points_earned / total_possible * 100)) if total_possible > 0 else 0,
@@ -1899,7 +1906,7 @@ def quiz_results(request, attempt_id):
             'can_retake': getattr(quiz, 'allow_retakes', False) and not quiz.is_placement_test,
         }
         
-        logger.debug(f"Rendering quiz results with context: accuracy={accuracy_percentage}%, level={new_level}")
+        logger.debug(f"Rendering quiz results with context: accuracy={accuracy_percentage}%, score={score_percentage}%, level={new_level}")
         
         return render(request, 'quizzes/quiz_results.html', context)
         
