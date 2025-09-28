@@ -54,7 +54,7 @@ class CourseForm(forms.ModelForm):
             'title': 'Enter a unique, descriptive title for the course',
             'description': 'Provide a detailed description of what the course covers',
             'overview': 'Optional: Add an overview or introduction to the course',
-            'placement_test_price': 'Set the price for the placement test',
+            'placement_test_price': 'Set the price for the registration fee',
             'is_active': 'Uncheck to create the course as draft (not visible to students)'
         }
     
