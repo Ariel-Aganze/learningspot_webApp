@@ -1522,7 +1522,6 @@ def take_quiz(request, attempt_id):
     
     return render(request, template_name, context)
 
-
 @login_required
 def quiz_results(request, attempt_id):
     """View to show quiz results after completion"""
