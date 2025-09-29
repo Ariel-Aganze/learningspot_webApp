@@ -85,6 +85,6 @@ def render_email_template(template_name, context):
     
     # Extract subject from the first line of the text message
     subject_line = plain_message.split('\n')[0].strip()
-    subject = subject_line if subject_line else 'Notification from Learning Spot'
+    subject = subject_line if subject_line else 'Notification from LearningSpot'
     
     return subject, html_message, plain_message
