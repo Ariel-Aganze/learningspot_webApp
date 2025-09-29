@@ -16,185 +16,187 @@
     <!-- Custom CSS -->
     <link rel="stylesheet" href="{% static 'css/style.css' %}">
     <style>
-        :root {
-            --primary-color: #47e205;
-            --secondary-color: #2e206d;
-        }
-        
-        .btn-primary {
-            background-color: var(--primary-color);
-            border-color: var(--primary-color);
-        }
-        
-        .btn-primary:hover {
-            background-color: #3ac004;
-            border-color: #3ac004;
-        }
-        
-        .btn-secondary {
-            background-color: var(--secondary-color);
-            border-color: var(--secondary-color);
-        }
-        
-        .text-primary {
-            color: var(--primary-color) !important;
-        }
-        
-        .text-secondary {
-            color: var(--secondary-color) !important;
-        }
-        
-        .navbar {
-            background-color: white;
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-        }
-        
-        .navbar-brand {
-            color: var(--primary-color);
-            font-weight: bold;
-            padding: 0.5rem 0;
-        }
-        
-        .navbar-brand img {
-            height: 75px;
-            width: auto;
-            transition: transform 0.3s ease;
-        }
-        
-        .navbar-brand:hover img {
-            transform: scale(1.05);
-        }
-        
-        .nav-link {
-            color: #333;
-        }
-        
-        .nav-link:hover {
-            color: var(--primary-color);
-        }
-        
-        .dropdown-menu .dropdown-item:active {
-            background-color: var(--primary-color);
-        }
-        
-        /* Footer Styles */
-        .footer {
-            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
-            color: #333;
-            margin-top: 60px;
-            border-top: 3px solid var(--primary-color);
-        }
-        
+    :root {
+        --primary-color: #47e205;
+        --secondary-color: #2e206d;
+    }
+    
+    .btn-primary {
+        background-color: var(--primary-color);
+        border-color: var(--primary-color);
+    }
+    
+    .btn-primary:hover {
+        background-color: #3ac004;
+        border-color: #3ac004;
+    }
+    
+    .btn-secondary {
+        background-color: var(--secondary-color);
+        border-color: var(--secondary-color);
+    }
+    
+    .text-primary {
+        color: var(--primary-color) !important;
+    }
+    
+    .text-secondary {
+        color: var(--secondary-color) !important;
+    }
+    
+    .navbar {
+        background-color: white;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+    
+    .navbar-brand {
+        color: var(--primary-color);
+        font-weight: bold;
+        padding: 0.5rem 0;
+    }
+    
+    .navbar-brand img {
+        height: 75px;
+        width: auto;
+        transition: transform 0.3s ease;
+    }
+    
+    .navbar-brand:hover img {
+        transform: scale(1.05);
+    }
+    
+    .nav-link {
+        color: #333;
+    }
+    
+    .nav-link:hover {
+        color: var(--primary-color);
+    }
+    
+    .dropdown-menu .dropdown-item:active {
+        background-color: var(--primary-color);
+    }
+    
+    /* Footer Styles */
+    .footer {
+        background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+        color: #333;
+        margin-top: 60px;
+        border-top: 3px solid var(--primary-color);
+    }
+    
+    .footer-upper {
+        padding: 40px 0 20px 0;
+    }
+    
+    .footer-lower {
+        background-color: white; /* White background */
+        padding: 20px 0;
+        border-top: 1px solid rgba(0, 0, 0, 0.1);
+        color: var(--primary-color); /* Green text */
+    }
+    
+    .footer-section h5 {
+        color: var(--secondary-color) !important;
+        margin-bottom: 20px;
+        font-weight: 600;
+    }
+    
+    .footer-link {
+        color: #6c757d;
+        text-decoration: none;
+        transition: color 0.3s ease;
+        font-size: 0.9rem;
+    }
+    
+    .footer-link:hover {
+        color: var(--primary-color);
+        text-decoration: none;
+    }
+    
+    .contact-info li {
+        color: #6c757d;
+        font-size: 0.9rem;
+    }
+    
+    .social-link {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 35px;
+        height: 35px;
+        background-color: var(--primary-color);
+        color: white;
+        border-radius: 50%;
+        text-decoration: none;
+        transition: all 0.3s ease;
+        font-size: 1rem;
+    }
+    
+    .social-link:hover {
+        background-color: var(--secondary-color);
+        color: white;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+    }
+    
+    .footer-logo {
+        color: var(--primary-color); /* Green text */
+    }
+    
+    .footer-logo img {
+        height: 70px;
+        width: auto;
+        filter: none; /* Keep original green logo */
+    }
+    
+    .footer-copyright {
+        color: var(--primary-color); /* Green copyright */
+        font-size: 0.9rem;
+    }
+    
+    /* Responsive footer */
+    @media (max-width: 768px) {
         .footer-upper {
-            padding: 40px 0 20px 0;
+            padding: 30px 0 15px 0;
+        }
+        
+        .footer-section {
+            text-align: center;
+            margin-bottom: 30px;
         }
         
         .footer-lower {
-            background-color: var(--primary-color);
-            padding: 20px 0;
-            border-top: 1px solid rgba(0, 0, 0, 0.1);
-        }
-        
-        .footer-section h5 {
-            color: var(--secondary-color) !important;
-            margin-bottom: 20px;
-            font-weight: 600;
-        }
-        
-        .footer-link {
-            color: #6c757d;
-            text-decoration: none;
-            transition: color 0.3s ease;
-            font-size: 0.9rem;
-        }
-        
-        .footer-link:hover {
-            color: var(--primary-color);
-            text-decoration: none;
-        }
-        
-        .contact-info li {
-            color: #6c757d;
-            font-size: 0.9rem;
-        }
-        
-        .social-link {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 35px;
-            height: 35px;
-            background-color: var(--primary-color);
-            color: white;
-            border-radius: 50%;
-            text-decoration: none;
-            transition: all 0.3s ease;
-            font-size: 1rem;
-        }
-        
-        .social-link:hover {
-            background-color: var(--secondary-color);
-            color: white;
-            transform: translateY(-2px);
-            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            text-align: center;
         }
         
         .footer-logo {
-            color: white;
+            justify-content: center;
+            margin-bottom: 15px;
         }
         
-        .footer-logo img {
-            height: 70px;
-            width: auto;
-            filter: brightness(0) invert(1); /* Makes the logo white */
+        .navbar-brand img {
+            height: 35px;
         }
-        
-        .footer-copyright {
-            color: white;
-            font-size: 0.9rem;
-        }
-        
-        /* Responsive footer */
-        @media (max-width: 768px) {
-            .footer-upper {
-                padding: 30px 0 15px 0;
-            }
-            
-            .footer-section {
-                text-align: center;
-                margin-bottom: 30px;
-            }
-            
-            .footer-lower {
-                text-align: center;
-            }
-            
-            .footer-logo {
-                justify-content: center;
-                margin-bottom: 15px;
-            }
-            
-            .navbar-brand img {
-                height: 35px;
-            }
-        }
-        
-        /* Smooth scrolling */
-        html {
-            scroll-behavior: smooth;
-        }
-        
-        /* Offset for fixed navbar */
-        section, div[id] {
-            scroll-margin-top: 80px;
-        }
-        
-        /* Active nav link styling for sections */
-        .navbar-nav .nav-link.section-active {
-            color: var(--primary-color) !important;
-            font-weight: 600;
-        }
-    </style>
+    }
+    
+    /* Smooth scrolling */
+    html {
+        scroll-behavior: smooth;
+    }
+    
+    /* Offset for fixed navbar */
+    section, div[id] {
+        scroll-margin-top: 80px;
+    }
+    
+    /* Active nav link styling for sections */
+    .navbar-nav .nav-link.section-active {
+        color: var(--primary-color) !important;
+        font-weight: 600;
+    }
+</style>
+
     {% block extra_css %}{% endblock %}
 </head>
 <body>
