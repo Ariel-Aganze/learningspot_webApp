@@ -227,7 +227,7 @@ EMAIL_PORT = 587
 EMAIL_USE_TLS = True
 EMAIL_HOST_USER = 'learningspotltd@gmail.com' 
 EMAIL_HOST_PASSWORD = 'prog bkhh dpyz snwn'  
-DEFAULT_FROM_EMAIL = 'Learning Spot <learningspotltd@gmail.com>'
+DEFAULT_FROM_EMAIL = 'LearningSpot <learningspotltd@gmail.com>'
 SITE_NAME = 'LearningSpot'
 
 
