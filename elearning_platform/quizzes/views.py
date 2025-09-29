@@ -1618,21 +1618,19 @@ def quiz_results(request, attempt_id):
             try:
                 logger.debug(f"Processing placement test completion for {request.user.username}")
                 
-                # Updated scoring logic: 0-30% = beginner, 31-70% = intermediate, 71-100% = advanced
-                if accuracy_percentage <= 30:
+                # Calculate percentages for each level and determine new level
+                if accuracy_percentage < 40:
                     new_level = 'beginner'
                     beginner_percentage = 100
-                elif accuracy_percentage <= 70:
+                elif accuracy_percentage < 75:
                     new_level = 'intermediate'
                     beginner_percentage = 100
-                    # Scale intermediate percentage: 31-70% maps to 0-100%
-                    intermediate_percentage = int(((accuracy_percentage - 30) / 40) * 100)
+                    intermediate_percentage = accuracy_percentage
                 else:
                     new_level = 'advanced'
                     beginner_percentage = 100
                     intermediate_percentage = 100
-                    # Scale advanced percentage: 71-100% maps to 0-100%
-                    advanced_percentage = int(((accuracy_percentage - 70) / 30) * 100)
+                    advanced_percentage = (accuracy_percentage - 75) * 4  # Scale to 100
                 
                 logger.debug(f"Determined level: {new_level} based on score: {accuracy_percentage}%")
                 
