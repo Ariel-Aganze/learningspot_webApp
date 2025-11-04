@@ -592,6 +592,7 @@
                                         <th>Name</th>
                                         <th>Email</th>
                                         <th>Assigned Teacher</th>
+                                        <th>Courses</th>
                                         <th>Status</th>
                                         <th>Actions</th>
                                     </tr>
@@ -610,7 +611,7 @@
                                             <div>
                                                 <strong>{{ student.get_full_name|default:student.username }}</strong>
                                                 {% if student.student_profile.proficiency_level %}
-                                                <br><small class="text-muted">Level: {{ student.student_profile.get_proficiency_level_display }}</small>
+                                                <!-- <br><small class="text-muted">Level: {{ student.student_profile.get_proficiency_level_display }}</small> -->
                                                 {% endif %}
                                             </div>
                                         </td>
@@ -621,6 +622,84 @@
                                             {% else %}
                                                 <span class="text-muted">Not assigned</span>
                                             {% endif %}
+                                        </td>
+                                        <td>
+                                            {% with assigned_courses=student.assigned_courses.all %}
+                                            {% if assigned_courses %}
+                                                <ul class="list-unstyled mb-0">
+                                                {% for assignment in assigned_courses %}
+                                                    {% if assignment.is_active %}
+                                                    <li>
+                                                        <span class="badge bg-primary">{{ assignment.course.title }}</span>
+                                                        {% if assignment.course.level %}
+                                                        <small class="text-muted">(Level {{ assignment.course.level }})</small>
+                                                        {% endif %}
+                                                    </li>
+                                                    {% endif %}
+                                                {% endfor %}
+                                                </ul>
+                                            {% else %}
+                                                {% with course_periods=student.course_periods.all %}
+                                                {% if course_periods %}
+                                                    <ul class="list-unstyled mb-0">
+                                                    {% for period in course_periods %}
+                                                        <li class="mb-1">
+                                                            {% if period.is_active %}
+                                                            <span class="badge bg-success">{{ period.course.title }}</span>
+                                                            {% elif period.is_expired %}
+                                                            <span class="badge bg-secondary">{{ period.course.title }}</span>
+                                                            {% else %}
+                                                            <span class="badge bg-warning">{{ period.course.title }}</span>
+                                                            {% endif %}
+                                                            {% if period.course.level %}
+                                                            <small class="text-muted">(Level {{ period.course.level }})</small>
+                                                            {% endif %}
+                                                            <br>
+                                                            <small class="text-muted">{{ period.start_date|date:"M d, Y" }} - {{ period.end_date|date:"M d, Y" }}</small>
+                                                        </li>
+                                                    {% endfor %}
+                                                    </ul>
+                                                {% else %}
+                                                    {% with course_approvals=student.course_approvals.all %}
+                                                    {% if course_approvals %}
+                                                        <ul class="list-unstyled mb-0">
+                                                        {% for approval in course_approvals %}
+                                                            {% if approval.course %}
+                                                            <li class="mb-1">
+                                                                <span class="badge bg-info">{{ approval.course.title }}</span>
+                                                                {% if approval.course.level %}
+                                                                <small class="text-muted">(Level {{ approval.course.level }})</small>
+                                                                {% endif %}
+                                                            </li>
+                                                            {% endif %}
+                                                        {% endfor %}
+                                                        </ul>
+                                                    {% else %}
+                                                        {% with payments=student.payment_proofs.all %}
+                                                        {% if payments %}
+                                                            <ul class="list-unstyled mb-0">
+                                                            {% for payment in payments %}
+                                                                {% if payment.status == 'approved' %}
+                                                                <li class="mb-1">
+                                                                    <span class="badge bg-warning text-dark">{{ payment.course.title }}</span>
+                                                                    {% if payment.course.level %}
+                                                                    <small class="text-muted">(Level {{ payment.course.level }})</small>
+                                                                    {% endif %}
+                                                                    <small class="text-muted d-block">Payment approved</small>
+                                                                </li>
+                                                                {% endif %}
+                                                            {% endfor %}
+                                                            </ul>
+                                                        {% else %}
+                                                            <span class="text-muted">Not enrolled</span>
+                                                        {% endif %}
+                                                        {% endwith %}
+                                                    {% endif %}
+                                                    {% endwith %}
+                                                {% endif %}
+                                                {% endwith %}
+                                            {% endif %}
+                                            {% endwith %}
                                         </td>
                                         <td>
                                             <span class="badge {% if student.is_active %}bg-success{% else %}bg-secondary{% endif %}">
