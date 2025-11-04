@@ -379,9 +379,9 @@
                         </optgroup>
                         
                         <!-- Communication -->
-                        <optgroup label="Communication">
+                        <!-- <optgroup label="Communication">
                             <option value="send_reminders">📧 Send Payment Reminders</option>
-                        </optgroup>
+                        </optgroup> -->
                     </select>
                     
                     <!-- Custom days input (hidden by default) -->
@@ -531,11 +531,11 @@
                                     
                                     <!-- Communication -->
                                     {% if not subscription.is_organization_student %}
-                                        <li>
+                                        <!-- <li>
                                             <a class="dropdown-item text-info" href="#" onclick="sendReminder({{ subscription.id }})">
                                                 <i class="bi bi-envelope me-2"></i>Send Reminder
                                             </a>
-                                        </li>
+                                        </li> -->
                                     {% endif %}
                                     
                                     <li><hr class="dropdown-divider"></li>

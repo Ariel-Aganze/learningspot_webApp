@@ -576,121 +576,200 @@
 </div>
 
             <!-- Students Tab -->
-            <div class="tab-pane fade" id="students" role="tabpanel">
-                <div class="card shadow">
-                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                        <h5 class="mb-0">Student Management</h5>
-                        <a href="{% url 'create_student' %}" class="btn btn-sm btn-primary">Add New Student</a>
-                    </div>
-                    <div class="card-body">
-                        {% if students %}
-                        <div class="table-responsive">
-                            <table class="table">
-                                <thead>
-                                    <tr>
-                                        <th>Student ID</th>
-                                        <th>Name</th>
-                                        <th>Email</th>
-                                        <th>Assigned Teacher</th>
-                                        <th>Status</th>
-                                        <th>Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {% for student in students %}
-                                    <tr>
-                                        <td>
-                                            {% if student.student_id %}
-                                                <span class="badge bg-info">{{ student.student_id }}</span>
-                                            {% else %}
-                                                <a href="{% url 'assign_student_id' student.id %}" class="btn btn-xs btn-outline-info">Assign ID</a>
-                                            {% endif %}
-                                        </td>
-                                        <td>
-                                            <div>
-                                                <strong>{{ student.get_full_name|default:student.username }}</strong>
-                                                {% if student.student_profile.proficiency_level %}
-                                                <br><small class="text-muted">Level: {{ student.student_profile.get_proficiency_level_display }}</small>
-                                                {% endif %}
-                                            </div>
-                                        </td>
-                                        <td>{{ student.email }}</td>
-                                        <td>
-                                            {% if student.student_profile.assigned_teacher %}
-                                                {{ student.student_profile.assigned_teacher.get_full_name|default:student.student_profile.assigned_teacher.username }}
-                                            {% else %}
-                                                <span class="text-muted">Not assigned</span>
-                                            {% endif %}
-                                        </td>
-                                        <td>
-                                            <span class="badge {% if student.is_active %}bg-success{% else %}bg-secondary{% endif %}">
-                                                {% if student.is_active %}Active{% else %}Inactive{% endif %}
-                                            </span>
-                                        </td>
-                                        <td>
-                                            <div class="btn-group btn-group-sm">
-                                                <a href="{% url 'assign_teacher' student.id %}" class="btn btn-outline-primary">Assign Teacher</a>
-                                                <!-- <a href="{% url 'set_course_periods' student.id %}" class="btn btn-outline-info">Set Periods</a> -->
-                                                <form method="post" action="{% url 'toggle_user_status' student.id %}" style="display: inline;">
-                                                    {% csrf_token %}
-                                                    {% if student.is_active %}
-                                                        <button type="submit" class="btn btn-outline-warning btn-sm" onclick="return confirm('Deactivate this student?')">Deactivate</button>
-                                                    {% else %}
-                                                        <button type="submit" class="btn btn-outline-success btn-sm" onclick="return confirm('Activate this student?')">Activate</button>
-                                                    {% endif %}
-                                                </form>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
+                <div class="tab-pane fade" id="students" role="tabpanel">
+                    <div class="card shadow">
+                        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                            <h5 class="mb-0">Student Management</h5>
+                            <a href="{% url 'create_student' %}" class="btn btn-sm btn-primary">Add New Student</a>
                         </div>
-                        
-                        <!-- Pagination for Students -->
-                        {% if students.has_other_pages %}
-                        <nav aria-label="Students pagination">
-                            <ul class="pagination justify-content-center">
-                                {% if students.has_previous %}
-                                <li class="page-item">
-                                    <a class="page-link" href="?students_page={{ students.previous_page_number }}#students" tabindex="-1">Previous</a>
-                                </li>
-                                {% else %}
-                                <li class="page-item disabled">
-                                    <span class="page-link">Previous</span>
-                                </li>
-                                {% endif %}
-                                
-                                {% for i in students.paginator.page_range %}
-                                {% if students.number == i %}
-                                <li class="page-item active">
-                                    <span class="page-link">{{ i }}</span>
-                                </li>
-                                {% else %}
-                                <li class="page-item">
-                                    <a class="page-link" href="?students_page={{ i }}#students">{{ i }}</a>
-                                </li>
-                                {% endif %}
-                                {% endfor %}
-                                
-                                {% if students.has_next %}
-                                <li class="page-item">
-                                    <a class="page-link" href="?students_page={{ students.next_page_number }}#students">Next</a>
-                                </li>
-                                {% else %}
-                                <li class="page-item disabled">
-                                    <span class="page-link">Next</span>
-                                </li>
-                                {% endif %}
-                            </ul>
-                        </nav>
-                        {% endif %}
-                        {% else %}
-                        <div class="alert alert-info">No students registered yet.</div>
-                        {% endif %}
+                        <div class="card-body">
+                            {% if students %}
+                            <div class="table-responsive">
+                                <table class="table">
+                                    <thead>
+                                        <tr>
+                                            <th>Student ID</th>
+                                            <th>Name</th>
+                                            <th>Email</th>
+                                            <th>Assigned Teacher</th>
+                                            <th>Courses</th>
+                                            <th>Status</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for student in students %}
+                                        <tr>
+                                            <td>
+                                                {% if student.student_id %}
+                                                    <span class="badge bg-info">{{ student.student_id }}</span>
+                                                {% else %}
+                                                    <a href="{% url 'assign_student_id' student.id %}" class="btn btn-xs btn-outline-info">Assign ID</a>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                <div>
+                                                    <strong>{{ student.get_full_name|default:student.username }}</strong>
+                                                    {% if student.student_profile.proficiency_level %}
+                                                    <!-- <br><small class="text-muted">Level: {{ student.student_profile.get_proficiency_level_display }}</small> -->
+                                                    {% endif %}
+                                                </div>
+                                            </td>
+                                            <td>{{ student.email }}</td>
+                                            <td>
+                                                {% if student.student_profile.assigned_teacher %}
+                                                    {{ student.student_profile.assigned_teacher.get_full_name|default:student.student_profile.assigned_teacher.username }}
+                                                {% else %}
+                                                    <span class="text-muted">Not assigned</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                {% with assigned_courses=student.assigned_courses.all %}
+                                                {% if assigned_courses %}
+                                                    <ul class="list-unstyled mb-0">
+                                                    {% for assignment in assigned_courses %}
+                                                        {% if assignment.is_active %}
+                                                        <li>
+                                                            <span class="badge bg-primary">{{ assignment.course.title }}</span>
+                                                            {% if assignment.course.level %}
+                                                            <small class="text-muted">(Level {{ assignment.course.level }})</small>
+                                                            {% endif %}
+                                                        </li>
+                                                        {% endif %}
+                                                    {% endfor %}
+                                                    </ul>
+                                                {% else %}
+                                                    {% with course_periods=student.course_periods.all %}
+                                                    {% if course_periods %}
+                                                        <ul class="list-unstyled mb-0">
+                                                        {% for period in course_periods %}
+                                                            <li class="mb-1">
+                                                                {% if period.is_active %}
+                                                                <span class="badge bg-success">{{ period.course.title }}</span>
+                                                                {% elif period.is_expired %}
+                                                                <span class="badge bg-secondary">{{ period.course.title }}</span>
+                                                                {% else %}
+                                                                <span class="badge bg-warning">{{ period.course.title }}</span>
+                                                                {% endif %}
+                                                                {% if period.course.level %}
+                                                                <small class="text-muted">(Level {{ period.course.level }})</small>
+                                                                {% endif %}
+                                                                <br>
+                                                                <small class="text-muted">{{ period.start_date|date:"M d, Y" }} - {{ period.end_date|date:"M d, Y" }}</small>
+                                                            </li>
+                                                        {% endfor %}
+                                                        </ul>
+                                                    {% else %}
+                                                        {% with course_approvals=student.course_approvals.all %}
+                                                        {% if course_approvals %}
+                                                            <ul class="list-unstyled mb-0">
+                                                            {% for approval in course_approvals %}
+                                                                {% if approval.course %}
+                                                                <li class="mb-1">
+                                                                    <span class="badge bg-info">{{ approval.course.title }}</span>
+                                                                    {% if approval.course.level %}
+                                                                    <small class="text-muted">(Level {{ approval.course.level }})</small>
+                                                                    {% endif %}
+                                                                </li>
+                                                                {% endif %}
+                                                            {% endfor %}
+                                                            </ul>
+                                                        {% else %}
+                                                            {% with payments=student.payment_proofs.all %}
+                                                            {% if payments %}
+                                                                <ul class="list-unstyled mb-0">
+                                                                {% for payment in payments %}
+                                                                    {% if payment.status == 'approved' %}
+                                                                    <li class="mb-1">
+                                                                        <span class="badge bg-warning text-dark">{{ payment.course.title }}</span>
+                                                                        {% if payment.course.level %}
+                                                                        <small class="text-muted">(Level {{ payment.course.level }})</small>
+                                                                        {% endif %}
+                                                                        <small class="text-muted d-block">Payment approved</small>
+                                                                    </li>
+                                                                    {% endif %}
+                                                                {% endfor %}
+                                                                </ul>
+                                                            {% else %}
+                                                                <span class="text-muted">Not enrolled</span>
+                                                            {% endif %}
+                                                            {% endwith %}
+                                                        {% endif %}
+                                                        {% endwith %}
+                                                    {% endif %}
+                                                    {% endwith %}
+                                                {% endif %}
+                                                {% endwith %}
+                                            </td>
+                                            <td>
+                                                <span class="badge {% if student.is_active %}bg-success{% else %}bg-secondary{% endif %}">
+                                                    {% if student.is_active %}Active{% else %}Inactive{% endif %}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <div class="btn-group btn-group-sm">
+                                                    <a href="{% url 'assign_teacher' student.id %}" class="btn btn-outline-primary">Assign Teacher</a>
+                                                    <!-- <a href="{% url 'set_course_periods' student.id %}" class="btn btn-outline-info">Set Periods</a> -->
+                                                    <form method="post" action="{% url 'toggle_user_status' student.id %}" style="display: inline;">
+                                                        {% csrf_token %}
+                                                        {% if student.is_active %}
+                                                            <button type="submit" class="btn btn-outline-warning btn-sm" onclick="return confirm('Deactivate this student?')">Deactivate</button>
+                                                        {% else %}
+                                                            <button type="submit" class="btn btn-outline-success btn-sm" onclick="return confirm('Activate this student?')">Activate</button>
+                                                        {% endif %}
+                                                    </form>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                            
+                            <!-- Pagination for Students -->
+                            {% if students.has_other_pages %}
+                            <nav aria-label="Students pagination">
+                                <ul class="pagination justify-content-center">
+                                    {% if students.has_previous %}
+                                    <li class="page-item">
+                                        <a class="page-link" href="?students_page={{ students.previous_page_number }}#students" tabindex="-1">Previous</a>
+                                    </li>
+                                    {% else %}
+                                    <li class="page-item disabled">
+                                        <span class="page-link">Previous</span>
+                                    </li>
+                                    {% endif %}
+                                    
+                                    {% for i in students.paginator.page_range %}
+                                    {% if students.number == i %}
+                                    <li class="page-item active">
+                                        <span class="page-link">{{ i }}</span>
+                                    </li>
+                                    {% else %}
+                                    <li class="page-item">
+                                        <a class="page-link" href="?students_page={{ i }}#students">{{ i }}</a>
+                                    </li>
+                                    {% endif %}
+                                    {% endfor %}
+                                    
+                                    {% if students.has_next %}
+                                    <li class="page-item">
+                                        <a class="page-link" href="?students_page={{ students.next_page_number }}#students">Next</a>
+                                    </li>
+                                    {% else %}
+                                    <li class="page-item disabled">
+                                        <span class="page-link">Next</span>
+                                    </li>
+                                    {% endif %}
+                                </ul>
+                            </nav>
+                            {% endif %}
+                            {% else %}
+                            <div class="alert alert-info">No students registered yet.</div>
+                            {% endif %}
+                        </div>
                     </div>
                 </div>
-            </div>
             
             <!-- Teachers Tab -->
             <div class="tab-pane fade" id="teachers" role="tabpanel">
