@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+{% block title %}{% if lesson %}Edit lesson{% else %}Add a lesson{% endif %} · {{ course.title }}{% endblock %}
+{% block content %}
+<div class="container py-4" style="max-width: 860px;">
+    <nav aria-label="breadcrumb" class="mb-3"><ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{% url 'admin_course_list' %}">Courses</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'course_curriculum' course.id %}">{{ course.title }} curriculum</a></li>
+        <li class="breadcrumb-item active">{% if lesson %}{{ lesson.title|truncatechars:40 }}{% else %}New lesson{% endif %}</li>
+    </ol></nav>
+
+    <div class="card shadow-sm"><div class="card-body p-4">
+        <h2 class="h4 mb-4">{% if lesson %}Edit lesson{% else %}Add a lesson{% endif %}</h2>
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+            <div class="row g-3">
+                <div class="col-md-8">
+                    <label class="form-label">Title *</label>{{ form.title }}
+                    {% for e in form.title.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Module</label>{{ form.module }}
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Type of lesson</label>{{ form.lesson_type }}
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">{{ form.duration_minutes.label }}</label>{{ form.duration_minutes }}
+                </div>
+                <div class="col-md-4 d-flex align-items-end">
+                    <div class="form-check form-switch mb-2">{{ form.is_preview }}
+                        <label class="form-check-label" for="{{ form.is_preview.id_for_label }}">Free preview</label></div>
+                </div>
+            </div>
+
+            <div class="border rounded p-3 mt-4" id="media-box">
+                <h6 class="mb-1">Content</h6>
+                <p class="small text-muted" id="media-hint">Paste a link or upload a file.</p>
+                <label class="form-label">Link</label>
+                {{ form.url }}
+                <div class="form-text">{{ form.url.help_text }}</div>
+                {% for e in form.url.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                <div class="text-center small text-muted my-2">or</div>
+                <label class="form-label">Upload a file</label>
+                {{ form.file }}
+                <div class="form-text">Up to 100 MB. Videos play best from YouTube ("Unlisted") or Vimeo links.</div>
+                {% for e in form.file.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+            </div>
+
+            <div class="mt-4">
+                <label class="form-label" id="body-label">Text (optional)</label>
+                {{ form.body }}
+                <div class="form-text">{{ form.body.help_text }}</div>
+                {% for e in form.body.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+            </div>
+
+            <div class="d-flex flex-wrap justify-content-between gap-2 border-top pt-3 mt-4">
+                <a href="{% url 'course_curriculum' course.id %}" class="btn btn-outline-secondary">Cancel</a>
+                <div class="d-flex gap-2">
+                    <button name="then" value="view" class="btn btn-outline-primary">Save &amp; view</button>
+                    {% if not lesson %}<button name="then" value="another" class="btn btn-outline-success">Save &amp; add another</button>{% endif %}
+                    <button class="btn btn-primary">Save lesson</button>
+                </div>
+            </div>
+        </form>
+    </div></div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var type = document.getElementById('{{ form.lesson_type.id_for_label }}');
+    var hints = {
+        video: 'Paste a YouTube or Vimeo link (recommended), or upload an MP4 video.',
+        audio: 'Upload an MP3 / M4A file, or paste a link.',
+        reading: 'Write the reading below. You can also attach a document.',
+        image: 'Upload an image (PNG, JPG) or paste an image link.',
+        document: 'Upload a PDF (shown in the page) or a Word/Excel file (downloaded), or paste a Google Docs / Drive link.',
+        presentation: 'Paste a Google Slides link (shown in the page), or upload a PDF or PowerPoint file.',
+        link: 'Paste the link students should open.'
+    };
+    function sync() {
+        document.getElementById('media-hint').textContent = hints[type.value] || '';
+        document.getElementById('body-label').textContent = type.value === 'reading' ? 'Reading text *' : 'Text (optional)';
+    }
+    type.addEventListener('change', sync); sync();
+});
+</script>
+{% endblock %}

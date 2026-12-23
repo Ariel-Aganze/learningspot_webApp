@@ -1,84 +1,55 @@
 {% extends 'base.html' %}
 
-{% block title %}{{ event.title }} - E-Learning Platform{% endblock %}
+{% block title %}{{ event.title }} · LearningSpot{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center">
-    <div class="col-md-8">
-        <div class="card shadow">
-            <div class="card-header bg-white">
-                <h2 class="mb-0">{{ event.title }}</h2>
-            </div>
-            <div class="card-body">
-                <div class="row mb-4">
-                    <div class="col-md-6">
-                        <h5>Date and Time</h5>
-                        <p>
-                            <strong>Date:</strong> {{ event.start_datetime|date:"l, F j, Y" }}<br>
-                            <strong>Time:</strong> {{ event.start_datetime|time:"g:i A" }} - {{ event.end_datetime|time:"g:i A" }}
-                        </p>
-                    </div>
-                    <div class="col-md-6">
-                        <h5>Class Information</h5>
-                        <p>
-                            {% if user.is_student %}
-                                <strong>Teacher:</strong> {{ event.teacher.get_full_name|default:event.teacher.username }}<br>
-                            {% else %}
-                                <strong>Students:</strong> {{ event.students.count }}<br>
-                            {% endif %}
-                        </p>
-                    </div>
-                </div>
-                
-                {% if event.description %}
-                    <div class="mb-4">
-                        <h5>Description</h5>
-                        <p>{{ event.description|linebreaks }}</p>
-                    </div>
-                {% endif %}
-                
-                {% if event.additional_info %}
-                    <div class="mb-4">
-                        <h5>Additional Information</h5>
-                        <p>{{ event.additional_info|linebreaks }}</p>
-                    </div>
-                {% endif %}
-                
-                {% if user.is_teacher %}
-    <div class="mb-4">
-        <h5>Enrolled Students</h5>
-        <ul class="list-group">
+<div class="ls-ph">
+    <div>
+        <div class="ls-ph__crumb"><a href="{% url 'view_events' %}">{% if user.is_teacher %}My events{% else %}My classes{% endif %}</a> / Class</div>
+        <h1>{{ event.title }}</h1>
+        <p>{{ event.start_datetime|date:"l, F j, Y" }} · {{ event.start_datetime|time:"g:i A" }} – {{ event.end_datetime|time:"g:i A" }}</p>
+    </div>
+    {% if user.is_teacher %}<div class="ls-ph__actions"><a href="{% url 'update_event' event.id %}" class="btn btn-outline-secondary"><i class="bi bi-pencil me-1"></i> Edit event</a></div>{% endif %}
+</div>
+
+<div class="ls-two">
+<div class="d-grid gap-3">
+    {% if event.description %}
+    <section class="ls-panel"><div class="ls-panel__head"><h2>About this class</h2></div><div class="ls-prose">{{ event.description|linebreaks }}</div></section>
+    {% endif %}
+    {% if event.additional_info %}
+    <section class="ls-panel"><div class="ls-panel__head"><h2>Additional information</h2></div><div class="ls-prose">{{ event.additional_info|linebreaks }}</div></section>
+    {% endif %}
+    {% if user.is_teacher %}
+    <section class="ls-panel">
+        <div class="ls-panel__head"><h2>Enrolled students</h2><span class="ls-muted small">{{ event.students.count }}</span></div>
+        <ul class="ls-list">
             {% for student in event.students.all %}
-                <li class="list-group-item d-flex justify-content-between align-items-center">
-                    <div>
-                        {% if student.student_id %}
-                            <span class="badge bg-primary me-2">{{ student.student_id }}</span>
-                        {% endif %}
-                        {{ student.get_full_name|default:student.username }}
-                    </div>
-                    <span class="text-muted">{{ student.email }}</span>
-                </li>
+            <li>
+                <span class="ls-list__icon"><i class="bi bi-person"></i></span>
+                <div class="ls-list__body"><strong>{{ student.get_full_name|default:student.username }}</strong><small>{{ student.email }}</small></div>
+                {% if student.student_id %}<div class="ls-list__side"><span class="ls-pill">{{ student.student_id }}</span></div>{% endif %}
+            </li>
             {% endfor %}
         </ul>
-    </div>
-{% endif %}
-                
-                <div class="d-grid gap-2">
-                    <a href="{{ event.meeting_link }}" target="_blank" class="btn btn-primary btn-lg">
-                        Join Google Meet
-                    </a>
-                    <div class="form-text text-center">
-                        Click the button above to join the online class.
-                    </div>
-                </div>
-            </div>
-            <div class="card-footer bg-white d-flex justify-content-between">
-                <a href="{% url 'view_events' %}" class="btn btn-outline-secondary">Back to Events</a>
-                {% if user.is_teacher %}
-                    <a href="{% url 'update_event' event.id %}" class="btn btn-outline-primary">Edit Event</a>
-                {% endif %}
-            </div>
-        </div>
-    </div>
+    </section>
+    {% endif %}
+    {% if not event.description and not event.additional_info and not user.is_teacher %}
+    <section class="ls-panel ls-empty"><i class="bi bi-camera-video"></i><h3>Online class</h3><p>Join with the button when it's time. Your teacher may share materials on your course page.</p></section>
+    {% endif %}
+</div>
+
+<aside class="ls-two__side">
+    <section class="ls-panel">
+        <dl class="ls-facts-list mb-3">
+            <div><dt>Date</dt><dd>{{ event.start_datetime|date:"D, M j, Y" }}</dd></div>
+            <div><dt>Time</dt><dd>{{ event.start_datetime|time:"g:i A" }} – {{ event.end_datetime|time:"g:i A" }}</dd></div>
+            {% if user.is_student %}<div><dt>Teacher</dt><dd>{{ event.teacher.get_full_name|default:event.teacher.username }}</dd></div>
+            {% else %}<div><dt>Students</dt><dd>{{ event.students.count }}</dd></div>{% endif %}
+        </dl>
+        <a href="{{ event.meeting_link }}" target="_blank" rel="noopener" class="btn btn-primary btn-lg w-100"><i class="bi bi-camera-video me-1"></i> Join Google Meet</a>
+        <p class="ls-muted small text-center mt-2 mb-0">Opens the online class in a new tab.</p>
+    </section>
+</aside>
 </div>
 {% endblock %}

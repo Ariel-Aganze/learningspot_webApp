@@ -1,46 +1,30 @@
 {% extends 'base.html' %}
-{% load crispy_forms_tags %}
-
-{% block title %}Sign Up - E-Learning Platform{% endblock %}
-
-{% block content %}
-<div class="container py-5">
-    <div class="row justify-content-center">
-        <div class="col-md-6">
-            <div class="card shadow">
-                <div class="card-header bg-white">
-                    <h2 class="text-center mb-0">Create Account</h2>
-                </div>
-                <div class="card-body">
-                    <form method="post" novalidate>
-                        {% csrf_token %}
-                        
-                        <!-- Display error messages if any -->
-                        {% if form.errors %}
-                            <div class="alert alert-danger">
-                                Please correct the errors below.
-                            </div>
-                        {% endif %}
-                        
-                        <!-- User Registration Form -->
-                        {{ form|crispy }}
-                        
-                        <div class="text-center mt-4">
-                            <button type="submit" class="btn btn-primary btn-lg px-5">Sign Up</button>
-                        </div>
-                    </form>
-                    
-                    <hr class="my-4">
-                    
-                    <div class="text-center">
-                        <p class="mb-3">Already have an account? <a href="{% url 'login' %}">Login</a></p>
-                        <p class="text-muted small">
-                            <strong>For Organizations:</strong> Please contact us for bulk registration and special pricing.
-                        </p>
-                    </div>
-                </div>
-            </div>
+{% load static crispy_forms_tags %}
+{% block title %}Create your account · LearningSpot{% endblock %}
+{% block newsletter %}{% endblock %}
+{% block main %}
+<main class="ls-auth">
+    <div class="ls-auth__visual">
+        <img src="{% static 'images/site/students-laptops.jpg' %}" alt="Students learning together on their laptops" style="object-position: 60% 80%;">
+        <div>
+            <h2>Realize your potential.</h2>
+            <p>Join LearningSpot to build English fluency, digital and professional skills, with expert teachers or at your own pace.</p>
         </div>
     </div>
-</div>
+    <div class="ls-auth__panel">
+        <div class="ls-auth__box">
+            <h1>Create your account</h1>
+            <p class="ls-muted mb-4">Already have one? <a href="{% url 'login' %}">Log in</a>.</p>
+            <form method="post" novalidate>
+                {% csrf_token %}
+                {% if form.errors %}
+                    <div class="alert alert-danger">Please correct the errors below.</div>
+                {% endif %}
+                {{ form|crispy }}
+                <button type="submit" class="btn btn-ls-dark btn-lg w-100 mt-2">Create account</button>
+            </form>
+            <p class="small ls-muted mt-4 mb-0"><strong>Training a team?</strong> See our <a href="{% url 'organization_programs' %}">programs for organizations</a> or <a href="{% url 'home' %}#contact">contact us</a> for group registration.</p>
+        </div>
+    </div>
+</main>
 {% endblock %}

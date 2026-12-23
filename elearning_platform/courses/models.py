@@ -13,13 +13,111 @@ class Course(models.Model):
     slug = models.SlugField(max_length=200, unique=True, blank=True)
     description = models.TextField()
     overview = models.TextField(blank=True, null=True)
-    placement_test_price = models.DecimalField(max_digits=6, decimal_places=2)
+    # --- Organization programs: organizations enroll a number of employees ---
+    is_organization_program = models.BooleanField(
+        default=False,
+        verbose_name="Program for organizations",
+        help_text="Organizations enroll their employees; individuals can't enroll. "
+                  "No registration fee, placement test or monthly fee.",
+    )
+    price_per_employee = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        verbose_name="Price per employee (RWF)",
+        help_text="What an organization pays for each employee trained.",
+    )
+    
+    # --- How students join and pay (each part is optional) ---
+    charge_registration_fee = models.BooleanField(
+        default=True,
+        verbose_name="Charge a registration fee",
+        help_text="One-time fee paid (with proof of payment) before the student can start.",
+    )
+    # Historical name: this is the one-time registration fee amount.
+    placement_test_price = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=0,
+        verbose_name="Registration fee (RWF)",
+    )
+    has_placement_test = models.BooleanField(
+        default=True,
+        verbose_name="Students take a placement test",
+        help_text="If unchecked, students go straight to the course after registering.",
+    )
+    charge_monthly_fee = models.BooleanField(
+        default=True,
+        verbose_name="Charge a monthly course fee",
+        help_text="Uncheck to make the course itself free (no monthly payments).",
+    )
+    has_levels = models.BooleanField(
+        default=True,
+        verbose_name="Program has levels (categories)",
+        help_text="Uncheck if this program has no Beginner/Intermediate/Advanced levels. "
+                  "Every student then pays the same monthly price.",
+    )
+    flat_monthly_price = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        verbose_name="Monthly price (all students)",
+        help_text="Monthly fee in RWF charged to every student when the program has no levels.",
+    )
+    is_self_paced = models.BooleanField(
+        default=False,
+        verbose_name="Self-paced (pre-recorded) course",
+        help_text="Fully built course of lessons (videos, audio, readings, documents…) that students "
+                  "go through on their own, without a teacher.",
+    )
+    access_days = models.PositiveIntegerField(
+        null=True, blank=True,
+        verbose_name="Time to finish the course (days)",
+        help_text="Self-paced courses without a monthly fee: after enrolling, students have this many days to "
+                  "finish every lesson. If they finish in time they keep access forever; if not, their access "
+                  "ends until they pay again (their progress is kept). Leave empty for unlimited access.",
+    )
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     
     def __str__(self):
         return self.title
+    
+    @property
+    def is_free(self):
+        """No registration fee and no monthly fee (organization programs are paid per employee)."""
+        return (not self.is_organization_program
+                and not self.charge_registration_fee and not self.charge_monthly_fee)
+    
+    @property
+    def registration_fee(self):
+        return self.placement_test_price if self.charge_registration_fee else 0
+    
+    def get_placement_test(self):
+        """The active placement quiz, or None if this course doesn't use one."""
+        if not self.has_placement_test:
+            return None
+        return self.quizzes.filter(is_placement_test=True, is_active=True).first()
+    
+    def get_level_price(self, level=None):
+        """Monthly price a student at `level` pays for this course.
+
+        Free courses (no monthly fee) cost 0. Programs without levels charge
+        everyone `flat_monthly_price`, whatever their level. Otherwise the
+        CourseLevel price is used. Returns None when no price is configured.
+        """
+        from decimal import Decimal
+        if not self.charge_monthly_fee:
+            return Decimal("0")
+        if not self.has_levels:
+            return self.flat_monthly_price
+        if not level:
+            return None
+        course_level = self.levels.filter(level=level).first()
+        return course_level.price if course_level else None
     
     def generate_unique_slug(self):
         """Generate a unique slug from the title"""
@@ -42,6 +140,31 @@ class Course(models.Model):
         
         # Clean the title - remove extra spaces
         self.title = ' '.join(self.title.split())
+        
+        if self.is_organization_program:
+            # Organizations pay per employee; no individual fee process.
+            self.charge_registration_fee = False
+            self.charge_monthly_fee = False
+            self.has_placement_test = False
+            if self.price_per_employee is None:
+                raise ValidationError({'price_per_employee': 'Set the price per employee.'})
+            return
+        
+        if self.is_self_paced:
+            # Students start the lessons straight away: no placement test or levels.
+            self.has_placement_test = False
+            self.has_levels = False
+        if not self.is_self_paced or self.charge_monthly_fee:
+            # The deadline is for one-time / free self-paced courses only.
+            self.access_days = None
+
+        errors = {}
+        if self.charge_registration_fee and not (self.placement_test_price and self.placement_test_price > 0):
+            errors['placement_test_price'] = 'Enter the registration fee, or untick "Charge a registration fee".'
+        if self.charge_monthly_fee and not self.has_levels and self.flat_monthly_price is None:
+            errors['flat_monthly_price'] = 'Set a monthly price for programs without levels.'
+        if errors:
+            raise ValidationError(errors)
     
     def save(self, *args, **kwargs):
         # Clean the model first
@@ -357,3 +480,136 @@ class PaymentSettings(models.Model):
         """Get the current payment settings (create default if none exists)"""
         settings, created = cls.objects.get_or_create(pk=1)
         return settings
+
+# ---------------------------------------------------------------------------
+# Self-paced courses: modules -> lessons, and each student's progress.
+# ---------------------------------------------------------------------------
+
+class CourseModule(models.Model):
+    """A section of a self-paced course (e.g. "Week 1: Greetings")."""
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name='modules')
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ['order', 'id']
+
+    def __str__(self):
+        return f"{self.course.title} – {self.title}"
+
+
+def lesson_upload_path(instance, filename):
+    return f"lessons/{instance.module.course_id}/{filename}"
+
+
+class Lesson(models.Model):
+    """One item of a self-paced course: a video, audio, reading, document…"""
+    TYPE_CHOICES = (
+        ('video', 'Video'),
+        ('audio', 'Audio'),
+        ('reading', 'Reading (text)'),
+        ('image', 'Image / graphic'),
+        ('document', 'Document (PDF, Word…)'),
+        ('presentation', 'Presentation (slides)'),
+        ('link', 'External link'),
+    )
+    module = models.ForeignKey(CourseModule, on_delete=models.CASCADE, related_name='lessons')
+    title = models.CharField(max_length=200)
+    lesson_type = models.CharField(max_length=20, choices=TYPE_CHOICES, default='video')
+    body = models.TextField(
+        blank=True,
+        help_text="Text shown with the lesson. Same formatting as news articles: ## heading, **bold**, "
+                  "- lists, [link](https://…), ![image](https://…).",
+    )
+    file = models.FileField(upload_to=lesson_upload_path, blank=True,
+                            help_text="Upload the video, audio, image, document or slides.")
+    url = models.URLField(blank=True, max_length=500,
+                          help_text="Or a link: YouTube, Vimeo, Google Drive / Slides / Docs, Loom, or any web page.")
+    duration_minutes = models.PositiveIntegerField(null=True, blank=True, verbose_name="Duration (minutes)")
+    is_preview = models.BooleanField(default=False, verbose_name="Free preview",
+                                     help_text="Anyone can open this lesson, even without enrolling.")
+    order = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['order', 'id']
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def course(self):
+        return self.module.course
+
+    @property
+    def icon(self):
+        return {
+            'video': 'bi-play-circle', 'audio': 'bi-headphones', 'reading': 'bi-file-text',
+            'image': 'bi-image', 'document': 'bi-file-earmark-pdf', 'presentation': 'bi-easel',
+            'link': 'bi-link-45deg',
+        }.get(self.lesson_type, 'bi-circle')
+
+    @property
+    def file_extension(self):
+        return self.file.name.rsplit('.', 1)[-1].lower() if self.file and '.' in self.file.name else ''
+
+    @property
+    def embed_url(self):
+        from .selfpaced import embed_url
+        return embed_url(self.url)
+
+
+class LessonProgress(models.Model):
+    """A student finished a lesson."""
+    student = models.ForeignKey(User, on_delete=models.CASCADE, related_name='lesson_progress')
+    lesson = models.ForeignKey(Lesson, on_delete=models.CASCADE, related_name='progress')
+    completed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        unique_together = ['student', 'lesson']
+
+    def __str__(self):
+        return f"{self.student} – {self.lesson}"
+
+
+class CourseAccess(models.Model):
+    """One access period to a self-paced course (one per purchase / enrollment).
+
+    With a deadline (Course.access_days), the student must finish every lesson
+    before `expires_at`. Finishing in time makes the access permanent.
+    """
+    student = models.ForeignKey(User, on_delete=models.CASCADE, related_name='course_accesses')
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name='accesses')
+    started_at = models.DateTimeField(default=timezone.now)
+    expires_at = models.DateTimeField(null=True, blank=True, help_text="Empty = no deadline.")
+    completed_at = models.DateTimeField(null=True, blank=True)
+    granted_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name='course_accesses_granted')
+
+    class Meta:
+        ordering = ['-started_at', '-id']
+        verbose_name_plural = "Course accesses"
+
+    def __str__(self):
+        return f"{self.student} – {self.course} ({self.status})"
+
+    @property
+    def is_expired(self):
+        return bool(self.expires_at and not self.completed_at and self.expires_at <= timezone.now())
+
+    @property
+    def status(self):
+        if self.completed_at:
+            return 'completed'
+        if self.is_expired:
+            return 'expired'
+        return 'active'
+
+    @property
+    def days_left(self):
+        if not self.expires_at or self.completed_at:
+            return None
+        seconds = (self.expires_at - timezone.now()).total_seconds()
+        return max(0, int(-(-seconds // 86400)))  # round up

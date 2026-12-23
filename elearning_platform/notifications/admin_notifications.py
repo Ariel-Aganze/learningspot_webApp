@@ -1,6 +1,37 @@
 from django.utils import timezone  
 from django.conf import settings
+from django.urls import reverse
 from .utils import send_email_notification, render_email_template
+
+
+def get_admin_emails():
+    """Everyone who should receive admin notifications.
+
+    settings.ADMINS (from the ADMIN_EMAILS env var) plus every active admin /
+    superuser account that has an email address, so admins are notified
+    without any extra configuration.
+    """
+    from django.contrib.auth import get_user_model
+    from django.db.models import Q
+
+    emails = [admin[1] for admin in settings.ADMINS]
+    emails += list(
+        get_user_model().objects.filter(
+            Q(is_superuser=True) | Q(user_type='admin'), is_active=True
+        ).exclude(email__isnull=True).exclude(email='').values_list('email', flat=True)
+    )
+    seen, unique = set(), []
+    for email in emails:
+        key = email.strip().lower()
+        if key and key not in seen:
+            seen.add(key)
+            unique.append(email.strip())
+    return unique
+
+
+def admin_dashboard_url(anchor=''):
+    url = settings.SITE_URL.rstrip('/') + reverse('admin_dashboard')
+    return f"{url}#{anchor}" if anchor else url
 
 def new_user_registration_notification(user):
     """
@@ -13,11 +44,12 @@ def new_user_registration_notification(user):
         'user': user,
         'user_type': user.get_user_type_display(),
         'registration_date': user.date_joined,
+        'admin_dashboard_url': admin_dashboard_url('students' if user.user_type == 'student' else 'teachers'),
     }
     
     subject, html_message, plain_message = render_email_template('admin_new_user', context)
     
-    admin_emails = [admin[1] for admin in settings.ADMINS]
+    admin_emails = get_admin_emails()
     for admin_email in admin_emails:
         send_email_notification(
             notification_type='new_user_registration',
@@ -43,12 +75,12 @@ def payment_approval_notification(payment):
         'user': payment.user,
         'course': payment.course,
         'amount': amount,  # Fixed: Use the course price instead of payment.amount
-        'admin_dashboard_url': settings.SITE_URL + '/admin/dashboard/'
+        'admin_dashboard_url': admin_dashboard_url('pending')
     }
     
     subject, html_message, plain_message = render_email_template('admin_payment_approval', context)
     
-    admin_emails = [admin[1] for admin in settings.ADMINS]
+    admin_emails = get_admin_emails()
     for admin_email in admin_emails:
         send_email_notification(
             notification_type='payment_approval',
@@ -71,12 +103,12 @@ def organization_registration_notification(organization):
         'contact_person': organization.contact_person,
         'company_name': organization.name,
         'trainees_count': organization.number_of_students,  # Fixed: Use number_of_students instead of number_of_trainees
-        'admin_dashboard_url': settings.SITE_URL + '/admin/dashboard/'
+        'admin_dashboard_url': admin_dashboard_url()
     }
     
     subject, html_message, plain_message = render_email_template('admin_organization_registration', context)
     
-    admin_emails = [admin[1] for admin in settings.ADMINS]
+    admin_emails = get_admin_emails()
     for admin_email in admin_emails:
         send_email_notification(
             notification_type='organization_registration',
@@ -99,12 +131,12 @@ def course_enrollment_notification(user, course):
         'user': user,
         'course': course,
         'enrollment_date': timezone.now(),  # Fixed: Use django.utils.timezone.now()
-        'admin_dashboard_url': settings.SITE_URL + '/admin/dashboard/'
+        'admin_dashboard_url': admin_dashboard_url()
     }
     
     subject, html_message, plain_message = render_email_template('admin_course_enrollment', context)
     
-    admin_emails = [admin[1] for admin in settings.ADMINS]
+    admin_emails = get_admin_emails()
     for admin_email in admin_emails:
         send_email_notification(
             notification_type='course_enrollment',
@@ -127,12 +159,12 @@ def student_teacher_assignment_notification(student, teacher):
         'student': student,
         'teacher': teacher,
         'assignment_date': timezone.now(),  # Fixed: Use django.utils.timezone.now()
-        'admin_dashboard_url': settings.SITE_URL + '/admin/dashboard/'
+        'admin_dashboard_url': admin_dashboard_url()
     }
     
     subject, html_message, plain_message = render_email_template('admin_teacher_assignment', context)
     
-    admin_emails = [admin[1] for admin in settings.ADMINS]
+    admin_emails = get_admin_emails()
     for admin_email in admin_emails:
         send_email_notification(
             notification_type='teacher_assignment',
@@ -155,12 +187,12 @@ def assignment_submission_notification(submission):
         'student': submission.student,
         'assignment': submission.assignment,
         'submission_date': submission.submitted_at,
-        'admin_dashboard_url': settings.SITE_URL + '/admin/dashboard/'
+        'admin_dashboard_url': admin_dashboard_url()
     }
     
     subject, html_message, plain_message = render_email_template('admin_assignment_submission', context)
     
-    admin_emails = [admin[1] for admin in settings.ADMINS]
+    admin_emails = get_admin_emails()
     for admin_email in admin_emails:
         send_email_notification(
             notification_type='assignment_submission',
@@ -184,12 +216,12 @@ def course_period_update_notification(course_period):
         'course': course_period.course,
         'start_date': course_period.start_date,
         'end_date': course_period.end_date,
-        'admin_dashboard_url': settings.SITE_URL + '/admin/dashboard/'
+        'admin_dashboard_url': admin_dashboard_url()
     }
     
     subject, html_message, plain_message = render_email_template('admin_course_period_update', context)
     
-    admin_emails = [admin[1] for admin in settings.ADMINS]
+    admin_emails = get_admin_emails()
     for admin_email in admin_emails:
         send_email_notification(
             notification_type='course_period_update',
@@ -213,11 +245,7 @@ def placement_test_completion_notification(student, quiz_attempt):
     course = quiz_attempt.quiz.course
     level_price = 0
     
-    try:
-        course_level = course.levels.get(level=proficiency_level)
-        level_price = course_level.price
-    except:
-        pass
+    level_price = course.get_level_price(proficiency_level) or 0
     
     context = {
         'student': student,
@@ -225,12 +253,12 @@ def placement_test_completion_notification(student, quiz_attempt):
         'proficiency_level': proficiency_level.title() if proficiency_level else 'Not Determined',
         'course': course,
         'level_price': level_price,
-        'admin_dashboard_url': settings.SITE_URL + '/admin/dashboard/'
+        'admin_dashboard_url': admin_dashboard_url()
     }
     
     subject, html_message, plain_message = render_email_template('admin_placement_test_completion', context)
     
-    admin_emails = [admin[1] for admin in settings.ADMINS]
+    admin_emails = get_admin_emails()
     for admin_email in admin_emails:
         send_email_notification(
             notification_type='placement_test_completion',
@@ -253,12 +281,12 @@ def course_level_price_update_notification(course_level):
         'course': course_level.course,
         'level': course_level.get_level_display(),
         'price': course_level.price,
-        'admin_dashboard_url': settings.SITE_URL + '/admin/dashboard/'
+        'admin_dashboard_url': admin_dashboard_url()
     }
     
     subject, html_message, plain_message = render_email_template('admin_course_level_price_update', context)
     
-    admin_emails = [admin[1] for admin in settings.ADMINS]
+    admin_emails = get_admin_emails()
     for admin_email in admin_emails:
         send_email_notification(
             notification_type='course_level_price_update',
@@ -267,4 +295,22 @@ def course_level_price_update_notification(course_level):
             subject=subject,
             message=plain_message,
             html_message=html_message
+        )
+
+def organization_enrollment_request_notification(enrollment):
+    """Notify admins that an organization requested a program for its employees."""
+    context = {
+        'enrollment': enrollment,
+        'course': enrollment.course,
+        'admin_dashboard_url': admin_dashboard_url('organizations'),
+    }
+    subject, html_message, plain_message = render_email_template('admin_organization_enrollment', context)
+    for admin_email in get_admin_emails():
+        send_email_notification(
+            notification_type='organization_registration',
+            recipient_type='admin',
+            recipient_email=admin_email,
+            subject=subject,
+            message=plain_message,
+            html_message=html_message,
         )

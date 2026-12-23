@@ -1,0 +1,8 @@
+<section class="ls-page-head">
+    <div class="container">
+        <nav class="ls-breadcrumb" aria-label="Breadcrumb"><a href="{% url 'home' %}">Home</a>{% if crumb %} <span aria-hidden="true">/</span> {{ crumb }}{% endif %}</nav>
+        {% if eyebrow %}<span class="ls-eyebrow">{{ eyebrow }}</span>{% endif %}
+        <h1>{{ title }}</h1>
+        {% if lead %}<p class="ls-lead">{{ lead }}</p>{% endif %}
+    </div>
+</section>

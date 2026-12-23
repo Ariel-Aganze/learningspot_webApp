@@ -42,6 +42,8 @@ urlpatterns = [
     path('organizations/', views.organization_list, name='organization_list'),
     path('organizations/create-with-students/', views.create_organization_with_students, name='create_organization_with_students'),
     path('organizations/<int:organization_id>/', views.organization_detail, name='organization_detail'),
+    path('organizations/<int:organization_id>/programs/add/', views.add_organization_enrollment, name='add_organization_enrollment'),
+    path('organizations/program-requests/<int:enrollment_id>/review/', views.review_organization_enrollment, name='review_organization_enrollment'),
     path('organizations/<int:organization_id>/manage-students/', views.update_organization_with_students, name='update_organization_with_students'),
     
     # Student management

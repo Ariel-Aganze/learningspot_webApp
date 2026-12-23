@@ -6,7 +6,7 @@ def subscription_context(request):
     context = {}
     
     if request.user.is_authenticated:
-        if request.user.user_type == 'student':
+        if request.user.user_type == 'student' and not request.user.is_staff:
             # Student context
             context['student_has_subscriptions'] = MonthlySubscription.objects.filter(
                 student=request.user

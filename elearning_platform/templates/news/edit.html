@@ -1,0 +1,196 @@
+{% extends 'base.html' %}
+{% block title %}{% if article %}Edit article{% else %}Write an article{% endif %}{% endblock %}
+{% block extra_css %}
+<style>
+    .editor-toolbar .btn { padding: .25rem .55rem; }
+    #livePreview { font-size: 1rem; line-height: 1.7; min-height: 300px; max-height: 640px; overflow-y: auto; }
+    #livePreview blockquote { border-left: 4px solid #0d6efd; padding-left: 1rem; color: #555; font-style: italic; }
+    #livePreview figure img { max-width: 100%; border-radius: .4rem; }
+    #livePreview figcaption { font-size: .85rem; color: #777; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="container-fluid py-4 px-lg-5">
+    <nav aria-label="breadcrumb" class="mb-3"><ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{% url 'admin_dashboard' %}">Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'news:manage' %}">News articles</a></li>
+        <li class="breadcrumb-item active">{% if article %}{{ article.title|truncatechars:40 }}{% else %}New{% endif %}</li>
+    </ol></nav>
+
+    <form method="post" enctype="multipart/form-data" id="articleForm">
+        {% csrf_token %}
+        {% if form.errors %}<div class="alert alert-danger">Please fix the errors below.</div>{% endif %}
+        <div class="row g-4">
+            <div class="col-lg-8">
+                <div class="mb-3">
+                    {{ form.title }}
+                    {% for e in form.title.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small text-muted" for="{{ form.summary.id_for_label }}">Summary</label>
+                    {{ form.summary }}
+                    <div class="form-text">{{ form.summary.help_text }}</div>
+                </div>
+
+                <ul class="nav nav-tabs" role="tablist">
+                    <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#writeTab" type="button">Write</button></li>
+                    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#previewTab" type="button" id="previewTabBtn">Preview</button></li>
+                </ul>
+                <div class="tab-content border border-top-0 rounded-bottom p-2 bg-white">
+                    <div class="tab-pane fade show active" id="writeTab">
+                        <div class="editor-toolbar btn-toolbar gap-1 mb-2" role="toolbar">
+                            <button type="button" class="btn btn-sm btn-light border" data-wrap="**" title="Bold"><i class="bi bi-type-bold"></i></button>
+                            <button type="button" class="btn btn-sm btn-light border" data-wrap="*" title="Italic"><i class="bi bi-type-italic"></i></button>
+                            <button type="button" class="btn btn-sm btn-light border" data-line="## " title="Heading">H2</button>
+                            <button type="button" class="btn btn-sm btn-light border" data-line="### " title="Small heading">H3</button>
+                            <button type="button" class="btn btn-sm btn-light border" data-line="- " title="Bullet list"><i class="bi bi-list-ul"></i></button>
+                            <button type="button" class="btn btn-sm btn-light border" data-line="1. " title="Numbered list"><i class="bi bi-list-ol"></i></button>
+                            <button type="button" class="btn btn-sm btn-light border" data-line="> " title="Quote"><i class="bi bi-quote"></i></button>
+                            <button type="button" class="btn btn-sm btn-light border" data-action="link" title="Link"><i class="bi bi-link-45deg"></i></button>
+                            <button type="button" class="btn btn-sm btn-light border" data-action="image" title="Image from a link"><i class="bi bi-image"></i></button>
+                            <button type="button" class="btn btn-sm btn-light border" data-insert="\n---\n" title="Divider"><i class="bi bi-hr"></i></button>
+                        </div>
+                        {{ form.body }}
+                        {% for e in form.body.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                        <div class="form-text">Leave a blank line between paragraphs. Select text and use the buttons to format it.</div>
+                    </div>
+                    <div class="tab-pane fade p-2" id="previewTab"><div id="livePreview" class="text-muted">Loading preview…</div></div>
+                </div>
+            </div>
+
+            <div class="col-lg-4">
+                <div class="card shadow-sm mb-3"><div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <strong>Status</strong>
+                        {% if article.status == 'published' %}<span class="badge bg-success">Published</span>{% else %}<span class="badge bg-secondary">Draft</span>{% endif %}
+                    </div>
+                    <input type="hidden" name="save_action" id="saveAction" value="save">
+                    <input type="hidden" name="then" id="thenField" value="">
+                    {% if article.status == 'published' %}
+                        <button type="submit" class="btn btn-primary w-100 mb-2" data-save="save">Update</button>
+                        <button type="submit" class="btn btn-outline-secondary w-100 mb-2" data-save="save" data-then="view">Update &amp; view</button>
+                        <button type="submit" class="btn btn-outline-warning w-100" data-save="unpublish">Unpublish (back to draft)</button>
+                    {% else %}
+                        <button type="submit" class="btn btn-success w-100 mb-2" data-save="publish">Publish</button>
+                        <button type="submit" class="btn btn-outline-primary w-100 mb-2" data-save="save">Save draft</button>
+                        <button type="submit" class="btn btn-outline-secondary w-100" data-save="save" data-then="view">Save &amp; preview page</button>
+                    {% endif %}
+                    {% if article %}<a href="{{ article.get_absolute_url }}" target="_blank" class="small d-block mt-2">{{ request.scheme }}://{{ request.get_host }}{{ article.get_absolute_url }}</a>{% endif %}
+                </div></div>
+
+                <div class="card shadow-sm mb-3"><div class="card-body">
+                    <div class="mb-3"><label class="form-label">Category</label>{{ form.category }}</div>
+                    <div class="form-check form-switch mb-3">{{ form.is_featured }} <label class="form-check-label" for="{{ form.is_featured.id_for_label }}">{{ form.is_featured.label }}</label></div>
+                    <div class="mb-1"><label class="form-label">{{ form.published_at.label }}</label>{{ form.published_at }}
+                        <div class="form-text">Empty = now. Pick a future date to schedule it, or a past date for older news.</div>
+                        {% for e in form.published_at.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+                </div></div>
+
+                <div class="card shadow-sm mb-3"><div class="card-body">
+                    <strong class="d-block mb-2">Cover image</strong>
+                    {% if article.cover_src %}<img src="{{ article.cover_src }}" alt="" class="img-fluid rounded mb-2">{% endif %}
+                    {{ form.cover_image }}
+                    {% for e in form.cover_image.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                    <div class="text-center small text-muted my-2">or</div>
+                    {{ form.cover_image_url }}
+                    {% for e in form.cover_image_url.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                </div></div>
+
+                <div class="card shadow-sm mb-3"><div class="card-body">
+                    <label class="form-label">{{ form.slug.label }}</label>
+                    <div class="input-group input-group-sm"><span class="input-group-text">/news/</span>{{ form.slug }}</div>
+                    <div class="form-text">Leave empty to create it from the title.</div>
+                    {% for e in form.slug.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                </div></div>
+            </div>
+        </div>
+    </form>
+
+    {% if article %}
+    <div class="row"><div class="col-lg-4 offset-lg-8">
+        {% if article.status == 'published' %}
+        <form method="post" action="{% url 'news:to_newsletter' article.id %}" class="mb-2">{% csrf_token %}
+            <button class="btn btn-outline-primary w-100"><i class="bi bi-envelope"></i> Send to newsletter subscribers…</button>
+        </form>
+        {% endif %}
+        <form method="post" action="{% url 'news:delete' article.id %}" onsubmit="return confirm('Delete this article permanently?')">{% csrf_token %}
+            <button class="btn btn-link text-danger p-0">Delete article</button>
+        </form>
+    </div></div>
+    {% endif %}
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var body = document.getElementById('articleBody');
+    var form = document.getElementById('articleForm');
+
+    // Which button was clicked decides publish / save / unpublish.
+    form.querySelectorAll('[data-save]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            document.getElementById('saveAction').value = btn.dataset.save;
+            document.getElementById('thenField').value = btn.dataset.then || '';
+        });
+    });
+
+    function replaceSelection(before, after, placeholder) {
+        var s = body.selectionStart, e = body.selectionEnd;
+        var selected = body.value.slice(s, e) || placeholder || '';
+        body.setRangeText(before + selected + after, s, e, 'end');
+        if (!body.value.slice(s, e)) {
+            body.setSelectionRange(s + before.length, s + before.length + selected.length);
+        }
+        body.focus();
+    }
+    function prefixLines(prefix) {
+        var s = body.selectionStart, e = body.selectionEnd;
+        var start = body.value.lastIndexOf('\n', s - 1) + 1;
+        var chunk = body.value.slice(start, e) || '';
+        var numbered = prefix === '1. ';
+        var n = 0;
+        var updated = chunk.split('\n').map(function (l) { n++; return (numbered ? n + '. ' : prefix) + l; }).join('\n');
+        body.setRangeText(updated, start, e, 'end');
+        body.focus();
+    }
+    document.querySelectorAll('.editor-toolbar [data-wrap]').forEach(function (b) {
+        b.addEventListener('click', function () { replaceSelection(b.dataset.wrap, b.dataset.wrap, 'text'); });
+    });
+    document.querySelectorAll('.editor-toolbar [data-line]').forEach(function (b) {
+        b.addEventListener('click', function () { prefixLines(b.dataset.line); });
+    });
+    document.querySelectorAll('.editor-toolbar [data-insert]').forEach(function (b) {
+        b.addEventListener('click', function () { replaceSelection(b.dataset.insert.replace(/\\n/g, '\n'), '', ''); });
+    });
+    document.querySelector('[data-action="link"]').addEventListener('click', function () {
+        var url = prompt('Link address (https://…)');
+        if (url) replaceSelection('[', '](' + url + ')', 'link text');
+    });
+    document.querySelector('[data-action="image"]').addEventListener('click', function () {
+        var url = prompt('Image link (https://…)');
+        if (!url) return;
+        var caption = prompt('Caption (optional)') || '';
+        replaceSelection('\n![' + caption + '](' + url + ')\n', '', '');
+    });
+
+    // Live preview
+    var csrf = form.querySelector('[name=csrfmiddlewaretoken]').value;
+    document.getElementById('previewTabBtn').addEventListener('shown.bs.tab', function () {
+        var data = new FormData(); data.append('body', body.value);
+        fetch('{% url "news:preview_body" %}', {method: 'POST', body: data, headers: {'X-CSRFToken': csrf}})
+            .then(function (r) { return r.text(); })
+            .then(function (html) {
+                var el = document.getElementById('livePreview');
+                el.classList.remove('text-muted');
+                el.innerHTML = html || '<p class="text-muted">Nothing to preview yet.</p>';
+            });
+    });
+
+    // Warn before leaving with unsaved changes.
+    var dirty = false;
+    form.addEventListener('input', function () { dirty = true; });
+    form.addEventListener('submit', function () { dirty = false; });
+    window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+});
+</script>
+{% endblock %}

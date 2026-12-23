@@ -23,7 +23,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }, 300000);
     // Add active class to nav-links based on current page
     const currentLocation = window.location.pathname;
-    const navLinks = document.querySelectorAll('.navbar-nav .nav-link');
+    const navLinks = document.querySelectorAll('.navbar-nav:not(.ls-nav) .nav-link');
     
     navLinks.forEach(link => {
         const href = link.getAttribute('href');

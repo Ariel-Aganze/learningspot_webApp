@@ -1,63 +1,16 @@
 {% extends 'base.html' %}
 {% load crispy_forms_tags %}
 
-{% block title %}Grade Submission - {{ assignment.title }} - E-Learning Platform{% endblock %}
+{% block title %}Grade submission · {{ assignment.title }} · LearningSpot{% endblock %}
 
 {% block content %}
-<div class="row mb-4">
-    <div class="col-md-8">
-        <h1>Grade Submission</h1>
-        <p class="lead">{{ assignment.title }}</p>
+<div class="ls-ph">
+    <div>
+        <h1>Grade {{ submission.student.get_full_name|default:submission.student.username }}</h1>
+        <p>{{ assignment.title }} · {{ assignment.course.title }}</p>
     </div>
-    <div class="col-md-4 text-end">
-        <a href="{% url 'assignment_submissions' assignment.id %}" class="btn btn-outline-secondary">Back to Submissions</a>
-    </div>
+    <div class="ls-ph__actions"><a href="{% url 'assignment_submissions' assignment.id %}" class="btn btn-outline-secondary">All submissions</a></div>
 </div>
-
-<div class="row mb-4">
-    <div class="col-md-8">
-        <div class="card shadow">
-            <div class="card-header bg-white">
-                <h5 class="mb-0">Submission Details</h5>
-            </div>
-            <div class="card-body">
-                <p><strong>Student:</strong> {{ submission.student.get_full_name|default:submission.student.username }}</p>
-                <p><strong>Submitted:</strong> {{ submission.submitted_at|date:"M d, Y H:i" }}</p>
-                <p>
-                    <strong>Status:</strong>
-                    {% if submission.status == 'submitted' %}
-                        <span class="badge bg-primary">Submitted</span>
-                    {% elif submission.status == 'graded' %}
-                        <span class="badge bg-success">Graded</span>
-                    {% elif submission.status == 'late' %}
-                        <span class="badge bg-warning text-dark">Late Submission</span>
-                    {% elif submission.status == 'resubmit' %}
-                        <span class="badge bg-danger">Needs Resubmission</span>
-                    {% endif %}
-                </p>
-                
-                {% if assignment.submission_type == 'file_upload' %}
-                    {% if submission.submission_text %}
-                        <div class="mt-4">
-                            <h6>Text Submission</h6>
-                            <div class="p-3 bg-light rounded">
-                                {{ submission.submission_text|linebreaks }}
-                            </div>
-                        </div>
-                    {% endif %}
-                    
-                    {% if submission.submission_file %}
-                        <div class="mt-4">
-                            <h6>File Submission</h6>
-                            <p><a href="{{ submission.submission_file.url }}" target="_blank" class="btn btn-sm btn-outline-primary">
-                                <i class="bi bi-file-earmark"></i> {{ submission.submission_file_name|default:"Download File" }}
-                            </a></p>
-                        </div>
-                    {% endif %}
-                {% endif %}
-            </div>
-        </div>
-    </div>
     
     <div class="col-md-4">
         <div class="card shadow">

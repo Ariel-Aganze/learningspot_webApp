@@ -43,7 +43,7 @@ class QuizAttemptAdmin(admin.ModelAdmin):
     list_display = ('student', 'quiz', 'score', 'result', 'start_time', 'end_time', 'completed')
     list_filter = ('quiz', 'completed', 'result')
     search_fields = ('student__username', 'student__email', 'quiz__title')
-    readonly_fields = ('student', 'user', 'quiz', 'start_time', 'end_time', 'score', 'result', 'completed', 'status')
+    readonly_fields = ('student', 'quiz', 'start_time', 'end_time', 'score', 'result', 'completed', 'status')
     inlines = [QuizAnswerInline]
 
 admin.site.register(Quiz, QuizAdmin)

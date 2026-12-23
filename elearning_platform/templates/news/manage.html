@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% block title %}News articles{% endblock %}
+{% block content %}
+<div class="container py-4">
+    <nav aria-label="breadcrumb" class="mb-3"><ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{% url 'admin_dashboard' %}">Dashboard</a></li>
+        <li class="breadcrumb-item active">News articles</li>
+    </ol></nav>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h2 class="mb-0"><i class="bi bi-newspaper text-primary"></i> News articles</h2>
+            <p class="text-muted mb-0">Published articles appear on the <a href="{% url 'news:list' %}" target="_blank">News page</a> and the home page.</p>
+        </div>
+        <a href="{% url 'news:add' %}" class="btn btn-primary"><i class="bi bi-pencil-square"></i> Write an article</a>
+    </div>
+    <div class="d-flex gap-2 mb-3">
+        <a href="{% url 'news:manage' %}" class="btn btn-sm {% if not status %}btn-primary{% else %}btn-outline-primary{% endif %}">All</a>
+        <a href="?status=published" class="btn btn-sm {% if status == 'published' %}btn-primary{% else %}btn-outline-primary{% endif %}">Published ({{ counts.published }})</a>
+        <a href="?status=draft" class="btn btn-sm {% if status == 'draft' %}btn-primary{% else %}btn-outline-primary{% endif %}">Drafts ({{ counts.draft }})</a>
+    </div>
+    <div class="card shadow-sm">
+        {% if articles %}
+        <div class="table-responsive"><table class="table align-middle mb-0">
+            <thead class="table-light"><tr><th>Article</th><th>Status</th><th>Published</th><th class="text-center">Views</th><th></th></tr></thead>
+            <tbody>
+            {% for a in articles %}
+            <tr>
+                <td><a href="{% url 'news:edit' a.id %}" class="fw-semibold text-decoration-none">{{ a.title }}</a>
+                    {% if a.is_featured %}<span class="badge bg-warning text-dark">Featured</span>{% endif %}
+                    <div class="small text-muted">{{ a.get_category_display }}{% if a.author %} · {{ a.author.get_full_name|default:a.author.username }}{% endif %}</div></td>
+                <td>{% if a.status == 'published' %}{% if a.published_at > now %}<span class="badge bg-info text-dark">Scheduled</span>{% else %}<span class="badge bg-success">Published</span>{% endif %}{% else %}<span class="badge bg-secondary">Draft</span>{% endif %}</td>
+                <td class="small">{{ a.published_at|date:"M d, Y H:i"|default:"—" }}</td>
+                <td class="text-center">{{ a.views }}</td>
+                <td class="text-end text-nowrap">
+                    <a href="{{ a.get_absolute_url }}" class="btn btn-sm btn-outline-secondary" target="_blank" title="View"><i class="bi bi-eye"></i></a>
+                    <a href="{% url 'news:edit' a.id %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                    <form method="post" action="{% url 'news:delete' a.id %}" class="d-inline" onsubmit="return confirm('Delete this article?')">{% csrf_token %}
+                        <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button></form>
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table></div>
+        {% else %}
+        <div class="card-body text-center py-5 text-muted">
+            <i class="bi bi-newspaper" style="font-size: 2.5rem;"></i>
+            <p class="mt-2">No articles yet.</p>
+            <a href="{% url 'news:add' %}" class="btn btn-primary">Write the first one</a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

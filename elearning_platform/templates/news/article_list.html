@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+{% block title %}News & Updates · LearningSpot{% endblock %}
+{% block meta %}<meta name="description" content="News, announcements and stories from LearningSpot.">{% endblock %}
+{% block extra_css %}
+<style>.news-card { transition: transform .2s, box-shadow .2s; } .news-card:hover { transform: translateY(-3px); box-shadow: 0 .5rem 1rem rgba(0,0,0,.12) !important; }</style>
+{% endblock %}
+{% block page_head %}
+{% include "includes/page_head.html" with crumb="News" eyebrow="News & updates" title="Stories and updates from LearningSpot." lead="Announcements, events, success stories and learning tips from our team." %}
+{% endblock %}
+{% block content %}
+<div class="py-3">
+
+    <form method="get" class="d-flex flex-wrap justify-content-center gap-2 mb-4">
+        <a href="{% url 'news:list' %}{% if search %}?q={{ search|urlencode }}{% endif %}" class="ls-chip {% if not category %}is-active{% endif %}">All</a>
+        {% for value, label in categories %}
+        <a href="?category={{ value }}{% if search %}&q={{ search|urlencode }}{% endif %}" class="ls-chip {% if category == value %}is-active{% endif %}">{{ label }}</a>
+        {% endfor %}
+        <div class="input-group input-group-sm" style="max-width: 260px;">
+            {% if category %}<input type="hidden" name="category" value="{{ category }}">{% endif %}
+            <input type="search" name="q" value="{{ search }}" class="form-control" placeholder="Search news">
+            <button class="btn btn-outline-secondary"><i class="bi bi-search"></i></button>
+        </div>
+    </form>
+
+    {% if featured %}
+    <a href="{{ featured.get_absolute_url }}" class="card news-card border-0 shadow-sm mb-5 text-decoration-none text-reset overflow-hidden">
+        <div class="row g-0">
+            <div class="col-md-7">
+                {% if featured.cover_src %}<img src="{{ featured.cover_src }}" alt="" class="w-100 h-100" style="object-fit:cover;min-height:280px;">
+                {% else %}<div class="h-100 d-flex align-items-center justify-content-center bg-primary bg-opacity-10" style="min-height:280px;"><i class="bi bi-newspaper text-primary" style="font-size:4rem;"></i></div>{% endif %}
+            </div>
+            <div class="col-md-5"><div class="card-body p-4 p-lg-5 d-flex flex-column h-100">
+                <div class="small text-muted mb-2"><span class="badge bg-warning text-dark">Featured</span> {{ featured.get_category_display }} · {{ featured.published_at|date:"M d, Y" }}</div>
+                <h2 class="h3">{{ featured.title }}</h2>
+                <p class="text-muted">{{ featured.excerpt }}</p>
+                <span class="mt-auto text-primary fw-semibold">Read the article <i class="bi bi-arrow-right"></i></span>
+            </div></div>
+        </div>
+    </a>
+    {% endif %}
+
+    {% if page.object_list %}
+    <div class="row g-4">
+        {% for a in page.object_list %}{% if a != featured %}{% include "news/_card.html" %}{% endif %}{% endfor %}
+    </div>
+    {% if page.has_other_pages %}
+    <nav class="mt-5"><ul class="pagination justify-content-center">
+        {% if page.has_previous %}<li class="page-item"><a class="page-link" href="?page={{ page.previous_page_number }}{% if category %}&category={{ category }}{% endif %}{% if search %}&q={{ search|urlencode }}{% endif %}">Newer</a></li>{% endif %}
+        <li class="page-item disabled"><span class="page-link">Page {{ page.number }} of {{ page.paginator.num_pages }}</span></li>
+        {% if page.has_next %}<li class="page-item"><a class="page-link" href="?page={{ page.next_page_number }}{% if category %}&category={{ category }}{% endif %}{% if search %}&q={{ search|urlencode }}{% endif %}">Older</a></li>{% endif %}
+    </ul></nav>
+    {% endif %}
+    {% else %}
+    <p class="text-center text-muted py-5">{% if search or category %}No articles match. <a href="{% url 'news:list' %}">See all news</a>{% else %}News will be published here soon.{% endif %}</p>
+    {% endif %}
+
+    <div class="card border-0 bg-light mt-5"><div class="card-body p-4 text-center">
+        <h2 class="h5">Never miss an update</h2>
+        <p class="text-muted mb-3">Get our news in your inbox.</p>
+        <a href="{% url 'newsletter:subscribe' %}" class="btn btn-primary">Subscribe to the newsletter</a>
+    </div></div>
+</div>
+{% endblock %}

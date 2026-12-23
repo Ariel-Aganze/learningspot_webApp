@@ -1,0 +1,117 @@
+{% extends 'base.html' %}
+{% block title %}Curriculum · {{ course.title }}{% endblock %}
+{% block extra_css %}
+<style>
+    .lesson-row:hover { background: #f8f9fa; }
+    .module-card .card-header { background: #f5f8ff; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="container py-4" style="max-width: 980px;">
+    <nav aria-label="breadcrumb" class="mb-3"><ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{% url 'admin_dashboard' %}">Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'admin_course_list' %}">Courses</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'course_admin_detail' course.slug %}">{{ course.title }}</a></li>
+        <li class="breadcrumb-item active">Curriculum</li>
+    </ol></nav>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+        <div>
+            <h2 class="mb-1">{{ course.title }} <small class="text-muted fs-6">curriculum</small></h2>
+            <div class="text-muted">
+                {{ modules|length }} module{{ modules|length|pluralize }} · {{ lesson_count }} lesson{{ lesson_count|pluralize }}{% if total_minutes %} · about {{ total_minutes }} min{% endif %}
+                · {% if course.is_free %}<span class="badge bg-success">Free</span>{% else %}<span class="badge bg-primary">Paid</span>{% endif %}
+                {% if course.access_days and not course.charge_monthly_fee %}<span class="badge bg-warning text-dark">{{ course.access_days }} days to finish</span>{% endif %}
+                {% if not course.is_active %}<span class="badge bg-secondary">Inactive</span>{% endif %}
+            </div>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{% url 'course_detail' course.slug %}" class="btn btn-outline-secondary" target="_blank"><i class="bi bi-eye"></i> Course page</a>
+            {% if lesson_count %}<a href="{% url 'course_learn' course.slug %}" class="btn btn-outline-primary" target="_blank"><i class="bi bi-play"></i> Open as student</a>{% endif %}
+            <a href="{% url 'course_students' course.id %}" class="btn btn-outline-primary"><i class="bi bi-people"></i> Students</a>
+            <a href="{% url 'course_update' course.id %}" class="btn btn-outline-secondary"><i class="bi bi-gear"></i> Settings &amp; price</a>
+        </div>
+    </div>
+
+    {% if not course.is_self_paced %}
+    <div class="alert alert-warning">This course is not marked as <strong>self-paced</strong>, so students won't see these lessons. Turn on "Self-paced (pre-recorded) course" in <a href="{% url 'course_update' course.id %}">the course settings</a>.</div>
+    {% endif %}
+
+    {% for module in modules %}
+    <div class="card module-card shadow-sm mb-3" id="module-{{ module.id }}">
+        <div class="card-header d-flex justify-content-between align-items-center gap-2">
+            <div>
+                <strong>{{ forloop.counter }}. {{ module.title }}</strong>
+                {% if module.description %}<div class="small text-muted">{{ module.description }}</div>{% endif %}
+            </div>
+            <div class="d-flex gap-1 text-nowrap">
+                <form method="post" class="d-inline">{% csrf_token %}<input type="hidden" name="module_id" value="{{ module.id }}">
+                    <button name="action" value="module_up" class="btn btn-sm btn-light border" title="Move up" {% if forloop.first %}disabled{% endif %}><i class="bi bi-arrow-up"></i></button>
+                    <button name="action" value="module_down" class="btn btn-sm btn-light border" title="Move down" {% if forloop.last %}disabled{% endif %}><i class="bi bi-arrow-down"></i></button>
+                </form>
+                <button class="btn btn-sm btn-light border" data-bs-toggle="collapse" data-bs-target="#rename-{{ module.id }}" title="Rename"><i class="bi bi-pencil"></i></button>
+                <form method="post" class="d-inline" onsubmit="return confirm('Delete this module and all its lessons?')">{% csrf_token %}
+                    <input type="hidden" name="module_id" value="{{ module.id }}">
+                    <button name="action" value="delete_module" class="btn btn-sm btn-light border text-danger" title="Delete module"><i class="bi bi-trash"></i></button>
+                </form>
+            </div>
+        </div>
+        <div class="collapse" id="rename-{{ module.id }}">
+            <form method="post" class="p-3 border-bottom bg-light">{% csrf_token %}
+                <input type="hidden" name="action" value="rename_module"><input type="hidden" name="module_id" value="{{ module.id }}">
+                <input name="title" class="form-control mb-2" value="{{ module.title }}" required>
+                <textarea name="description" class="form-control mb-2" rows="2" placeholder="Description (optional)">{{ module.description }}</textarea>
+                <button class="btn btn-sm btn-primary">Save</button>
+            </form>
+        </div>
+        <ul class="list-group list-group-flush">
+            {% for lesson in module.lessons.all %}
+            <li class="list-group-item lesson-row d-flex justify-content-between align-items-center gap-2">
+                <div>
+                    <i class="bi {{ lesson.icon }} text-primary me-1"></i>
+                    <a href="{% url 'lesson_edit' course.id lesson.id %}" class="text-decoration-none">{{ lesson.title }}</a>
+                    <span class="small text-muted">· {{ lesson.get_lesson_type_display }}{% if lesson.duration_minutes %} · {{ lesson.duration_minutes }} min{% endif %}</span>
+                    {% if lesson.is_preview %}<span class="badge bg-info text-dark">Free preview</span>{% endif %}
+                </div>
+                <div class="d-flex gap-1 text-nowrap">
+                    <a href="{% url 'lesson_view' course.slug lesson.id %}" class="btn btn-sm btn-light border" target="_blank" title="View"><i class="bi bi-eye"></i></a>
+                    <a href="{% url 'lesson_edit' course.id lesson.id %}" class="btn btn-sm btn-light border" title="Edit"><i class="bi bi-pencil"></i></a>
+                    <form method="post" class="d-inline">{% csrf_token %}<input type="hidden" name="lesson_id" value="{{ lesson.id }}">
+                        <button name="action" value="lesson_up" class="btn btn-sm btn-light border" title="Move up" {% if forloop.first %}disabled{% endif %}><i class="bi bi-arrow-up"></i></button>
+                        <button name="action" value="lesson_down" class="btn btn-sm btn-light border" title="Move down" {% if forloop.last %}disabled{% endif %}><i class="bi bi-arrow-down"></i></button>
+                        <button name="action" value="delete_lesson" class="btn btn-sm btn-light border text-danger" title="Delete" onclick="return confirm('Delete this lesson?')"><i class="bi bi-trash"></i></button>
+                    </form>
+                </div>
+            </li>
+            {% empty %}
+            <li class="list-group-item text-muted small">No lessons in this module yet.</li>
+            {% endfor %}
+            <li class="list-group-item"><a href="{% url 'lesson_add' course.id %}?module={{ module.id }}" class="btn btn-sm btn-success"><i class="bi bi-plus-lg"></i> Add a lesson</a></li>
+        </ul>
+    </div>
+    {% empty %}
+    <div class="card shadow-sm mb-3"><div class="card-body text-center py-5 text-muted">
+        <i class="bi bi-collection-play" style="font-size: 2.5rem;"></i>
+        <p class="mt-2 mb-0">Start by adding the first module (for example "Module 1: Introduction"). Then add lessons to it.</p>
+    </div></div>
+    {% endfor %}
+
+    <div class="card shadow-sm border-primary"><div class="card-body">
+        <h6><i class="bi bi-plus-circle text-primary"></i> Add a module</h6>
+        <form method="post" class="row g-2">{% csrf_token %}
+            <input type="hidden" name="action" value="add_module">
+            <div class="col-md-5">{{ module_form.title }}</div>
+            <div class="col-md-5">{{ module_form.description }}</div>
+            <div class="col-md-2"><button class="btn btn-primary w-100">Add</button></div>
+        </form>
+    </div></div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var d = document.querySelector('textarea[name=description]');
+    if (d && d.closest('.row')) { d.rows = 1; }
+});
+</script>
+{% endblock %}

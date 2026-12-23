@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block title %}Unsubscribe{% endblock %}
+{% block content %}
+<div class="container py-5" style="max-width: 560px;">
+    <div class="card shadow-sm"><div class="card-body p-4 p-md-5 text-center">
+        {% if not subscriber %}
+            <h1 class="h4">Link not valid</h1>
+            <p class="text-muted">This unsubscribe link is not valid. If you keep receiving emails, contact learningspotltd@gmail.com.</p>
+        {% elif done or not subscriber.is_active %}
+            <i class="bi bi-envelope-x text-secondary" style="font-size: 3rem;"></i>
+            <h1 class="h4 mt-3">You're unsubscribed</h1>
+            <p class="text-muted"><strong>{{ subscriber.email }}</strong> will no longer receive LearningSpot updates.</p>
+            <p class="small text-muted mb-0">Changed your mind? <a href="{% url 'newsletter:subscribe' %}">Subscribe again</a>.</p>
+        {% else %}
+            <h1 class="h4">Unsubscribe from LearningSpot updates?</h1>
+            <p class="text-muted"><strong>{{ subscriber.email }}</strong> will stop receiving our newsletter.</p>
+            <form method="post">{% csrf_token %}
+                <button class="btn btn-danger">Unsubscribe</button>
+                <a href="{% url 'home' %}" class="btn btn-outline-secondary">Keep me subscribed</a>
+            </form>
+        {% endif %}
+    </div></div>
+</div>
+{% endblock %}

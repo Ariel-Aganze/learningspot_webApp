@@ -5,7 +5,7 @@ from django.db.models import Count, Q
 from django.utils import timezone
 from django.contrib import messages
 
-from .models import User, StudentProfile, Organization, PaymentProof, CoursePeriod, TeacherCourse
+from .models import User, StudentProfile, Organization, PaymentProof, CoursePeriod, TeacherCourse, TeacherAssignment
 
 # Check if enhanced models exist
 try:
@@ -121,8 +121,8 @@ if HAS_COURSE_ASSIGNMENT:
 @admin.register(StudentProfile)
 class StudentProfileAdmin(admin.ModelAdmin):
     # Base fields that always exist
-    list_display = ['user_name', 'student_id', 'proficiency_level', 'assigned_teacher']
-    list_filter = ['proficiency_level', 'assigned_teacher']
+    list_display = ['user_name', 'student_id', 'proficiency_level']
+    list_filter = ['proficiency_level']
     search_fields = ['user__first_name', 'user__last_name', 'user__email', 'student_id']
     
     # Add organization to display and filter if it exists
@@ -153,7 +153,7 @@ class StudentProfileAdmin(admin.ModelAdmin):
         )
         
         # Organization & Teacher fieldset
-        org_teacher_fields = ['assigned_teacher']
+        org_teacher_fields = []
         if hasattr(StudentProfile, 'organization'):
             org_teacher_fields.insert(0, 'organization')
         
@@ -205,7 +205,7 @@ class StudentProfileAdmin(admin.ModelAdmin):
         return []
 
     def get_queryset(self, request):
-        queryset = super().get_queryset(request).select_related('user', 'assigned_teacher')
+        queryset = super().get_queryset(request).select_related('user')
         if hasattr(StudentProfile, 'organization'):
             queryset = queryset.select_related('organization')
         return queryset
@@ -313,7 +313,7 @@ class StudentProfileInline(admin.StackedInline):
     verbose_name_plural = 'Student Profile'
     
     def get_fields(self, request, obj=None):
-        fields = ['student_id', 'proficiency_level', 'assigned_teacher']
+        fields = ['student_id', 'proficiency_level']
         
         if hasattr(StudentProfile, 'organization'):
             fields.insert(2, 'organization')
@@ -361,3 +361,24 @@ try:
     admin.site.register(User, SafeUserAdmin)
 except Exception:
     pass  # If there's any error, skip user admin registration
+
+from .models import OrganizationEnrollment  # noqa: E402
+
+
+@admin.register(OrganizationEnrollment)
+class OrganizationEnrollmentAdmin(admin.ModelAdmin):
+    list_display = ('organization_name', 'course', 'number_of_employees', 'price_per_employee',
+                    'total_price', 'status', 'created_at')
+    list_filter = ('status', 'course')
+    search_fields = ('organization_name', 'contact_person', 'contact_email')
+    raw_id_fields = ('organization',)
+    readonly_fields = ('created_at', 'reviewed_at', 'reviewed_by')
+
+
+@admin.register(TeacherAssignment)
+class TeacherAssignmentAdmin(admin.ModelAdmin):
+    list_display = ['student', 'course', 'teacher', 'assigned_by', 'assigned_at']
+    list_filter = ['teacher', 'course']
+    search_fields = ['student__first_name', 'student__last_name', 'student__email',
+                     'teacher__first_name', 'teacher__last_name']
+    raw_id_fields = ['student']

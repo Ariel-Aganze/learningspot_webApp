@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+{% block title %}Students · {{ course.title }}{% endblock %}
+{% block content %}
+<div class="container py-4">
+    <nav aria-label="breadcrumb" class="mb-3"><ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{% url 'admin_course_list' %}">Courses</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'course_curriculum' course.id %}">{{ course.title }}</a></li>
+        <li class="breadcrumb-item active">Students</li>
+    </ol></nav>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h2 class="mb-1">{{ course.title }} <small class="text-muted fs-6">students</small></h2>
+            <div class="text-muted small">{{ total }} lesson{{ total|pluralize }} ·
+                {% if has_deadline %}{{ course.access_days }} days to finish{% else %}no time limit{% endif %}</div>
+        </div>
+        <a href="{% url 'course_curriculum' course.id %}" class="btn btn-outline-secondary"><i class="bi bi-collection-play"></i> Curriculum</a>
+    </div>
+    <div class="d-flex gap-2 mb-3">
+        <a href="?" class="btn btn-sm {% if not status_filter %}btn-primary{% else %}btn-outline-primary{% endif %}">All</a>
+        <a href="?status=active" class="btn btn-sm {% if status_filter == 'active' %}btn-primary{% else %}btn-outline-primary{% endif %}">Studying ({{ counts.active }})</a>
+        <a href="?status=completed" class="btn btn-sm {% if status_filter == 'completed' %}btn-primary{% else %}btn-outline-primary{% endif %}">Completed ({{ counts.completed }})</a>
+        <a href="?status=expired" class="btn btn-sm {% if status_filter == 'expired' %}btn-primary{% else %}btn-outline-primary{% endif %}">Time ran out ({{ counts.expired }})</a>
+    </div>
+    <div class="card shadow-sm">
+        {% if rows %}
+        <div class="table-responsive"><table class="table align-middle mb-0">
+            <thead class="table-light"><tr><th>Student</th><th style="width:200px">Progress</th><th>Started</th><th>Deadline</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+            {% for r in rows %}
+            <tr>
+                <td><strong>{{ r.student.get_full_name|default:r.student.username }}</strong><div class="small text-muted">{{ r.student.email }}</div></td>
+                <td>
+                    <div class="small">{{ r.done }}/{{ total }} · {{ r.percent }}%</div>
+                    <div class="progress" style="height:6px"><div class="progress-bar bg-success" style="width: {{ r.percent }}%"></div></div>
+                </td>
+                <td class="small">{{ r.access.started_at|date:"M d, Y"|default:"—" }}</td>
+                <td class="small">
+                    {% if r.access.completed_at %}—
+                    {% elif r.access.expires_at %}{{ r.access.expires_at|date:"M d, Y" }}{% if r.status == 'active' %}<div class="{% if r.access.days_left <= 7 %}text-danger{% else %}text-muted{% endif %}">{{ r.access.days_left }} day{{ r.access.days_left|pluralize }} left</div>{% endif %}
+                    {% else %}<span class="text-muted">None</span>{% endif %}
+                </td>
+                <td>
+                    {% if r.status == 'completed' %}<span class="badge bg-success">Completed {{ r.access.completed_at|date:"M d" }}</span>
+                    {% elif r.status == 'expired' %}<span class="badge bg-danger">Time ran out</span>
+                    {% else %}<span class="badge bg-primary">Studying</span>{% endif %}
+                </td>
+                <td class="text-end text-nowrap">
+                    {% if r.access and not r.access.completed_at %}
+                    <form method="post" class="d-inline-flex gap-1 align-items-center">{% csrf_token %}
+                        <input type="hidden" name="student_id" value="{{ r.student.id }}">
+                        {% if r.access.expires_at %}
+                        <input type="number" name="days" value="14" min="1" class="form-control form-control-sm" style="width:70px" aria-label="Days">
+                        <button name="action" value="extend" class="btn btn-sm btn-outline-primary">Extend</button>
+                        <button name="action" value="remove_deadline" class="btn btn-sm btn-outline-secondary" onclick="return confirm('Give unlimited access?')">No limit</button>
+                        {% endif %}
+                    </form>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table></div>
+        {% else %}
+        <div class="card-body text-center text-muted py-5">No students {% if status_filter %}in this group{% else %}enrolled yet{% endif %}.</div>
+        {% endif %}
+    </div>
+    <p class="small text-muted mt-3">Extending adds days to the current deadline (or from today if it already ended) and lets the student continue straight away. Students whose time ran out can also renew themselves by paying again.</p>
+</div>
+{% endblock %}

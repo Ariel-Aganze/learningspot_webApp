@@ -193,9 +193,10 @@ class MonthlySubscription(models.Model):
     
     def save(self, *args, **kwargs):
         # Set organization status if student belongs to organization
-        if hasattr(self.student, 'studentprofile') and self.student.studentprofile.organization:
-            org = self.student.studentprofile.organization
-            if org.is_subscription_active:
+        profile = getattr(self.student, 'student_profile', None)
+        if profile and profile.organization:
+            org = profile.organization
+            if profile.has_active_training:
                 self.is_organization_student = True
                 self.organization = org
                 self.status = 'active'  # Organization students are automatically active
@@ -205,7 +206,13 @@ class MonthlySubscription(models.Model):
     def has_access(self):
         """Check if student has access to course content"""
         # Organization students always have access
-        if self.is_organization_student and self.organization and self.organization.is_subscription_active:
+        if self.is_organization_student and self.organization:
+            profile = getattr(self.student, 'student_profile', None)
+            if profile and profile.organization_id == self.organization_id and profile.has_active_training:
+                return True
+        
+        # Courses without a monthly fee are open once registered
+        if not self.course.charge_monthly_fee and self.status != 'cancelled':
             return True
         
         # Regular students need active or grace period status
@@ -213,7 +220,7 @@ class MonthlySubscription(models.Model):
     
     def requires_payment(self):
         """Check if student needs to make payments"""
-        return not self.is_organization_student
+        return not self.is_organization_student and self.course.charge_monthly_fee
     
     def is_overdue(self):
         """Check if subscription has overdue payments"""
@@ -269,9 +276,8 @@ class MonthlySubscription(models.Model):
     def update_level_and_price(self, new_level):
         """Update proficiency level and price"""
         if new_level != self.proficiency_level:
-            # Get new price from settings
-            settings = SubscriptionSettings.get_settings()
-            new_price = settings.get_price_for_level(new_level)
+            # Programs without levels keep the same price for every level.
+            new_price = get_effective_subscription_settings(self.course).get_price_for_level(new_level)
             
             self.previous_level = self.proficiency_level
             self.proficiency_level = new_level
@@ -576,6 +582,10 @@ class CourseSubscriptionSettings(models.Model):
     
     def get_price_for_level(self, level):
         """Get price for specific level for this course"""
+        if not self.course.charge_monthly_fee:
+            return 0
+        if not self.course.has_levels:
+            return self.course.flat_monthly_price or 0
         prices = {
             'beginner': self.beginner_price,
             'intermediate': self.intermediate_price,
@@ -648,6 +658,10 @@ def get_effective_subscription_settings(course):
                 self.subscription_end_date = None
             
             def get_price_for_level(self, level):
+                if not self.course.charge_monthly_fee:
+                    return 0
+                if not self.course.has_levels:
+                    return self.course.flat_monthly_price or 0
                 prices = {
                     'beginner': self.beginner_price,
                     'intermediate': self.intermediate_price,

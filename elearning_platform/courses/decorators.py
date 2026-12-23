@@ -32,7 +32,7 @@ def check_course_access_required(view_func):
                 # NEW: Check if user is organization student first
                 if (hasattr(request.user, 'student_profile') and 
                     request.user.student_profile.organization and
-                    request.user.student_profile.organization.is_subscription_active):
+                    request.user.student_profile.has_active_training):
                     
                     # Check if organization student is assigned to this course
                     from accounts.models import StudentCourseAssignment

@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% block title %}Programs for Organizations · LearningSpot{% endblock %}
+{% block page_head %}
+{% include "includes/page_head.html" with crumb="For organizations" eyebrow="For organizations" title="Upskill your whole team with LearningSpot." lead="Choose a program, tell us how many employees to enroll, and we'll set everyone up, with a teacher assigned per course and progress followed by our team. No registration fees." %}
+{% endblock %}
+
+{% block content %}
+
+<div class="row">
+    {% for program in programs %}
+    <div class="col-md-6 col-lg-4 mb-4">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title">{{ program.title }}</h5>
+                <p class="card-text">{{ program.description|truncatewords:30 }}</p>
+            </div>
+            <div class="card-footer bg-white d-flex justify-content-between align-items-center">
+                <span>
+                    <strong class="text-primary">RWF {{ program.price_per_employee|floatformat:0 }}</strong>
+                    <small class="text-muted">per employee</small>
+                </span>
+                <a href="{% url 'organization_program_enroll' program.id %}" class="btn btn-sm btn-primary">Enroll your team</a>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+        <div class="alert alert-info mb-0">No programs for organizations are available right now. Please check back later.</div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

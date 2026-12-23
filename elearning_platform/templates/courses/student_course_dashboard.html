@@ -1,490 +1,188 @@
 {% extends 'base.html' %}
 {% load course_tags %}
 {% load custom_filters %}
-{% block title %}{{ course.title }} Dashboard - E-Learning Platform{% endblock %}
+{% block title %}{{ course.title }} · LearningSpot{% endblock %}
 
-{% block extra_css %}
-<style>
-    .pagination-container {
-        margin-top: 20px;
-    }
-    .pagination {
-        justify-content: center;
-    }
-    .pagination-summary {
-        text-align: center;
-        font-size: 0.85rem;
-        color: #6c757d;
-        margin-top: 8px;
-    }
-    .notification-badge {
-        position: absolute;
-        top: -8px;
-        right: -8px;
-        font-size: 0.7rem;
-        padding: 3px 6px;
-        border-radius: 50%;
-        background-color: #dc3545;
-        color: white;
-    }
-    .new-content {
-        animation: highlight-green 1s ease-in-out;
-        background-color: rgba(25, 135, 84, 0.1) !important;
-        border-left: 4px solid #198754 !important;
-    }
-    @keyframes highlight-green {
-        0% { background-color: rgba(25, 135, 84, 0.3); }
-        100% { background-color: rgba(25, 135, 84, 0.1); }
-    }
-    .nav-tabs .nav-link {
-        position: relative;
-    }
-</style>
+
+
+{% block portal_heading %}
+<a href="{% url 'student_dashboard' %}" class="ls-topbar__crumb"><i class="bi bi-arrow-left"></i> Dashboard</a>
 {% endblock %}
 
 {% block content %}
-<div class="row mb-4">
-    <div class="col-md-8">
-        <h1>{{ course.title }}</h1>
-        <p class="lead">{{ course.description|truncatewords:20 }}</p>
-    </div>
-    <div class="col-md-4 text-end">
-        <a href="{% url 'student_dashboard' %}" class="btn btn-outline-secondary">Back to Dashboard</a>
+<div class="ls-hero-card">
+    <span class="ls-tag"><i class="bi {% if is_organization_student %}bi-buildings{% else %}bi-person-video3{% endif %}"></i> {% if is_organization_student %}Organization course{% else %}With a teacher{% endif %}</span>
+    {% if progress.status == 'completed' %}<span class="ls-tag ls-tag--green">Completed</span>{% endif %}
+    <h1>{{ course.title }}</h1>
+    <p>{{ course.description|truncatewords:28 }}</p>
+    <div class="ls-hero-card__stats">
+        <div>{{ materials_count }}<small>Learning materials</small></div>
+        <div>{{ assignments_count }}<small>Assignments</small></div>
+        <div>{{ quizzes_count }}<small>Quizzes</small></div>
+        {% if course_period and course_period.end_date %}<div>{{ course_period.end_date|date:"M d" }}<small>Access until</small></div>{% endif %}
     </div>
 </div>
 
-<!-- Course Status Card -->
-<div class="row mb-4">
-    <div class="col-12">
-        <div class="card shadow">
-            <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                <h5 class="mb-0">Course Status</h5>
-                {% if progress.status == 'completed' %}
-                    <span class="badge bg-success">Completed</span>
-                {% elif progress.status == 'in_progress' %}
-                    <span class="badge bg-primary">In Progress</span>
-                {% else %}
-                    <span class="badge bg-secondary">Not Started</span>
-                {% endif %}
-            </div>
-            <div class="card-body">
-                <!-- {% if progress.status == 'completed' %}
-                    <div class="alert alert-success">
-                        <h4 class="alert-heading">Congratulations!</h4>
-                        <p>You have successfully completed this course on {{ progress.completed_at|date:"F j, Y" }}!</p>
+<div class="ls-two">
+<div>
+    <ul class="nav ls-tabs" id="courseContentTabs" role="tablist">
+        <li role="presentation">
+            <button class="nav-link active" id="materials-tab" data-bs-toggle="tab" data-bs-target="#materials" type="button" role="tab" aria-controls="materials" aria-selected="true">
+                <i class="bi bi-folder2-open"></i> Materials <span class="ls-count">{{ materials_count }}</span>
+                {% if new_materials_count > 0 %}<span class="ls-new-dot notification-badge" title="New">{{ new_materials_count }}</span>{% endif %}
+            </button>
+        </li>
+        <li role="presentation">
+            <button class="nav-link" id="assignments-tab" data-bs-toggle="tab" data-bs-target="#assignments" type="button" role="tab" aria-controls="assignments" aria-selected="false">
+                <i class="bi bi-journal-text"></i> Assignments <span class="ls-count">{{ assignments_count }}</span>
+                {% if new_assignments_count > 0 %}<span class="ls-new-dot notification-badge" title="New">{{ new_assignments_count }}</span>{% endif %}
+            </button>
+        </li>
+        <li role="presentation">
+            <button class="nav-link" id="quizzes-tab" data-bs-toggle="tab" data-bs-target="#quizzes" type="button" role="tab" aria-controls="quizzes" aria-selected="false">
+                <i class="bi bi-patch-question"></i> Quizzes <span class="ls-count">{{ quizzes_count }}</span>
+                {% if new_quizzes_count > 0 %}<span class="ls-new-dot notification-badge" title="New">{{ new_quizzes_count }}</span>{% endif %}
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content" id="courseContentTabsContent">
+        <!-- Materials -->
+        <div class="tab-pane fade show active" id="materials" role="tabpanel" aria-labelledby="materials-tab">
+            {% if materials %}
+            <ul class="ls-items">
+                {% for material in materials %}
+                <li class="ls-item {% if material.is_new %}is-new new-content{% endif %}" {% if material.is_new %}data-content-type="material" data-content-id="{{ material.id }}"{% endif %}>
+                    <span class="ls-item__icon {% cycle 'ls-item__icon--green' 'ls-item__icon--purple' '' as mcls %}"><i class="bi {% if material.material_type == 'video' %}bi-play-btn{% elif material.material_type == 'image' %}bi-image{% elif material.material_type == 'link' %}bi-link-45deg{% else %}bi-file-earmark-text{% endif %}"></i></span>
+                    <div class="ls-item__body">
+                        <p class="ls-item__title">{{ material.title }}{% if material.is_new %} <span class="ls-new">New</span>{% endif %}</p>
+                        {% if material.description %}<p class="ls-item__desc">{{ material.description|truncatechars:140 }}</p>{% endif %}
+                        <div class="ls-item__meta"><span>{{ material.material_type|title }}</span></div>
                     </div>
-                {% endif %} -->
-                
-                <div class="row text-center">
-                    <div class="col-md-4">
-                        <div class="card border-0">
-                            <div class="card-body">
-                                <h5 class="card-title">{{ materials_count }}</h5>
-                                <p class="card-text text-muted">Learning Materials</p>
-                            </div>
+                    <div class="ls-item__side">
+                        {% if material.material_type == 'document' or material.material_type == 'image' %}
+                            <a href="{{ material.file.url }}" class="btn btn-sm btn-ls-dark view-content" data-content-type="material" data-content-id="{{ material.id }}" target="_blank" rel="noopener">View</a>
+                            <a href="{{ material.file.url }}" class="btn btn-sm btn-outline-secondary view-content" data-content-type="material" data-content-id="{{ material.id }}" download aria-label="Download {{ material.title }}"><i class="bi bi-download"></i></a>
+                        {% elif material.material_type == 'video' %}
+                            <a href="{{ material.file.url }}" class="btn btn-sm btn-ls-dark view-content" data-content-type="material" data-content-id="{{ material.id }}" target="_blank" rel="noopener"><i class="bi bi-play-fill"></i> Watch</a>
+                        {% elif material.material_type == 'link' %}
+                            <a href="{{ material.external_url }}" class="btn btn-sm btn-ls-dark view-content" data-content-type="material" data-content-id="{{ material.id }}" target="_blank" rel="noopener">Open link <i class="bi bi-box-arrow-up-right"></i></a>
+                        {% endif %}
+                    </div>
+                </li>
+                {% endfor %}
+            </ul>
+            {% include 'portal/pager.html' with page=materials param='materials_page' anchor='materials' label='materials' %}
+            {% else %}
+            <div class="ls-panel ls-empty"><i class="bi bi-folder2-open"></i><h3>No materials yet</h3><p>Your teacher will share learning materials here.</p></div>
+            {% endif %}
+        </div>
+
+        <!-- Assignments -->
+        <div class="tab-pane fade" id="assignments" role="tabpanel" aria-labelledby="assignments-tab">
+            {% if assignments %}
+            <ul class="ls-items">
+                {% for assignment in assignments %}
+                {% with submission=submissions_dict|get:assignment.id %}
+                <li class="ls-item {% if assignment.is_new %}is-new new-content{% endif %}" {% if assignment.is_new %}data-content-type="assignment" data-content-id="{{ assignment.id }}"{% endif %}>
+                    <span class="ls-item__icon {% if submission.status == 'graded' %}ls-item__icon--green{% elif submission %}ls-item__icon--purple{% elif assignment.is_past_due %}ls-item__icon--danger{% else %}ls-item__icon--warn{% endif %}"><i class="bi {% if assignment.submission_type == 'structured_questions' %}bi-ui-checks{% else %}bi-file-earmark-arrow-up{% endif %}"></i></span>
+                    <div class="ls-item__body">
+                        <p class="ls-item__title">{{ assignment.title }}{% if assignment.is_new %} <span class="ls-new">New</span>{% endif %}</p>
+                        <p class="ls-item__desc">{{ assignment.description|truncatechars:120 }}</p>
+                        <div class="ls-item__meta">
+                            <span><i class="bi bi-calendar-event"></i>{% if assignment.is_past_due %}Due date passed{% else %}Due {{ assignment.due_date|date:"M d, Y" }}{% endif %}</span>
+                            <span><i class="bi bi-star"></i>{{ assignment.points }} points</span>
+                            <span>{% if assignment.submission_type == 'structured_questions' %}Questions{% else %}File upload{% endif %}</span>
                         </div>
                     </div>
-                    <div class="col-md-4">
-                        <div class="card border-0">
-                            <div class="card-body">
-                                <h5 class="card-title">{{ assignments_count }}</h5>
-                                <p class="card-text text-muted">Assignments</p>
-                            </div>
-                        </div>
+                    <div class="ls-item__side">
+                        {% if submission %}
+                            {% if submission.status == 'submitted' %}<span class="ls-pill">Submitted</span>
+                            {% elif submission.status == 'graded' %}<span class="ls-pill ls-pill--green">Graded: {{ submission.grade }}/{{ assignment.points }}</span>
+                            {% elif submission.status == 'late' %}<span class="ls-pill ls-pill--warn">Late</span>
+                            {% elif submission.status == 'resubmit' %}<span class="ls-pill ls-pill--danger">Needs resubmission</span>{% endif %}
+                            <a href="{% url 'submission_detail' submission.id %}" class="btn btn-sm btn-outline-secondary view-content" data-content-type="assignment" data-content-id="{{ assignment.id }}">View</a>
+                        {% elif assignment.is_past_due %}
+                            <span class="ls-pill ls-pill--danger">Deadline passed</span>
+                            <a href="{% url 'assignment_detail' assignment.id %}" class="btn btn-sm btn-outline-secondary view-content" data-content-type="assignment" data-content-id="{{ assignment.id }}">Details</a>
+                        {% else %}
+                            <a href="{% url 'assignment_detail' assignment.id %}" class="btn btn-sm btn-primary view-content" data-content-type="assignment" data-content-id="{{ assignment.id }}">{% if assignment.submission_type == 'structured_questions' %}Answer{% else %}Submit{% endif %}</a>
+                        {% endif %}
                     </div>
-                    <div class="col-md-4">
-                        <div class="card border-0">
-                            <div class="card-body">
-                                <h5 class="card-title">{{ quizzes_count }}</h5>
-                                <p class="card-text text-muted">Quizzes</p>
-                            </div>
-                        </div>
+                </li>
+                {% endwith %}
+                {% endfor %}
+            </ul>
+            {% include 'portal/pager.html' with page=assignments param='assignments_page' anchor='assignments' label='assignments' %}
+            {% else %}
+            <div class="ls-panel ls-empty"><i class="bi bi-journal-text"></i><h3>No assignments yet</h3><p>Assignments from your teacher will appear here.</p></div>
+            {% endif %}
+        </div>
+
+        <!-- Quizzes -->
+        <div class="tab-pane fade" id="quizzes" role="tabpanel" aria-labelledby="quizzes-tab">
+            {% if quizzes %}
+            <ul class="ls-items">
+                {% for quiz in quizzes %}
+                {% with attempt=attempts_dict|get:quiz.id %}
+                <li class="ls-item {% if quiz.is_new %}is-new new-content{% endif %}" {% if quiz.is_new %}data-content-type="quiz" data-content-id="{{ quiz.id }}"{% endif %}>
+                    <span class="ls-item__icon {% if attempt.status == 'completed' %}ls-item__icon--green{% elif attempt.status == 'in_progress' %}ls-item__icon--warn{% elif attempt.status == 'timed_out' %}ls-item__icon--danger{% else %}ls-item__icon--purple{% endif %}"><i class="bi bi-patch-question"></i></span>
+                    <div class="ls-item__body">
+                        <p class="ls-item__title">{{ quiz.title }}{% if quiz.is_new %} <span class="ls-new">New</span>{% endif %}</p>
+                        {% if quiz.description %}<p class="ls-item__desc">{{ quiz.description|truncatechars:120 }}</p>{% endif %}
+                        <div class="ls-item__meta"><span><i class="bi bi-stopwatch"></i>{{ quiz.get_total_question_time }} minutes</span></div>
                     </div>
-                </div>
-            </div>
+                    <div class="ls-item__side">
+                        {% if attempt.status == 'in_progress' %}<span class="ls-pill ls-pill--warn">In progress</span>
+                        {% elif attempt.status == 'completed' %}<span class="ls-pill ls-pill--green">Score: {{ attempt.score }}%</span>
+                        {% elif attempt.status == 'timed_out' %}<span class="ls-pill ls-pill--danger">Timed out: {{ attempt.score }}%</span>{% endif %}
+                        {% if not attempt %}
+                            <a href="{% url 'start_quiz' quiz.id %}" class="btn btn-sm btn-primary view-content" data-content-type="quiz" data-content-id="{{ quiz.id }}">Start quiz</a>
+                        {% elif attempt.status == 'in_progress' %}
+                            <a href="{% url 'take_quiz' attempt.id %}" class="btn btn-sm btn-warning view-content" data-content-type="quiz" data-content-id="{{ quiz.id }}">Continue</a>
+                        {% else %}
+                            <a href="{% url 'quiz_results' attempt.id %}" class="btn btn-sm btn-outline-secondary view-content" data-content-type="quiz" data-content-id="{{ quiz.id }}">Results</a>
+                        {% endif %}
+                    </div>
+                </li>
+                {% endwith %}
+                {% endfor %}
+            </ul>
+            {% include 'portal/pager.html' with page=quizzes param='quizzes_page' anchor='quizzes' label='quizzes' %}
+            {% else %}
+            <div class="ls-panel ls-empty"><i class="bi bi-patch-question"></i><h3>No quizzes yet</h3><p>Quizzes from your teacher will appear here.</p></div>
+            {% endif %}
         </div>
     </div>
 </div>
 
-<!-- Course Content Tabs -->
-<div class="row">
-    <div class="col-12">
-        <div class="card shadow">
-            <div class="card-header bg-white">
-                <ul class="nav nav-tabs card-header-tabs" id="courseContentTabs" role="tablist">
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link active" id="materials-tab" data-bs-toggle="tab" data-bs-target="#materials" type="button" role="tab">
-                            Learning Materials
-                            {% if new_materials_count > 0 %}
-                                <span class="notification-badge">{{ new_materials_count }}</span>
-                            {% endif %}
-                        </button>
-                    </li>
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link" id="assignments-tab" data-bs-toggle="tab" data-bs-target="#assignments" type="button" role="tab">
-                            Assignments
-                            {% if new_assignments_count > 0 %}
-                                <span class="notification-badge">{{ new_assignments_count }}</span>
-                            {% endif %}
-                        </button>
-                    </li>
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link" id="quizzes-tab" data-bs-toggle="tab" data-bs-target="#quizzes" type="button" role="tab">
-                            Quizzes
-                            {% if new_quizzes_count > 0 %}
-                                <span class="notification-badge">{{ new_quizzes_count }}</span>
-                            {% endif %}
-                        </button>
-                    </li>
-                </ul>
-            </div>
-            <div class="card-body">
-                <div class="tab-content" id="courseContentTabsContent">
-                    <!-- Materials Tab -->
-                    <div class="tab-pane fade show active" id="materials" role="tabpanel">
-                        {% if materials %}
-                            <div class="list-group">
-                                {% for material in materials %}
-                                    <div class="list-group-item list-group-item-action {% if material.is_new %}new-content{% endif %}" 
-                                         {% if material.is_new %}data-content-type="material" data-content-id="{{ material.id }}"{% endif %}>
-                                        <div class="d-flex w-100 justify-content-between">
-                                            <h5 class="mb-1">
-                                                {{ material.title }}
-                                                {% if material.is_new %}
-                                                    <span class="badge bg-success">New</span>
-                                                {% endif %}
-                                            </h5>
-                                            <small class="text-muted">{{ material.material_type|title }}</small>
-                                        </div>
-                                        {% if material.description %}
-                                            <p class="mb-1">{{ material.description }}</p>
-                                        {% endif %}
-                                        <div class="mt-2">
-                                            {% if material.material_type == 'document' or material.material_type == 'image' %}
-                                                <a href="{{ material.file.url }}" class="btn btn-sm btn-primary view-content" 
-                                                   data-content-type="material" data-content-id="{{ material.id }}" target="_blank">View</a>
-                                                <a href="{{ material.file.url }}" class="btn btn-sm btn-outline-secondary view-content" 
-                                                   data-content-type="material" data-content-id="{{ material.id }}" download>Download</a>
-                                            {% elif material.material_type == 'video' %}
-                                                <a href="{{ material.file.url }}" class="btn btn-sm btn-primary view-content" 
-                                                   data-content-type="material" data-content-id="{{ material.id }}" target="_blank">Watch Video</a>
-                                            {% elif material.material_type == 'link' %}
-                                                <a href="{{ material.external_url }}" class="btn btn-sm btn-primary view-content" 
-                                                   data-content-type="material" data-content-id="{{ material.id }}" target="_blank">Open Link</a>
-                                            {% endif %}
-                                        </div>
-                                    </div>
-                                {% endfor %}
-                            </div>
-                            
-                            <!-- Materials Pagination -->
-                            {% if materials.has_other_pages %}
-                            <div class="pagination-container">
-                                <ul class="pagination">
-                                    {% if materials.has_previous %}
-                                        <li class="page-item">
-                                            <a class="page-link" href="?materials_page=1" aria-label="First">
-                                                <span aria-hidden="true">&laquo;&laquo;</span>
-                                            </a>
-                                        </li>
-                                        <li class="page-item">
-                                            <a class="page-link" href="?materials_page={{ materials.previous_page_number }}" aria-label="Previous">
-                                                <span aria-hidden="true">&laquo;</span>
-                                            </a>
-                                        </li>
-                                    {% else %}
-                                        <li class="page-item disabled">
-                                            <span class="page-link">&laquo;</span>
-                                        </li>
-                                    {% endif %}
-                                    
-                                    {% for i in materials_paginator.page_range %}
-                                        {% if materials.number == i %}
-                                            <li class="page-item active">
-                                                <span class="page-link">{{ i }}</span>
-                                            </li>
-                                        {% elif i > materials.number|add:'-3' and i < materials.number|add:'3' %}
-                                            <li class="page-item">
-                                                <a class="page-link" href="?materials_page={{ i }}">{{ i }}</a>
-                                            </li>
-                                        {% endif %}
-                                    {% endfor %}
-                                    
-                                    {% if materials.has_next %}
-                                        <li class="page-item">
-                                            <a class="page-link" href="?materials_page={{ materials.next_page_number }}" aria-label="Next">
-                                                <span aria-hidden="true">&raquo;</span>
-                                            </a>
-                                        </li>
-                                        <li class="page-item">
-                                            <a class="page-link" href="?materials_page={{ materials_paginator.num_pages }}" aria-label="Last">
-                                                <span aria-hidden="true">&raquo;&raquo;</span>
-                                            </a>
-                                        </li>
-                                    {% else %}
-                                        <li class="page-item disabled">
-                                            <span class="page-link">&raquo;</span>
-                                        </li>
-                                    {% endif %}
-                                </ul>
-                                <div class="pagination-summary">
-                                    Page {{ materials.number }} of {{ materials_paginator.num_pages }} ({{ materials_paginator.count }} total materials)
-                                </div>
-                            </div>
-                            {% endif %}
-                        {% else %}
-                            <div class="alert alert-info">
-                                <p class="mb-0">No learning materials available for this course yet.</p>
-                            </div>
-                        {% endif %}
-                    </div>
-                    
-                    <!-- Assignments Tab -->
-                    <div class="tab-pane fade" id="assignments" role="tabpanel">
-                        {% if assignments %}
-                            <div class="d-flex justify-content-between align-items-center mb-3">
-                                <h5>Course Assignments</h5>
-                                <a href="{% url 'student_assignments' course.slug %}" class="btn btn-sm btn-outline-primary">View All Assignments</a>
-                            </div>
-                            <div class="list-group">
-                                {% for assignment in assignments %}
-                                    <div class="list-group-item list-group-item-action {% if assignment.is_new %}new-content{% endif %}"
-                                         {% if assignment.is_new %}data-content-type="assignment" data-content-id="{{ assignment.id }}"{% endif %}>
-                                        <div class="d-flex w-100 justify-content-between">
-                                            <h6 class="mb-1">
-                                                {{ assignment.title }}
-                                                {% if assignment.is_new %}
-                                                    <span class="badge bg-success">New</span>
-                                                {% endif %}
-                                                
-                                                <!-- Add badge for assignment type -->
-                                                {% if assignment.submission_type == 'structured_questions' %}
-                                                    <span class="badge bg-info">Quiz-style</span>
-                                                {% else %}
-                                                    <span class="badge bg-secondary">File Upload</span>
-                                                {% endif %}
-                                            </h6>
-                                            <small class="text-muted">
-                                                {% if assignment.is_past_due %}
-                                                    <span class="text-danger">Due date passed</span>
-                                                {% else %}
-                                                    Due: {{ assignment.due_date|date:"M d, Y" }}
-                                                {% endif %}
-                                            </small>
-                                        </div>
-                                        <p class="mb-1 small text-muted">{{ assignment.description|truncatechars:100 }}</p>
-                                        <div class="d-flex justify-content-between align-items-center mt-2">
-                                            <small>Points: {{ assignment.points }}</small>
-                                            <div>
-                                                {% with submission=submissions_dict|get:assignment.id %}
-                                                    {% if submission %}
-                                                        {% if submission.status == 'submitted' %}
-                                                            <span class="badge bg-primary">Submitted</span>
-                                                        {% elif submission.status == 'graded' %}
-                                                            <span class="badge bg-success">Graded: {{ submission.grade }}/{{ assignment.points }}</span>
-                                                        {% elif submission.status == 'late' %}
-                                                            <span class="badge bg-warning">Late</span>
-                                                        {% elif submission.status == 'resubmit' %}
-                                                            <span class="badge bg-danger">Needs Resubmission</span>
-                                                        {% endif %}
-                                                        <a href="{% url 'submission_detail' submission.id %}" class="btn btn-sm btn-outline-primary ms-2 view-content"
-                                                           data-content-type="assignment" data-content-id="{{ assignment.id }}">View</a>
-                                                    {% else %}
-                                                        {% if assignment.is_past_due %}
-                                                            <span class="badge bg-danger">Deadline Passed</span>
-                                                            <a href="{% url 'assignment_detail' assignment.id %}" class="btn btn-sm btn-outline-secondary ms-2 view-content"
-                                                               data-content-type="assignment" data-content-id="{{ assignment.id }}">View Details</a>
-                                                        {% else %}
-                                                            <a href="{% url 'assignment_detail' assignment.id %}" class="btn btn-sm btn-primary view-content"
-                                                               data-content-type="assignment" data-content-id="{{ assignment.id }}">
-                                                                {% if assignment.submission_type == 'structured_questions' %}
-                                                                    Take Quiz
-                                                                {% else %}
-                                                                    Submit
-                                                                {% endif %}
-                                                            </a>
-                                                        {% endif %}
-                                                    {% endif %}
-                                                {% endwith %}
-                                            </div>
-                                        </div>
-                                    </div>
-                                {% endfor %}
-                            </div>
-                            
-                            <!-- Assignments Pagination -->
-                            {% if assignments.has_other_pages %}
-                            <div class="pagination-container">
-                                <ul class="pagination">
-                                    {% if assignments.has_previous %}
-                                        <li class="page-item">
-                                            <a class="page-link" href="?assignments_page=1" aria-label="First">
-                                                <span aria-hidden="true">&laquo;&laquo;</span>
-                                            </a>
-                                        </li>
-                                        <li class="page-item">
-                                            <a class="page-link" href="?assignments_page={{ assignments.previous_page_number }}" aria-label="Previous">
-                                                <span aria-hidden="true">&laquo;</span>
-                                            </a>
-                                        </li>
-                                    {% else %}
-                                        <li class="page-item disabled">
-                                            <span class="page-link">&laquo;</span>
-                                        </li>
-                                    {% endif %}
-                                    
-                                    {% for i in assignments_paginator.page_range %}
-                                        {% if assignments.number == i %}
-                                            <li class="page-item active">
-                                                <span class="page-link">{{ i }}</span>
-                                            </li>
-                                        {% elif i > assignments.number|add:'-3' and i < assignments.number|add:'3' %}
-                                            <li class="page-item">
-                                                <a class="page-link" href="?assignments_page={{ i }}">{{ i }}</a>
-                                            </li>
-                                        {% endif %}
-                                    {% endfor %}
-                                    
-                                    {% if assignments.has_next %}
-                                        <li class="page-item">
-                                            <a class="page-link" href="?assignments_page={{ assignments.next_page_number }}" aria-label="Next">
-                                                <span aria-hidden="true">&raquo;</span>
-                                            </a>
-                                        </li>
-                                        <li class="page-item">
-                                            <a class="page-link" href="?assignments_page={{ assignments_paginator.num_pages }}" aria-label="Last">
-                                                <span aria-hidden="true">&raquo;&raquo;</span>
-                                            </a>
-                                        </li>
-                                    {% else %}
-                                        <li class="page-item disabled">
-                                            <span class="page-link">&raquo;</span>
-                                        </li>
-                                    {% endif %}
-                                </ul>
-                                <div class="pagination-summary">
-                                    Page {{ assignments.number }} of {{ assignments_paginator.num_pages }} ({{ assignments_paginator.count }} total assignments)
-                                </div>
-                            </div>
-                            {% endif %}
-                        {% else %}
-                            <div class="alert alert-info">
-                                <p class="mb-0">No assignments available for this course yet.</p>
-                            </div>
-                        {% endif %}
-                    </div>
-                    
-                    <!-- Quizzes Tab -->
-                    <div class="tab-pane fade" id="quizzes" role="tabpanel">
-                        {% if quizzes %}
-                            <div class="list-group">
-                                {% for quiz in quizzes %}
-                                    {% with attempt=attempts_dict|get:quiz.id %}
-                                    <div class="list-group-item list-group-item-action {% if quiz.is_new %}new-content{% endif %}"
-                                         {% if quiz.is_new %}data-content-type="quiz" data-content-id="{{ quiz.id }}"{% endif %}>
-                                        <div class="d-flex w-100 justify-content-between">
-                                            <h5 class="mb-1">
-                                                {{ quiz.title }}
-                                                {% if quiz.is_new %}
-                                                    <span class="badge bg-success">New</span>
-                                                {% endif %}
-                                            </h5>
-                                            {% if attempt %}
-                                                {% if attempt.status == 'in_progress' %}
-                                                    <span class="badge bg-warning">In Progress</span>
-                                                {% elif attempt.status == 'completed' %}
-                                                    <span class="badge bg-success">Completed: {{ attempt.score }}%</span>
-                                                {% elif attempt.status == 'timed_out' %}
-                                                    <span class="badge bg-danger">Timed Out: {{ attempt.score }}%</span>
-                                                {% endif %}
-                                            {% endif %}
-                                        </div>
-                                        {% if quiz.description %}
-                                            <p class="mb-1">{{ quiz.description }}</p>
-                                        {% endif %}
-                                        <small class="text-muted">Time Limit: {{ quiz.get_total_question_time }} minutes</small>
-                                        <div class="mt-2">
-                                            {% if not attempt %}
-                                                <a href="{% url 'start_quiz' quiz.id %}" class="btn btn-sm btn-primary view-content"
-                                                   data-content-type="quiz" data-content-id="{{ quiz.id }}">Start Quiz</a>
-                                            {% elif attempt.status == 'in_progress' %}
-                                                <a href="{% url 'take_quiz' attempt.id %}" class="btn btn-sm btn-warning view-content"
-                                                   data-content-type="quiz" data-content-id="{{ quiz.id }}">Continue Quiz</a>
-                                            {% else %}
-                                                <a href="{% url 'quiz_results' attempt.id %}" class="btn btn-sm btn-outline-primary view-content"
-                                                   data-content-type="quiz" data-content-id="{{ quiz.id }}">View Results</a>
-                                            {% endif %}
-                                        </div>
-                                    </div>
-                                    {% endwith %}
-                                {% endfor %}
-                            </div>
-                            
-                            <!-- Quizzes Pagination -->
-                            {% if quizzes.has_other_pages %}
-                            <div class="pagination-container">
-                                <ul class="pagination">
-                                    {% if quizzes.has_previous %}
-                                        <li class="page-item">
-                                            <a class="page-link" href="?quizzes_page=1" aria-label="First">
-                                                <span aria-hidden="true">&laquo;&laquo;</span>
-                                            </a>
-                                        </li>
-                                        <li class="page-item">
-                                            <a class="page-link" href="?quizzes_page={{ quizzes.previous_page_number }}" aria-label="Previous">
-                                                <span aria-hidden="true">&laquo;</span>
-                                            </a>
-                                        </li>
-                                    {% else %}
-                                        <li class="page-item disabled">
-                                            <span class="page-link">&laquo;</span>
-                                        </li>
-                                    {% endif %}
-                                    
-                                    {% for i in quizzes_paginator.page_range %}
-                                        {% if quizzes.number == i %}
-                                            <li class="page-item active">
-                                                <span class="page-link">{{ i }}</span>
-                                            </li>
-                                        {% elif i > quizzes.number|add:'-3' and i < quizzes.number|add:'3' %}
-                                            <li class="page-item">
-                                                <a class="page-link" href="?quizzes_page={{ i }}">{{ i }}</a>
-                                            </li>
-                                        {% endif %}
-                                    {% endfor %}
-                                    
-                                    {% if quizzes.has_next %}
-                                        <li class="page-item">
-                                            <a class="page-link" href="?quizzes_page={{ quizzes.next_page_number }}" aria-label="Next">
-                                                <span aria-hidden="true">&raquo;</span>
-                                            </a>
-                                        </li>
-                                        <li class="page-item">
-                                            <a class="page-link" href="?quizzes_page={{ quizzes_paginator.num_pages }}" aria-label="Last">
-                                                <span aria-hidden="true">&raquo;&raquo;</span>
-                                            </a>
-                                        </li>
-                                    {% else %}
-                                        <li class="page-item disabled">
-                                            <span class="page-link">&raquo;</span>
-                                        </li>
-                                    {% endif %}
-                                </ul>
-                                <div class="pagination-summary">
-                                    Page {{ quizzes.number }} of {{ quizzes_paginator.num_pages }} ({{ quizzes_paginator.count }} total quizzes)
-                                </div>
-                            </div>
-                            {% endif %}
-                        {% else %}
-                            <div class="alert alert-info">
-                                <p class="mb-0">No quizzes available for this course yet.</p>
-                            </div>
-                        {% endif %}
-                    </div>
-                </div>
-            </div>
+<aside class="ls-two__side">
+    <section class="ls-panel">
+        <div class="ls-panel__head"><h2>Your teacher</h2></div>
+        {% if teacher %}
+        <div class="ls-person">
+            <span class="ls-avatar">{{ teacher.first_name|default:teacher.username|slice:":1"|upper }}{{ teacher.last_name|slice:":1"|upper }}</span>
+            <div><strong>{{ teacher.get_full_name|default:teacher.username }}</strong><small>Schedules your classes and marks your work</small></div>
         </div>
-    </div>
+        {% else %}
+        <p class="ls-muted small mb-0">Our team will assign you a teacher soon.</p>
+        {% endif %}
+    </section>
+    <section class="ls-panel">
+        <div class="ls-panel__head"><h2>Progress</h2><b class="text-nowrap">{{ progress.progress_percentage|default:0 }}%</b></div>
+        <div class="ls-progress mb-2"><div style="width: {{ progress.progress_percentage|default:0 }}%"></div></div>
+        <p class="ls-muted small mb-0">{% if progress.status == 'completed' %}Completed{% if progress.completed_at %} on {{ progress.completed_at|date:"M d, Y" }}{% endif %}. Well done!{% else %}{{ done_count }} of {{ assignments_count|add:quizzes_count }} assignments and quizzes done.{% endif %}</p>
+    </section>
+    <section class="ls-panel">
+        <div class="ls-panel__head"><h2>Shortcuts</h2></div>
+        <ul class="ls-links">
+            <li><a href="{% url 'student_assignments' course.slug %}"><i class="bi bi-journal-text"></i> All assignments</a></li>
+            <li><a href="{% url 'view_events' %}"><i class="bi bi-calendar-week"></i> My classes</a></li>
+            <li><a href="{% url 'subscriptions:dashboard' %}"><i class="bi bi-credit-card"></i> Payments</a></li>
+            <li><button type="button" data-assistant-open><i class="bi bi-stars"></i> Ask the AI assistant</button></li>
+        </ul>
+    </section>
+</aside>
 </div>
 
 <!-- CSRF token for AJAX requests -->
@@ -506,7 +204,7 @@
         }
         
         // Update URL hash when tabs are clicked
-        const tabLinks = document.querySelectorAll('.nav-link');
+        const tabLinks = document.querySelectorAll('#courseContentTabs .nav-link');
         tabLinks.forEach(tab => {
             tab.addEventListener('shown.bs.tab', function(e) {
                 const id = e.target.getAttribute('data-bs-target').replace('#', '');
@@ -567,12 +265,8 @@
             element.classList.remove('new-content');
             
             // Remove the "New" badge
-            const badges = element.querySelectorAll('.badge.bg-success');
-            badges.forEach(badge => {
-                if (badge.textContent.trim() === 'New') {
-                    badge.remove();
-                }
-            });
+            element.classList.remove('is-new');
+            element.querySelectorAll('.ls-new').forEach(badge => badge.remove());
             
             // Mark as viewed in the database
             markContentViewed(contentType, contentId);
@@ -587,7 +281,7 @@
             button.addEventListener('click', function() {
                 const contentType = this.getAttribute('data-content-type');
                 const contentId = this.getAttribute('data-content-id');
-                const listItem = this.closest('.list-group-item');
+                const listItem = this.closest('.ls-item');
                 
                 if (listItem && listItem.classList.contains('new-content')) {
                     markAsViewed(listItem);

@@ -6,7 +6,7 @@
 {% block extra_css %}
 <style>
     .settings-header {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        background: linear-gradient(135deg, #2c2750 0%, #15122b 100%);
         color: white;
         padding: 2rem;
         border-radius: 10px;
@@ -205,6 +205,17 @@
                 <div class="course-body">
                     <!-- Pricing Display -->
                     <div class="pricing-display">
+                        {% if not course_setting.course.charge_monthly_fee %}
+                        <div class="price-badge price-beginner" style="flex: 1;">
+                            <small>Monthly fee</small><br>
+                            <strong>Free</strong>
+                        </div>
+                        {% elif not course_setting.course.has_levels %}
+                        <div class="price-badge price-beginner" style="flex: 1;">
+                            <small>All students (no levels)</small><br>
+                            <strong>RWF {{ course_setting.course.flat_monthly_price|floatformat:0 }}</strong>
+                        </div>
+                        {% else %}
                         <div class="price-badge price-beginner">
                             <small>Beginner</small><br>
                             <strong>RWF {{ course_setting.settings.beginner_price|floatformat:0 }}</strong>
@@ -217,6 +228,7 @@
                             <small>Advanced</small><br>
                             <strong>RWF {{ course_setting.settings.advanced_price|floatformat:0 }}</strong>
                         </div>
+                        {% endif %}
                     </div>
                     
                     <!-- Statistics -->

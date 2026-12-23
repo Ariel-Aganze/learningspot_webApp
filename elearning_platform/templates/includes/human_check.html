@@ -1,0 +1,10 @@
+<div class="form-check {% if compact %}small mt-2 mb-0{% else %}mb-3{% endif %} human-check">
+    <input class="form-check-input" type="checkbox" id="hc-{{ uid }}" name="{{ checkbox_name }}" required
+           data-token="{{ token }}"
+           onchange="this.form.querySelector('[name={{ token_name }}]').value = this.checked ? this.dataset.token : '';">
+    <label class="form-check-label" for="hc-{{ uid }}">
+        <i class="bi bi-shield-check text-success"></i> I'm not a robot
+    </label>
+    <input type="hidden" name="{{ token_name }}" value="">
+    <input type="text" name="website" class="d-none" tabindex="-1" autocomplete="off" aria-hidden="true">
+</div>

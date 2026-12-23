@@ -5,6 +5,50 @@ from django.conf import settings
 from django.db import migrations, models
 
 
+# (table, old column, renamed column) from migration 0005, for the two fields
+# this migration adds back.
+RENAMED_COLUMNS = [
+    ("quizzes_quizanswer", "attempt_id", "quiz_attempt_id"),
+    ("quizzes_quizattempt", "user_id", "student_id"),
+]
+
+
+def rename_leftover_attempt_names(apps, schema_editor):
+    """Free the index/constraint names that 0005's renames left behind.
+
+    0005 renamed quizanswer.attempt -> quiz_attempt and quizattempt.user ->
+    student. On PostgreSQL the columns are renamed but their indexes and FK
+    constraints keep their old "<table>_<old column>_*" names, so adding the
+    old fields back below collides with them on a fresh database. Rename the
+    leftovers. No-op on other databases and where this already happened.
+    """
+    if schema_editor.connection.vendor != "postgresql":
+        return
+    with schema_editor.connection.cursor() as cursor:
+        for table, old_col, new_col in RENAMED_COLUMNS:
+            prefix = f"{table}_{old_col}_"
+            new_prefix = f"{table}_{new_col}_legacy_"
+            cursor.execute(
+                "SELECT DISTINCT c.conname FROM pg_constraint c "
+                "JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY(c.conkey) "
+                "WHERE c.conrelid = %s::regclass AND c.conname LIKE %s AND a.attname = %s",
+                [table, prefix + "%", new_col],
+            )
+            for (name,) in cursor.fetchall():
+                new = (new_prefix + name[len(prefix):])[:63]
+                cursor.execute(f'ALTER TABLE "{table}" RENAME CONSTRAINT "{name}" TO "{new}"')
+            cursor.execute(
+                "SELECT DISTINCT i.relname FROM pg_index x "
+                "JOIN pg_class i ON i.oid = x.indexrelid "
+                "JOIN pg_attribute a ON a.attrelid = x.indrelid AND a.attnum = ANY(x.indkey) "
+                "WHERE x.indrelid = %s::regclass AND i.relname LIKE %s AND a.attname = %s",
+                [table, prefix + "%", new_col],
+            )
+            for (name,) in cursor.fetchall():
+                new = (new_prefix + name[len(prefix):])[:63]
+                cursor.execute(f'ALTER INDEX "{name}" RENAME TO "{new}"')
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -13,6 +57,7 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        migrations.RunPython(rename_leftover_attempt_names, migrations.RunPython.noop),
         migrations.CreateModel(
             name='QuizQuestion',
             fields=[

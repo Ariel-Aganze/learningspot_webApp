@@ -50,10 +50,9 @@ def assignment_submission_teacher_notification(submission):
         submission (AssignmentSubmission): The assignment submission object
     """
     # Get the teacher
-    teacher = None
-    if hasattr(submission.student, 'student_profile') and submission.student.student_profile.assigned_teacher:
-        teacher = submission.student.student_profile.assigned_teacher
-    else:
+    from accounts.teaching import teacher_for
+    teacher = teacher_for(submission.student, submission.assignment.course)
+    if teacher is None:
         # If no teacher is assigned, don't send notification
         return
     
@@ -145,10 +144,9 @@ def quiz_completion_notification(quiz_attempt):
         quiz_attempt (QuizAttempt): The quiz attempt object
     """
     # Get the teacher
-    teacher = None
-    if hasattr(quiz_attempt.student, 'student_profile') and quiz_attempt.student.student_profile.assigned_teacher:
-        teacher = quiz_attempt.student.student_profile.assigned_teacher
-    else:
+    from accounts.teaching import teacher_for
+    teacher = teacher_for(quiz_attempt.student, getattr(quiz_attempt.quiz, "course", None))
+    if teacher is None:
         # If no teacher is assigned, don't send notification
         return
     
@@ -181,10 +179,9 @@ def course_period_update_teacher_notification(course_period):
         course_period (CoursePeriod): The course period object
     """
     # Get the teacher
-    teacher = None
-    if hasattr(course_period.student, 'student_profile') and course_period.student.student_profile.assigned_teacher:
-        teacher = course_period.student.student_profile.assigned_teacher
-    else:
+    from accounts.teaching import teacher_for
+    teacher = teacher_for(course_period.student, course_period.course)
+    if teacher is None:
         # If no teacher is assigned, don't send notification
         return
     
@@ -216,10 +213,9 @@ def payment_approval_teacher_notification(payment):
         payment (PaymentProof): The payment proof object
     """
     # Get the teacher
-    teacher = None
-    if hasattr(payment.user, 'student_profile') and payment.user.student_profile.assigned_teacher:
-        teacher = payment.user.student_profile.assigned_teacher
-    else:
+    from accounts.teaching import teacher_for
+    teacher = teacher_for(payment.user, payment.course)
+    if teacher is None:
         # If no teacher is assigned, don't send notification
         return
     
@@ -251,10 +247,9 @@ def placement_test_results_teacher_notification(student, quiz_attempt):
         quiz_attempt (QuizAttempt): The quiz attempt object
     """
     # Get the teacher
-    teacher = None
-    if hasattr(student, 'student_profile') and student.student_profile.assigned_teacher:
-        teacher = student.student_profile.assigned_teacher
-    else:
+    from accounts.teaching import teacher_for
+    teacher = teacher_for(student, getattr(quiz_attempt.quiz, "course", None))
+    if teacher is None:
         # If no teacher is assigned, don't send notification
         return
     
@@ -263,11 +258,7 @@ def placement_test_results_teacher_notification(student, quiz_attempt):
     course = quiz_attempt.quiz.course
     level_price = 0
     
-    try:
-        course_level = course.levels.get(level=proficiency_level)
-        level_price = course_level.price
-    except:
-        pass
+    level_price = course.get_level_price(proficiency_level) or 0
     
     context = {
         'student': student,

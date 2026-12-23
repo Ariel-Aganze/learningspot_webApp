@@ -1,287 +1,557 @@
 import os
 from pathlib import Path
+
 from decouple import config
 import dj_database_url
 
-# Build paths inside the project like this: BASE_DIR / 'subdir'.
+
+# =============================================================================
+# BASE CONFIGURATION
+# =============================================================================
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = config('SECRET_KEY')
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = False
+# =============================================================================
+# SECURITY / ENVIRONMENT
+# =============================================================================
+
+SECRET_KEY = config("SECRET_KEY")
+
+DEBUG = config("DEBUG", default=False, cast=bool)
+
+
+# =============================================================================
+# HOSTS
+# =============================================================================
 
 ALLOWED_HOSTS = [
-    '127.0.0.1',
-    'localhost',
-    'learningspot.onrender.com',
-    'learningspotltd.org',
-    '192.168.1.68',
-    'c9a974691248.ngrok-free.app',
+    host.strip()
+    for host in config(
+        "ALLOWED_HOSTS",
+        default="127.0.0.1,localhost",
+    ).split(",")
+    if host.strip()
 ]
 
-# For 404 errors
-handler404 = 'elearning_platform.views.custom_404_view'
 
-# For 500 errors  
-handler500 = 'elearning_platform.views.custom_500_view'
+# =============================================================================
+# CSRF
+# =============================================================================
 
-# For 403 errors
-handler403 = 'elearning_platform.views.custom_403_view'
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in config(
+        "CSRF_TRUSTED_ORIGINS",
+        default="",
+    ).split(",")
+    if origin.strip()
+]
 
-# For 400 errors
-handler400 = 'elearning_platform.views.custom_400_view'
 
-# Application definition
+# =============================================================================
+# ERROR HANDLERS
+# =============================================================================
+
+handler404 = "elearning_platform.views.custom_404_view"
+handler500 = "elearning_platform.views.custom_500_view"
+handler403 = "elearning_platform.views.custom_403_view"
+handler400 = "elearning_platform.views.custom_400_view"
+
+
+# =============================================================================
+# APPLICATION DEFINITION
+# =============================================================================
+
 INSTALLED_APPS = [
-    'django.contrib.admin',
-    'django.contrib.auth',
-    'django.contrib.contenttypes',
-    'django.contrib.sessions',
-    'django.contrib.messages',
-    'django.contrib.staticfiles',
-    
-    # Third-party apps
-    'crispy_forms',
-    'crispy_bootstrap5',
-    
-    # Custom apps
-    'accounts',
-    'courses',
-    'quizzes',
-    'events',
+    # Django
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
 
-    'django_extensions',
-    'notifications',
-    'subscriptions',
+    # Third-party
+    "crispy_forms",
+    "crispy_bootstrap5",
+    "django_extensions",
+
+    # Custom apps
+    "accounts",
+    "courses",
+    "quizzes",
+    "events",
+    "notifications",
+    "subscriptions",
+    "newsletter",
+    "partners",
+    "news",
 ]
+
+
+# =============================================================================
+# MIDDLEWARE
+# =============================================================================
 
 MIDDLEWARE = [
-    'whitenoise.middleware.WhiteNoiseMiddleware',
-    'django.middleware.security.SecurityMiddleware',
-    'django.contrib.sessions.middleware.SessionMiddleware',
-    'django.middleware.common.CommonMiddleware',
-    'django.middleware.csrf.CsrfViewMiddleware',
-    'django.contrib.auth.middleware.AuthenticationMiddleware',
-    'django.contrib.messages.middleware.MessageMiddleware',
-    'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    'accounts.middleware.CourseAccessMiddleware',
-    'accounts.middleware.OrganizationSubscriptionMiddleware',
-    'accounts.middleware.OrganizationAccessMiddleware',
+    "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
+
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+
+    # Custom middleware
+    "accounts.middleware.SessionSecurityMiddleware",
+    "accounts.middleware.CourseAccessMiddleware",
+    "accounts.middleware.OrganizationSubscriptionMiddleware",
+    "accounts.middleware.OrganizationAccessMiddleware",
 ]
 
-ROOT_URLCONF = 'elearning_platform.urls'
+
+# =============================================================================
+# URL / WSGI
+# =============================================================================
+
+ROOT_URLCONF = "elearning_platform.urls"
+
+WSGI_APPLICATION = "elearning_platform.wsgi.application"
+
+
+# =============================================================================
+# TEMPLATES
+# =============================================================================
 
 TEMPLATES = [
     {
-        'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [os.path.join(BASE_DIR, 'templates')],
-        'APP_DIRS': True,
-        'OPTIONS': {
-            'context_processors': [
-                'django.template.context_processors.debug',
-                'django.template.context_processors.request',
-                'django.contrib.auth.context_processors.auth',
-                'django.contrib.messages.context_processors.messages',
-                'subscriptions.context_processors.subscription_context',
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [
+            BASE_DIR / "templates",
+        ],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.debug",
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+                "subscriptions.context_processors.subscription_context",
+                "accounts.context_processors.admin_alerts",
+                "accounts.portal.student_portal",
             ],
         },
     },
 ]
 
 
-# Logging configuration to capture errors
-LOGGING = {
-    'version': 1,
-    'disable_existing_loggers': False,
-    'formatters': {
-        'verbose': {
-            'format': '{levelname} {asctime} {module} {process:d} {thread:d} {message}',
-            'style': '{',
-        },
-        'simple': {
-            'format': '{levelname} {message}',
-            'style': '{',
-        },
-    },
-    'handlers': {
-        'file': {
-            'level': 'ERROR',
-            'class': 'logging.FileHandler',
-            'filename': BASE_DIR / 'logs' / 'django_errors.log',
-            'formatter': 'verbose',
-        },
-        'console': {
-            'level': 'ERROR',
-            'class': 'logging.StreamHandler',
-            'formatter': 'simple',
-        },
-    },
-    'root': {
-        'handlers': ['file', 'console'],
-        'level': 'ERROR',
-    },
-    'loggers': {
-        'django': {
-            'handlers': ['file', 'console'],
-            'level': 'ERROR',
-            'propagate': False,
-        },
-    },
-}
-
-
-
-WSGI_APPLICATION = 'elearning_platform.wsgi.application'
-
-# Database
-# DATABASES = {
-#     'default': {
-#         'ENGINE': 'django.db.backends.postgresql',
-#         'NAME': 'elearning_platform',  
-#         'USER': 'postgres',  
-#         'PASSWORD': 'arikuagz',  
-#         'HOST': 'localhost',
-#         'PORT': '5432',
-#     }
-# }
-
+# =============================================================================
+# DATABASE
+# =============================================================================
 
 DATABASES = {
-    'default': dj_database_url.parse(
-        config('DATABASE_URL', cast=str),
+    "default": dj_database_url.parse(
+        config("DATABASE_URL"),
         conn_max_age=600,
-        ssl_require=True
+        ssl_require=config(
+            "DB_SSL_REQUIRE",
+            default=True,
+            cast=bool,
+        ),
     )
 }
 
-DATABASES['default']['OPTIONS'] = {
-    'options': '-c search_path=public'
+DATABASES["default"]["OPTIONS"] = {
+    "options": "-c search_path=public",
 }
 
 
-SITE_URL = 'https://learningspotltd.org'
-# SITE_URL = 'https://c9a974691248.ngrok-free.app' 
+# =============================================================================
+# LOGGING
+# =============================================================================
 
-# Password validation
+LOG_DIR = BASE_DIR / "logs"
+LOG_DIR.mkdir(exist_ok=True)
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+
+    "formatters": {
+        "verbose": {
+            "format": (
+                "{levelname} {asctime} {module} "
+                "{process:d} {thread:d} {message}"
+            ),
+            "style": "{",
+        },
+        "simple": {
+            "format": "{levelname} {message}",
+            "style": "{",
+        },
+    },
+
+    "handlers": {
+        "file": {
+            "level": "ERROR",
+            "class": "logging.FileHandler",
+            "filename": LOG_DIR / "django_errors.log",
+            "formatter": "verbose",
+        },
+        "console": {
+            "level": "ERROR",
+            "class": "logging.StreamHandler",
+            "formatter": "simple",
+        },
+    },
+
+    "root": {
+        "handlers": ["file", "console"],
+        "level": "ERROR",
+    },
+
+    "loggers": {
+        "django": {
+            "handlers": ["file", "console"],
+            "level": "ERROR",
+            "propagate": False,
+        },
+    },
+}
+
+
+# =============================================================================
+# SITE CONFIGURATION
+# =============================================================================
+
+SITE_URL = config(
+    "SITE_URL",
+    default="http://127.0.0.1:8000",
+)
+
+SITE_NAME = config(
+    "SITE_NAME",
+    default="LearningSpot",
+)
+
+
+# =============================================================================
+# PASSWORD VALIDATION
+# =============================================================================
+
 AUTH_PASSWORD_VALIDATORS = [
     {
-        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
+        "NAME": (
+            "django.contrib.auth.password_validation."
+            "UserAttributeSimilarityValidator"
+        ),
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+        "NAME": (
+            "django.contrib.auth.password_validation."
+            "MinimumLengthValidator"
+        ),
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
+        "NAME": (
+            "django.contrib.auth.password_validation."
+            "CommonPasswordValidator"
+        ),
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
+        "NAME": (
+            "django.contrib.auth.password_validation."
+            "NumericPasswordValidator"
+        ),
     },
 ]
 
-# Internationalization
-LANGUAGE_CODE = 'en-us'
-TIME_ZONE = 'UTC'
+
+# =============================================================================
+# INTERNATIONALIZATION
+# =============================================================================
+
+LANGUAGE_CODE = "en-us"
+
+TIME_ZONE = "UTC"
+
 USE_I18N = True
+
 USE_TZ = True
 
-# Static files (CSS, JavaScript, Images)
-STATIC_URL = '/static/'
-STATICFILES_DIRS = [os.path.join(BASE_DIR, 'static')]
-STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 
-STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+# =============================================================================
+# STATIC FILES
+# =============================================================================
 
+STATIC_URL = "/static/"
 
-# Media files
-MEDIA_URL = '/media/'
-MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
-
-# Default primary key field type
-DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
-
-# Custom user model
-AUTH_USER_MODEL = 'accounts.User'
-
-# Authentication settings
-LOGIN_REDIRECT_URL = 'dashboard'
-LOGIN_URL = 'login'
-LOGOUT_REDIRECT_URL = 'home'
-
-# Crispy forms settings
-CRISPY_ALLOWED_TEMPLATE_PACKS = "bootstrap5"
-CRISPY_TEMPLATE_PACK = "bootstrap5"
-
-CSRF_TRUSTED_ORIGINS = [
-    'https://c9a974691248.ngrok-free.app',
-    'https://learningspotltd.org',
-    'https://learningspot.onrender.com',
-    # more domains 
+STATICFILES_DIRS = [
+    BASE_DIR / "static",
 ]
 
-# Email configuration
-EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
-EMAIL_HOST = 'smtp.gmail.com'
-EMAIL_PORT = 587
-EMAIL_USE_TLS = True
-EMAIL_HOST_USER = 'learningspotltd@gmail.com' 
-EMAIL_HOST_PASSWORD = 'prog bkhh dpyz snwn'  
-DEFAULT_FROM_EMAIL = 'LearningSpot <learningspotltd@gmail.com>'
-SITE_NAME = 'LearningSpot'
+STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# Django 5.1+ removed STATICFILES_STORAGE; storages must be set via STORAGES.
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+    },
+}
+
+# Don't 500 a page if a template references a static file missing from the
+# manifest; fall back to the unhashed URL instead.
+WHITENOISE_MANIFEST_STRICT = False
 
 
+# =============================================================================
+# MEDIA FILES
+# =============================================================================
 
-# ===== SESSION SECURITY CONFIGURATION =====
+MEDIA_URL = "/media/"
 
-# Session Configuration for Security
-SESSION_COOKIE_AGE = 7200  # 2 hours in seconds (7200 seconds = 2 hours)
-SESSION_SAVE_EVERY_REQUEST = True  # Refresh session on every request
-SESSION_EXPIRE_AT_BROWSER_CLOSE = True  # Session expires when browser closes
+MEDIA_ROOT = BASE_DIR / "media"
 
-# Session Cookie Security
-# SESSION_COOKIE_SECURE = True  # Set to True when using HTTPS in production
-SESSION_COOKIE_HTTPONLY = True  # Prevent JavaScript access to session cookies
-SESSION_COOKIE_SAMESITE = 'Lax'  # CSRF protection
-SESSION_COOKIE_NAME = 'elearning_sessionid'  # Custom session cookie name
 
-# CSRF Cookie Security
-# CSRF_COOKIE_SECURE = True  # Set to True when using HTTPS in production
-CSRF_COOKIE_HTTPONLY = True  # Prevent JavaScript access to CSRF cookies
-CSRF_COOKIE_SAMESITE = 'Lax'  # CSRF protection
-CSRF_COOKIE_AGE = 7200  # Match session age
+# =============================================================================
+# DEFAULT PRIMARY KEY
+# =============================================================================
 
-# Session Engine - Use database-backed sessions for better security
-SESSION_ENGINE = 'django.contrib.sessions.backends.db'
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# ===== INACTIVITY TIMEOUT CONFIGURATION =====
 
-# Custom timeout settings
-INACTIVE_SESSION_TIMEOUT = 3600  # 1 hour of inactivity before logout (in seconds)
-SESSION_WARNING_TIME = 300  # 5 minutes warning before logout (in seconds)
+# =============================================================================
+# CUSTOM USER MODEL
+# =============================================================================
 
-# ===== ADDITIONAL SECURITY SETTINGS =====
+AUTH_USER_MODEL = "accounts.User"
 
-# Force logout on password change
-LOGOUT_ON_PASSWORD_CHANGE = True
 
-# Secure headers
-SECURE_BROWSER_XSS_FILTER = True
-SECURE_CONTENT_TYPE_NOSNIFF = True
-X_FRAME_OPTIONS = 'DENY'
+# =============================================================================
+# AUTHENTICATION
+# =============================================================================
 
-# For production, uncomment these:
-# SECURE_SSL_REDIRECT = True
-SECURE_HSTS_SECONDS = 31536000  # 1 year
-SECURE_HSTS_INCLUDE_SUBDOMAINS = True
-SECURE_HSTS_PRELOAD = True
+LOGIN_REDIRECT_URL = "dashboard"
 
-if not DEBUG and not any(host.endswith('ngrok-free.app') for host in ALLOWED_HOSTS):
-    SECURE_SSL_REDIRECT = True
-    SESSION_COOKIE_SECURE = True
-    CSRF_COOKIE_SECURE = True
-else:
-    SECURE_SSL_REDIRECT = False
-    SESSION_COOKIE_SECURE = False
-    CSRF_COOKIE_SECURE = False
+LOGIN_URL = "login"
 
+LOGOUT_REDIRECT_URL = "home"
+
+
+# =============================================================================
+# CRISPY FORMS
+# =============================================================================
+
+CRISPY_ALLOWED_TEMPLATE_PACKS = "bootstrap5"
+
+CRISPY_TEMPLATE_PACK = "bootstrap5"
+
+
+# =============================================================================
+# EMAIL
+# =============================================================================
+
+EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+
+EMAIL_HOST = config(
+    "EMAIL_HOST",
+    default="smtp.gmail.com",
+)
+
+EMAIL_PORT = config(
+    "EMAIL_PORT",
+    default=587,
+    cast=int,
+)
+
+EMAIL_USE_TLS = config(
+    "EMAIL_USE_TLS",
+    default=True,
+    cast=bool,
+)
+
+EMAIL_HOST_USER = config("EMAIL_HOST_USER")
+
+EMAIL_HOST_PASSWORD = config("EMAIL_HOST_PASSWORD")
+
+# Extra addresses that receive admin notifications (new sign-ups, course
+# enrollments, payment proofs), comma-separated. Active admin/superuser
+# accounts with an email address are always notified as well.
+ADMINS = [
+    ("Admin", email.strip())
+    for email in config("ADMIN_EMAILS", default="").split(",")
+    if email.strip()
+]
+
+DEFAULT_FROM_EMAIL = config(
+    "DEFAULT_FROM_EMAIL",
+    default="LearningSpot <learningspotltd@gmail.com>",
+)
+
+
+# =============================================================================
+# SESSION SECURITY
+# =============================================================================
+
+SESSION_COOKIE_AGE = config(
+    "SESSION_COOKIE_AGE",
+    default=7200,
+    cast=int,
+)
+
+SESSION_SAVE_EVERY_REQUEST = config(
+    "SESSION_SAVE_EVERY_REQUEST",
+    default=True,
+    cast=bool,
+)
+
+SESSION_EXPIRE_AT_BROWSER_CLOSE = config(
+    "SESSION_EXPIRE_AT_BROWSER_CLOSE",
+    default=True,
+    cast=bool,
+)
+
+SESSION_COOKIE_HTTPONLY = config(
+    "SESSION_COOKIE_HTTPONLY",
+    default=True,
+    cast=bool,
+)
+
+SESSION_COOKIE_SAMESITE = config(
+    "SESSION_COOKIE_SAMESITE",
+    default="Lax",
+)
+
+SESSION_COOKIE_NAME = config(
+    "SESSION_COOKIE_NAME",
+    default="elearning_sessionid",
+)
+
+
+# =============================================================================
+# CSRF COOKIE SECURITY
+# =============================================================================
+
+CSRF_COOKIE_HTTPONLY = config(
+    "CSRF_COOKIE_HTTPONLY",
+    default=True,
+    cast=bool,
+)
+
+CSRF_COOKIE_SAMESITE = config(
+    "CSRF_COOKIE_SAMESITE",
+    default="Lax",
+)
+
+CSRF_COOKIE_AGE = config(
+    "CSRF_COOKIE_AGE",
+    default=7200,
+    cast=int,
+)
+
+
+# =============================================================================
+# SESSION ENGINE
+# =============================================================================
+
+SESSION_ENGINE = "django.contrib.sessions.backends.db"
+
+
+# =============================================================================
+# INACTIVITY TIMEOUT
+# =============================================================================
+
+INACTIVE_SESSION_TIMEOUT = config(
+    "INACTIVE_SESSION_TIMEOUT",
+    default=3600,
+    cast=int,
+)
+
+SESSION_WARNING_TIME = config(
+    "SESSION_WARNING_TIME",
+    default=300,
+    cast=int,
+)
+
+# Optional absolute cap (seconds) on a login session, regardless of activity.
+# 0 = disabled; inactivity is still enforced via INACTIVE_SESSION_TIMEOUT.
+MAX_SESSION_DURATION = config(
+    "MAX_SESSION_DURATION",
+    default=0,
+    cast=int,
+)
+
+
+# =============================================================================
+# ADDITIONAL SECURITY
+# =============================================================================
+
+LOGOUT_ON_PASSWORD_CHANGE = config(
+    "LOGOUT_ON_PASSWORD_CHANGE",
+    default=True,
+    cast=bool,
+)
+
+SECURE_BROWSER_XSS_FILTER = config(
+    "SECURE_BROWSER_XSS_FILTER",
+    default=True,
+    cast=bool,
+)
+
+SECURE_CONTENT_TYPE_NOSNIFF = config(
+    "SECURE_CONTENT_TYPE_NOSNIFF",
+    default=True,
+    cast=bool,
+)
+
+X_FRAME_OPTIONS = config(
+    "X_FRAME_OPTIONS",
+    default="DENY",
+)
+
+
+# =============================================================================
+# HTTPS / HSTS
+# =============================================================================
+
+SECURE_SSL_REDIRECT = config(
+    "SECURE_SSL_REDIRECT",
+    default=False,
+    cast=bool,
+)
+
+SESSION_COOKIE_SECURE = config(
+    "SESSION_COOKIE_SECURE",
+    default=False,
+    cast=bool,
+)
+
+CSRF_COOKIE_SECURE = config(
+    "CSRF_COOKIE_SECURE",
+    default=False,
+    cast=bool,
+)
+
+SECURE_HSTS_SECONDS = config(
+    "SECURE_HSTS_SECONDS",
+    default=0,
+    cast=int,
+)
+
+SECURE_HSTS_INCLUDE_SUBDOMAINS = config(
+    "SECURE_HSTS_INCLUDE_SUBDOMAINS",
+    default=False,
+    cast=bool,
+)
+
+SECURE_HSTS_PRELOAD = config(
+    "SECURE_HSTS_PRELOAD",
+    default=False,
+    cast=bool,
+)

@@ -1,0 +1,62 @@
+{% load static subscription_filters %}
+{% url 'student_dashboard' as u_dash %}{% url 'view_events' as u_events %}{% url 'view_timesheets' as u_times %}{% url 'subscriptions:dashboard' as u_subs %}{% url 'update_profile' as u_profile %}
+<aside class="ls-side" id="lsSide" aria-label="Student portal navigation">
+    <div class="ls-side__top">
+        <a class="ls-side__brand" href="{{ u_dash }}" aria-label="LearningSpot student portal">
+            <img src="{% static 'images/site/logo-mark.png' %}" alt="">
+            <span>Learning<b>Spot</b></span>
+        </a>
+        <button class="ls-side__close d-lg-none" type="button" data-portal-close aria-label="Close menu"><i class="bi bi-x-lg"></i></button>
+    </div>
+
+    <nav class="ls-side__scroll">
+        <div class="ls-side__label">General</div>
+        <ul class="ls-side__nav">
+            <li><a href="{{ u_dash }}" class="{% if request.path == u_dash %}active{% endif %}"><i class="bi bi-house-door"></i> Dashboard</a></li>
+            <li><button type="button" data-assistant-open><i class="bi bi-stars"></i> AI Assistant <span class="ls-side__soon">Soon</span></button></li>
+            <li><a href="{{ u_events }}" class="{% if request.path == u_events %}active{% endif %}"><i class="bi bi-calendar-week"></i> My classes</a></li>
+            {% url 'student_quiz_list' as u_quiz %}<li><a href="{{ u_quiz }}" class="{% if request.path == u_quiz %}active{% endif %}"><i class="bi bi-patch-question"></i> Quizzes</a></li>
+            <li><a href="{{ u_times }}" class="{% if request.path == u_times %}active{% endif %}"><i class="bi bi-clock-history"></i> Timesheets</a></li>
+            <li><a href="{{ u_subs }}" class="{% if request.path|slice:':15' == '/subscriptions/' %}active{% endif %}"><i class="bi bi-credit-card"></i> Payments
+                {% get_overdue_count_for_user user as overdue_count %}{% if overdue_count > 0 %}<span class="ls-side__count">{{ overdue_count }}</span>{% endif %}</a></li>
+        </ul>
+
+        <div class="ls-side__label">My courses</div>
+        <ul class="ls-side__nav ls-side__courses">
+            {% for c in portal_courses %}
+            {% url 'student_course_dashboard' c.slug as u_course %}{% url 'course_learn' c.slug as u_learn %}
+            <li><a href="{{ u_course }}" class="{% if request.path == u_course or request.path == u_learn %}active{% endif %}" title="{{ c.title }}">
+                <i class="bi {% if c.is_self_paced %}bi-play-circle{% else %}bi-journal-text{% endif %}"></i> <span class="text-truncate">{{ c.title }}</span></a></li>
+            {% empty %}
+            <li class="ls-side__empty">No courses yet.</li>
+            {% endfor %}
+        </ul>
+        <a class="ls-side__add" href="{% url 'course_list' %}"><span>Find a course</span><i class="bi bi-plus-lg"></i></a>
+
+        <div class="ls-side__label">Account</div>
+        <ul class="ls-side__nav">
+            <li><a href="{{ u_profile }}" class="{% if request.path == u_profile %}active{% endif %}"><i class="bi bi-person-circle"></i> My profile</a></li>
+            <li><a href="{% url 'home' %}"><i class="bi bi-globe2"></i> Go to website</a></li>
+        </ul>
+    </nav>
+
+    <div class="ls-side__bottom">
+        <div class="ls-side__promo">
+            <small>Keep growing</small>
+            <strong>Learn something new</strong>
+            <p>Self-paced courses and live classes with expert teachers.</p>
+            <a href="{% url 'course_list' %}" class="btn btn-ls-dark w-100"><i class="bi bi-lightning-charge-fill me-1"></i> Explore courses</a>
+        </div>
+        <div class="ls-side__user">
+            <span class="ls-avatar">{{ user.first_name|default:user.username|slice:":1"|upper }}{{ user.last_name|slice:":1"|upper }}</span>
+            <div class="flex-grow-1 min-w-0">
+                <strong class="d-block text-truncate">{{ user.get_full_name|default:user.username }}</strong>
+                <small class="d-block text-truncate">{{ user.email|default:"Student" }}</small>
+            </div>
+            <form method="post" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button type="submit" class="ls-side__logout" title="Log out" aria-label="Log out"><i class="bi bi-box-arrow-right"></i></button>
+            </form>
+        </div>
+    </div>
+</aside>

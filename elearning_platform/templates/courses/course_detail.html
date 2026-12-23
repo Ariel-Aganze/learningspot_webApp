@@ -1,135 +1,325 @@
 {% extends 'base.html' %}
+{% load static %}
 
-{% block title %}{{ course.title }} - E-Learning Platform{% endblock %}
+{% block title %}{{ course.title }} · LearningSpot{% endblock %}
+{% block meta_description %}{{ course.description|truncatewords:30 }}{% endblock %}
+{% block meta %}
+<meta property="og:title" content="{{ course.title }} · LearningSpot">
+<meta property="og:description" content="{{ course.description|truncatewords:30 }}">
+<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% static course_photo %}">
+{% endblock %}
 
-{% block content %}
-<style>
-.registration-fee {
-    background-color: #e0f7fa; /* light cyan */
-    color: #00796b; /* dark teal text */
-    border-left: 5px solid #00796b; /* accent line on the left */
-    padding: 15px;
-    margin-bottom: 20px;
-    font-weight: 500;
-    border-radius: 5px;
-}
-</style>
+{% block main %}
+<main>
 
-<div class="row">
-    <div class="col-md-8">
-        <div class="card">
-            <div class="card-header">
-                <h2>{{ course.title }}</h2>
-                {% if not course.is_active %}
-                    <span class="badge badge-warning">Inactive Course</span>
-                {% endif %}
-            </div>
-            <div class="card-body" style="display:block; text-align:justify;">
-                <p class="card-text">{{ course.description }}</p>
-                
-                {% if course.placement_test_price %}
-                <div class="registration-fee">
-                    <strong>Registration Fee Required:</strong> RWF{{ course.placement_test_price }}
+<!-- ============ Header ============ -->
+<section class="ls-course-hero">
+    <div class="container">
+        <div class="row">
+            <div class="col-lg-8">
+                <nav class="ls-breadcrumb" aria-label="Breadcrumb">
+                    <a href="{% url 'home' %}">Home</a> <span aria-hidden="true">/</span>
+                    {% if course.is_organization_program %}<a href="{% url 'organization_programs' %}">For organizations</a>{% else %}<a href="{% url 'course_list' %}">Courses</a>{% endif %}
+                </nav>
+                <div class="ls-tags">
+                    {% if course.is_self_paced %}<span class="ls-tag"><i class="bi bi-play-circle"></i> Self-paced course</span>
+                    {% elif course.is_organization_program %}<span class="ls-tag"><i class="bi bi-buildings"></i> Program for organizations</span>
+                    {% else %}<span class="ls-tag"><i class="bi bi-person-video3"></i> With a teacher</span>{% endif %}
+                    {% if course.is_free %}<span class="ls-tag ls-tag--green">Free</span>{% endif %}
+                    {% if course.has_placement_test %}<span class="ls-tag"><i class="bi bi-bar-chart-steps"></i> Placement test</span>{% endif %}
+                    {% if not course.is_active %}<span class="ls-tag ls-tag--warn">Inactive course</span>{% endif %}
                 </div>
-                {% endif %}
-                
-                <h5>Course Levels:</h5>
-                {% if levels %}
-                    <ul class="list-group">
+                <h1>{{ course.title }}</h1>
+                <p class="ls-hero-lead mb-0">{{ course.description|truncatewords:38 }}</p>
+
+                <div class="ls-facts">
+                    {% if course.is_self_paced %}
+                        <div><i class="bi bi-collection-play"></i><span>{% if lesson_count %}{{ lesson_count }} lesson{{ lesson_count|pluralize }}<small>{{ outline|length }} module{{ outline|length|pluralize }}</small>{% else %}Lessons coming soon<small>recorded content</small>{% endif %}</span></div>
+                        {% if total_minutes %}<div><i class="bi bi-clock"></i><span>{% if total_minutes >= 60 %}About {% widthratio total_minutes 60 1 %} h{% else %}{{ total_minutes }} min{% endif %}<small>of content</small></span></div>{% endif %}
+                        <div><i class="bi bi-person-check"></i><span>Your own pace<small>no teacher needed</small></span></div>
+                        {% if has_deadline %}<div><i class="bi bi-hourglass-split"></i><span>{{ course.access_days }} days<small>to finish</small></span></div>
+                        {% else %}<div><i class="bi bi-infinity"></i><span>Lifetime access<small>once enrolled</small></span></div>{% endif %}
+                    {% else %}
+                        <div><i class="bi bi-person-video3"></i><span>Expert teacher<small>assigned to you</small></span></div>
+                        {% if course.has_levels and levels %}<div><i class="bi bi-layers"></i><span>{{ levels|length }} level{{ levels|length|pluralize }}<small>{% for level in levels %}{{ level.get_level_display }}{% if not forloop.last %} · {% endif %}{% endfor %}</small></span></div>{% endif %}
+                        <div><i class="bi bi-calendar-week"></i><span>Flexible schedule<small>classes around your time</small></span></div>
+                        <div><i class="bi bi-phone"></i><span>Learn anywhere<small>phone or laptop</small></span></div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ============ Body ============ -->
+<section class="ls-course-body">
+    <div class="container">
+        <div class="row g-5">
+            <!-- Enroll card (first on mobile) -->
+            <div class="col-lg-4 order-lg-2">
+                <aside class="ls-enroll" aria-label="Enrollment">
+                    <div class="ls-enroll__media">
+                        <img src="{% static course_photo %}" alt="" loading="lazy">
+                    </div>
+                    <div class="ls-enroll__body">
+                        <!-- Price -->
+                        <div class="mb-3">
+                            {% if course.is_organization_program %}
+                                <div class="ls-enroll__price">RWF {{ course.price_per_employee|floatformat:0 }} <small>per employee</small></div>
+                                <div class="ls-enroll__note">Program for organizations. No registration fee.</div>
+                            {% elif course.is_free %}
+                                <div class="ls-enroll__price">Free</div>
+                                <div class="ls-enroll__note">Free course: no registration fee and no monthly fee.</div>
+                            {% elif course.charge_registration_fee %}
+                                <div class="ls-enroll__note mb-1">{% if course.is_self_paced %}Price (pay once){% else %}Registration fee{% endif %}</div>
+                                <div class="ls-enroll__price">RWF {{ course.placement_test_price|floatformat:0 }}</div>
+                                {% if course.charge_monthly_fee %}
+                                    <div class="ls-enroll__note">+ monthly fee{% if not course.has_levels and course.flat_monthly_price %}: RWF {{ course.flat_monthly_price|floatformat:0 }}/month (one price for all students){% elif min_level_price %} from RWF {{ min_level_price|floatformat:0 }}/month, depending on your level{% endif %}</div>
+                                {% else %}
+                                    <div class="ls-enroll__note">No monthly fee: once registered, the course is yours{% if has_deadline %} (finish within {{ course.access_days }} days){% endif %}.</div>
+                                {% endif %}
+                            {% elif course.charge_monthly_fee %}
+                                <div class="ls-enroll__note mb-1">Monthly fee</div>
+                                <div class="ls-enroll__price">{% if not course.has_levels and course.flat_monthly_price %}RWF {{ course.flat_monthly_price|floatformat:0 }} <small>/ month</small>{% elif min_level_price %}From RWF {{ min_level_price|floatformat:0 }} <small>/ month</small>{% else %}Monthly plan{% endif %}</div>
+                                <div class="ls-enroll__note">{% if not course.has_levels %}One price for all students. {% else %}Depends on your level. {% endif %}No registration fee.</div>
+                            {% endif %}
+                        </div>
+
+                        <!-- Actions -->
+                        {% if course.is_self_paced and has_content_access and lesson_count and user.user_type == 'student' %}
+                            <div class="d-flex justify-content-between small mb-2"><span class="fw-semibold">Your progress</span><span>{{ progress.done }}/{{ progress.total }} lessons</span></div>
+                            <div class="ls-progress mb-3"><div style="width: {{ progress.percent }}%"></div></div>
+                            {% if access.completed_at and access.expires_at %}
+                                <div class="ls-callout ls-callout--green mb-3"><i class="bi bi-infinity"></i><span>Finished in time: you have access forever.</span></div>
+                            {% elif access.expires_at %}
+                                <div class="ls-callout {% if access.days_left <= 7 %}ls-callout--danger{% else %}ls-callout--warn{% endif %} mb-3"><i class="bi bi-hourglass-split"></i>
+                                    <span>{{ access.days_left }} day{{ access.days_left|pluralize }} left to finish (until {{ access.expires_at|date:"M d, Y" }}).</span></div>
+                            {% endif %}
+                            {% if progress.finished %}
+                                <div class="ls-callout ls-callout--green mb-3"><i class="bi bi-trophy"></i><span>You completed this course!</span></div>
+                                <a href="{% url 'course_learn' course.slug %}" class="btn btn-ls-light btn-lg">Review the lessons</a>
+                            {% else %}
+                                <a href="{% url 'course_learn' course.slug %}" class="btn btn-primary btn-lg">
+                                    <i class="bi bi-play-fill"></i> {% if progress.done %}Continue learning{% else %}Start learning{% endif %}
+                                </a>
+                                {% if progress.next_lesson %}<p class="ls-enroll__note mt-2 mb-0">Next: {{ progress.next_lesson.title }}</p>{% endif %}
+                            {% endif %}
+
+                        {% elif user.is_authenticated %}
+                            {% if user.is_staff or user.is_superuser %}
+                                <div class="d-grid gap-2">
+                                    {% if course.is_self_paced %}
+                                    <a href="{% url 'course_curriculum' course.id %}" class="btn btn-primary"><i class="bi bi-collection-play me-1"></i> Curriculum ({{ lesson_count }} lesson{{ lesson_count|pluralize }})</a>
+                                    {% endif %}
+                                    <a href="{% url 'course_admin_detail' course.slug %}" class="btn btn-ls-dark"><i class="bi bi-gear me-1"></i> Manage course</a>
+                                    <a href="{% url 'course_update' course.id %}" class="btn btn-ls-light"><i class="bi bi-pencil me-1"></i> Edit course</a>
+                                </div>
+                            {% elif user.user_type == 'teacher' %}
+                                <a href="{% url 'teacher_course_management' course.slug %}" class="btn btn-ls-dark btn-lg"><i class="bi bi-easel me-1"></i> Manage course</a>
+                            {% elif user.user_type == 'student' %}
+                                {% if can_access_directly %}
+                                    <div class="ls-callout ls-callout--green mb-3"><i class="bi bi-building-check"></i><span><strong>Organization access.</strong> You have access through your organization.</span></div>
+                                    <a href="{% url 'student_course_dashboard' course.slug %}" class="btn btn-primary btn-lg"><i class="bi bi-play-fill"></i> Start learning</a>
+                                {% elif course.is_organization_program %}
+                                    <a href="{% url 'organization_program_enroll' course.id %}" class="btn btn-ls-dark btn-lg"><i class="bi bi-buildings me-1"></i> Enroll your organization</a>
+                                    <p class="ls-enroll__note mt-2 mb-0">This program is for organizations: RWF {{ course.price_per_employee|floatformat:0 }} per employee, no registration fee.</p>
+                                {% else %}
+                                    {% if course.is_self_paced and access.status == 'expired' %}
+                                    <div class="ls-callout ls-callout--danger mb-3"><i class="bi bi-hourglass-bottom"></i>
+                                        <span>Your time to finish ended on {{ access.expires_at|date:"M d, Y" }}. You completed {{ progress.done }} of {{ progress.total }} lessons. Renew to get {{ course.access_days }} more days and continue where you stopped.</span>
+                                    </div>
+                                    {% endif %}
+                                    {% if course.charge_registration_fee %}
+                                        <a href="{% url 'course_enroll' course.id %}" class="btn btn-primary btn-lg">
+                                            {% if access.status == 'expired' %}Renew access (RWF {{ course.placement_test_price|floatformat:0 }}){% else %}Enroll in course{% endif %}
+                                        </a>
+                                        <p class="ls-enroll__note mt-2 mb-0">
+                                            {% if course.is_self_paced %}Pay RWF {{ course.placement_test_price|floatformat:0 }} once{% if course.charge_monthly_fee %}, then the monthly fee,{% else %} for lifetime access{% endif %} to open all lessons.{% else %}You'll upload proof of the RWF {{ course.placement_test_price|floatformat:0 }} registration fee; our team confirms it.{% endif %}
+                                        </p>
+                                    {% else %}
+                                        <form method="post" action="{% url 'course_enroll' course.id %}">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-primary btn-lg">
+                                                {% if access.status == 'expired' %}Start again ({{ course.access_days }} more days){% elif course.is_free %}Enroll for free{% else %}Enroll in course{% endif %}
+                                            </button>
+                                        </form>
+                                        <p class="ls-enroll__note mt-2 mb-0">No registration fee.{% if course.has_placement_test %} You'll take a placement test next.{% endif %}</p>
+                                    {% endif %}
+                                {% endif %}
+                            {% endif %}
+
+                        {% else %}
+                            {% if course.is_organization_program %}
+                                <a href="{% url 'organization_program_enroll' course.id %}" class="btn btn-ls-dark btn-lg mb-2"><i class="bi bi-buildings me-1"></i> Enroll your organization</a>
+                                <p class="ls-enroll__note">This program is for organizations: RWF {{ course.price_per_employee|floatformat:0 }} per employee, no registration fee.</p>
+                            {% else %}
+                                <a href="{% url 'signup' %}" class="btn btn-primary btn-lg mb-2">{% if course.is_free %}Sign up to start for free{% else %}Sign up to enroll{% endif %}</a>
+                            {% endif %}
+                            <p class="ls-enroll__note text-center mb-0">Already have an account? <a href="{% url 'login' %}?next={{ request.path|urlencode }}">Log in to enroll</a></p>
+                        {% endif %}
+
+                        <hr class="my-4">
+                        <ul class="ls-checks">
+                            {% if course.is_self_paced %}
+                                <li><i class="bi bi-check2"></i> {% if lesson_count %}{{ lesson_count }} lesson{{ lesson_count|pluralize }}: {% else %}Recorded lessons: {% endif %}video, audio, readings and more</li>
+                                <li><i class="bi bi-check2"></i> Progress saved as you go</li>
+                                <li><i class="bi bi-check2"></i> {% if has_deadline %}Finish within {{ course.access_days }} days and keep it forever{% else %}Lifetime access once enrolled{% endif %}</li>
+                            {% else %}
+                                <li><i class="bi bi-check2"></i> A LearningSpot teacher assigned to you</li>
+                                {% if course.has_placement_test %}<li><i class="bi bi-check2"></i> Placement test to start at your level</li>{% endif %}
+                                <li><i class="bi bi-check2"></i> Classes, assignments and quizzes</li>
+                            {% endif %}
+                            <li><i class="bi bi-check2"></i> Learn on your phone or laptop</li>
+                        </ul>
+                    </div>
+                </aside>
+            </div>
+
+            <!-- Main column -->
+            <div class="col-lg-8 order-lg-1">
+                <div class="ls-block">
+                    <h2>About this course</h2>
+                    <div class="ls-prose">{{ course.description|linebreaks }}</div>
+                </div>
+
+                <div class="ls-block">
+                    <h2>What's included</h2>
+                    <div class="ls-includes">
+                        {% if course.is_self_paced %}
+                            <div class="ls-include"><i class="bi bi-collection-play"></i><div><strong>Recorded lessons</strong><span>Videos, audio, readings, images, documents and presentations.</span></div></div>
+                            <div class="ls-include"><i class="bi bi-graph-up-arrow"></i><div><strong>Progress tracking</strong><span>Mark lessons complete and pick up where you stopped.</span></div></div>
+                            <div class="ls-include"><i class="bi bi-clock-history"></i><div><strong>Your own pace</strong><span>Learn whenever suits you, no class schedule.</span></div></div>
+                            <div class="ls-include"><i class="bi bi-{% if has_deadline %}hourglass-split{% else %}infinity{% endif %}"></i><div><strong>{% if has_deadline %}{{ course.access_days }} days to finish{% else %}Lifetime access{% endif %}</strong><span>{% if has_deadline %}Finish in time and keep the course forever.{% else %}Come back to the lessons anytime.{% endif %}</span></div></div>
+                        {% else %}
+                            <div class="ls-include"><i class="bi bi-person-video3"></i><div><strong>Your own teacher</strong><span>Assigned by our team, who follows your progress.</span></div></div>
+                            <div class="ls-include"><i class="bi bi-calendar-week"></i><div><strong>Scheduled classes</strong><span>Your teacher plans classes around your availability.</span></div></div>
+                            <div class="ls-include"><i class="bi bi-journal-check"></i><div><strong>Assignments &amp; quizzes</strong><span>Practice with feedback from your teacher.</span></div></div>
+                            <div class="ls-include"><i class="bi bi-{% if course.has_placement_test %}bar-chart-steps{% else %}folder2-open{% endif %}"></i><div><strong>{% if course.has_placement_test %}Placement test{% else %}Course materials{% endif %}</strong><span>{% if course.has_placement_test %}Start at the level that fits you.{% else %}Materials shared on your course dashboard.{% endif %}</span></div></div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="ls-block">
+                    <h2>How it works</h2>
+                    <ol class="ls-journey">
+                        {% if course.is_organization_program %}
+                            <li><strong>Send a request</strong><span>Choose the number of employees to enroll; RWF {{ course.price_per_employee|floatformat:0 }} per employee.</span></li>
+                            <li><strong>We set everyone up</strong><span>Our team creates your employees' accounts and agrees the training period with you.</span></li>
+                            <li><strong>Your team learns</strong><span>Teachers are assigned per course and progress is followed by our team.</span></li>
+                        {% else %}
+                            <li><strong>{% if user.is_authenticated %}Enroll{% else %}Create your free account{% endif %}</strong><span>{% if user.is_authenticated %}Click enroll on this page.{% else %}Sign up in a minute, then enroll in this course.{% endif %}</span></li>
+                            {% if course.charge_registration_fee %}<li><strong>{% if course.is_self_paced %}Pay once{% else %}Pay the registration fee{% endif %}</strong><span>Follow the payment instructions, upload your proof of payment (RWF {{ course.placement_test_price|floatformat:0 }}) and our team confirms it.</span></li>{% endif %}
+                            {% if course.is_self_paced %}
+                                <li><strong>Start the lessons</strong><span>Open the lessons right away and learn at your own pace.</span></li>
+                                {% if has_deadline %}<li><strong>Finish within {{ course.access_days }} days</strong><span>Complete every lesson in time and the course stays yours forever. Otherwise you can renew and continue where you stopped.</span></li>{% endif %}
+                            {% else %}
+                                {% if course.has_placement_test %}<li><strong>Take the placement test</strong><span>It places you at the right level.</span></li>{% endif %}
+                                <li><strong>Meet your teacher</strong><span>Our team assigns you a teacher, who schedules your classes.</span></li>
+                                {% if course.charge_monthly_fee %}<li><strong>Keep learning monthly</strong><span>Pay the monthly fee{% if course.has_levels %} for your level{% endif %} to keep your classes going.</span></li>{% endif %}
+                            {% endif %}
+                        {% endif %}
+                    </ol>
+                </div>
+
+                {% if course.has_levels and levels %}
+                <div class="ls-block">
+                    <h2>Course levels</h2>
+                    <div class="ls-levels">
                         {% for level in levels %}
-                        <li class="list-group-item">
-                            <strong>{{ level.get_level_display }}</strong>
-                           {% if level.description %}
-                                <br>
-                                    <small class="text-muted" style="display:block; text-align:justify;">
-                                        {{ level.description }}
-                                    </small>
-                            {% endif %}
-                            <br><small class="text-info">Monthly Fee: RWF{{ level.price }}</small>
-                        </li>
+                        <div class="ls-level">
+                            <h3>{{ level.get_level_display }}</h3>
+                            {% if course.charge_monthly_fee %}<div class="ls-level__price">RWF {{ level.price|floatformat:0 }}<small>per month</small></div>{% else %}<span></span>{% endif %}
+                            {% if level.description %}<p>{{ level.description }}</p>{% endif %}
+                        </div>
                         {% endfor %}
+                    </div>
+                </div>
+                {% elif course.has_levels and course.charge_monthly_fee %}
+                <div class="ls-block"><h2>Course levels</h2><p class="ls-muted">No levels defined for this course yet.</p></div>
+                {% endif %}
 
-                    </ul>
-                {% else %}
-                    <p class="text-muted">No levels defined for this course yet.</p>
-                {% endif %}
-            </div>
-        </div>
-    </div>
-    
-    <div class="col-md-4">
-        <div class="card">
-            <div class="card-header">
-                <h5>Course Actions</h5>
-            </div>
-            <div class="card-body">
-                {% if user.is_authenticated %}
-                    {% if user.is_staff or user.is_superuser %}
-                        <!-- Admin actions -->
-                        <a href="{% url 'course_admin_detail' course.slug %}" class="btn btn-primary btn-block mb-2">
-                            <i class="fas fa-cog"></i> Manage Course
-                        </a>
-                        <a href="{% url 'course_update' course.id %}" class="btn btn-outline-primary btn-block mb-2">
-                            <i class="fas fa-edit"></i> Edit Course
-                        </a>
-                    {% elif user.user_type == 'teacher' %}
-                        <!-- Teacher actions -->
-                        <a href="{% url 'teacher_course_management' course.slug %}" class="btn btn-primary btn-block mb-2">
-                            <i class="fas fa-chalkboard-teacher"></i> Manage Course
-                        </a>
-                    {% elif user.user_type == 'student' %}
-                        <!-- Student actions -->
-                        {% if can_access_directly %}
-                            <!-- Organization student with direct access -->
-                            <div class="alert alert-success mb-3">
-                                <i class="fas fa-building"></i> 
-                                <strong>Organization Access</strong><br>
-                                <small>You have access through your organization</small>
+                {% if course.is_self_paced %}
+                <div class="ls-block">
+                    <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-3">
+                        <h2 class="mb-0" style="font-size:1.75rem;">Course content</h2>
+                        <span class="ls-muted small">{{ outline|length }} module{{ outline|length|pluralize }} · {{ lesson_count }} lesson{{ lesson_count|pluralize }}{% if total_minutes %} · {% if total_minutes >= 60 %}about {% widthratio total_minutes 60 1 %} h{% else %}{{ total_minutes }} min{% endif %}{% endif %}</span>
+                    </div>
+                    {% if outline %}
+                    <div class="accordion ls-outline" id="courseOutline">
+                        {% for m in outline %}
+                        <div class="accordion-item">
+                            <h3 class="accordion-header">
+                                <button class="accordion-button {% if not forloop.first %}collapsed{% endif %}" type="button" data-bs-toggle="collapse" data-bs-target="#outline-{{ m.module.id }}" aria-expanded="{% if forloop.first %}true{% else %}false{% endif %}" aria-controls="outline-{{ m.module.id }}">
+                                    <span class="ls-mod-num">{{ forloop.counter }}</span>
+                                    <span>{{ m.module.title }}</span>
+                                    <span class="ls-mod-meta">{{ m.lessons|length }} lesson{{ m.lessons|length|pluralize }}</span>
+                                </button>
+                            </h3>
+                            <div id="outline-{{ m.module.id }}" class="accordion-collapse collapse {% if forloop.first %}show{% endif %}">
+                                {% if m.module.description %}<div class="px-4 pb-3 small ls-muted">{{ m.module.description }}</div>{% endif %}
+                                <ul class="ls-lessons">
+                                    {% for l in m.lessons %}
+                                    <li class="{% if l.id in progress.completed_ids %}is-done{% endif %}">
+                                        {% if l.id in progress.completed_ids %}<i class="bi bi-check-circle-fill" aria-label="Completed"></i>{% else %}<i class="bi {{ l.icon }}" aria-hidden="true"></i>{% endif %}
+                                        {% if has_content_access or l.is_preview %}
+                                            <a href="{% url 'lesson_view' course.slug l.id %}">{{ l.title }}</a>
+                                        {% else %}
+                                            <span class="ls-locked">{{ l.title }}</span>
+                                        {% endif %}
+                                        {% if l.is_preview and not has_content_access %}<a href="{% url 'lesson_view' course.slug l.id %}" class="ls-preview flex-grow-0">Preview</a>{% endif %}
+                                        {% if l.duration_minutes %}<small class="ls-muted text-nowrap">{{ l.duration_minutes }} min</small>{% endif %}
+                                        {% if not has_content_access and not l.is_preview %}<i class="bi bi-lock ls-muted" aria-label="Locked"></i>{% endif %}
+                                    </li>
+                                    {% endfor %}
+                                </ul>
                             </div>
-                            <a href="{% url 'student_course_dashboard' course.slug %}" class="btn btn-success btn-block mb-2">
-                                <i class="fas fa-play"></i> Start Learning
-                            </a>
-                        {% else %}
-                            <!-- Regular student enrollment flow -->
-                            <a href="{% url 'course_enroll' course.id %}" class="btn btn-primary btn-block mb-2">
-                                <i class="fas fa-plus"></i> Enroll in Course
-                            </a>
-                            {% if course.placement_test_price %}
-                            <small class="text-muted">
-                                Enrollment requires payment of RWF{{ course.placement_test_price }} for Registration Fee.
-                            </small>
-                            {% endif %}
-                        {% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="ls-card text-center ls-muted py-4">Lessons are coming soon.</div>
                     {% endif %}
-                {% else %}
-                    <!-- Not authenticated -->
-                    <p class="text-muted">Please log in to enroll in this course.</p>
-                    <a href="{% url 'login' %}" class="btn btn-primary btn-block">
-                        <i class="fas fa-sign-in-alt"></i> Log In
-                    </a>
+                </div>
                 {% endif %}
-                
-                <!-- Course information -->
-                <hr>
-                <div class="course-info">
-                    <h6>Course Information</h6>
-                    {% if course.created_at %}
-                    <p><small><strong>Created:</strong> {{ course.created_at|date:"M d, Y" }}</small></p>
-                    {% endif %}
-                    {% if course.updated_at %}
-                    <p><small><strong>Updated:</strong> {{ course.updated_at|date:"M d, Y" }}</small></p>
-                    {% endif %}
-                    <p><small><strong>Status:</strong> 
-                        {% if course.is_active %}
-                            <span class="text-success">Active</span>
-                        {% else %}
-                            <span class="text-warning">Inactive</span>
-                        {% endif %}
-                    </small></p>
+
+                <div class="ls-block">
+                    <div class="ls-plan ls-plan--dark d-flex flex-wrap align-items-center justify-content-between gap-3 p-4">
+                        <div>
+                            <h2 class="h4 text-white mb-1">Questions about this course?</h2>
+                            <p class="mb-0">Our team is happy to help you choose and get started.</p>
+                        </div>
+                        <a href="{% url 'home' %}#contact" class="btn btn-primary">Contact us</a>
+                    </div>
                 </div>
             </div>
         </div>
-    </div>
-</div>
 
+        {% if related_courses %}
+        <div class="pt-4 pb-5">
+            <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+                <h2 class="ls-h3 mb-0">{% if course.is_organization_program %}Other programs{% else %}Other courses you may like{% endif %}</h2>
+                <a href="{% if course.is_organization_program %}{% url 'organization_programs' %}{% else %}{% url 'course_list' %}{% endif %}" class="ls-link">View all <i class="bi bi-arrow-right"></i></a>
+            </div>
+            <div class="row g-4">
+                {% for other in related_courses %}
+                <div class="col-md-6 col-lg-4">
+                    <a href="{% url 'course_detail' other.slug %}" class="ls-course {% cycle '' 'ls-course--b' 'ls-course--c' %}">
+                        <div class="ls-course__media">
+                            <img src="{% static other.photo %}" alt="" loading="lazy">
+                            {% if other.is_free %}<span class="ls-course__tag ls-course__tag--free">Free</span>
+                            {% elif other.is_self_paced %}<span class="ls-course__tag"><i class="bi bi-play-circle me-1"></i>Self-paced</span>
+                            {% else %}<span class="ls-course__tag"><i class="bi bi-person-video3 me-1"></i>With a teacher</span>{% endif %}
+                        </div>
+                        <h3>{{ other.title }}</h3>
+                        <p>{{ other.description|truncatewords:22 }}</p>
+                    </a>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</section>
+
+</main>
 {% endblock %}

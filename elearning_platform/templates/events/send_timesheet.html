@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load crispy_forms_tags %}
 
-{% block title %}Send Timesheet - E-Learning Platform{% endblock %}
+{% block title %}Send a timesheet · LearningSpot{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -22,13 +22,16 @@
 {% endblock %}
 
 {% block content %}
-<div class="row justify-content-center">
-    <div class="col-md-8">
+<div class="ls-narrow">
+<div class="ls-ph">
+    <div>
+        <h1>Send a timesheet</h1>
+        <p>To {{ student.get_full_name|default:student.username }}. Offer times that suit you; the student picks the ones that suit them.</p>
+    </div>
+    <div class="ls-ph__actions"><a href="{% url 'teacher_dashboard' %}#students" class="btn btn-outline-secondary">My students</a></div>
+</div>
+    <div>
         <div class="card shadow">
-            <div class="card-header bg-white">
-                <h2 class="text-center mb-0">Send Timesheet</h2>
-                <p class="text-center text-muted mb-0">To: {{ student.get_full_name|default:student.username }}</p>
-            </div>
             <div class="card-body">
                 <form method="post">
                     {% csrf_token %}
@@ -70,7 +73,7 @@
                         <button type="button" id="add-time-option" class="btn btn-outline-primary">Add Another Time Slot</button>
                     </div>
                     
-                    <div class="text-center mt-4">
+                    <div class="ls-form-actions">
                         <button type="submit" class="btn btn-primary">Send Timesheet</button>
                         <a href="{% url 'teacher_dashboard' %}" class="btn btn-outline-secondary">Cancel</a>
                     </div>

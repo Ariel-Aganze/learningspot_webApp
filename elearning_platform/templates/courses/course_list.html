@@ -1,44 +1,75 @@
 {% extends 'base.html' %}
+{% load static %}
+{% block title %}Courses · LearningSpot{% endblock %}
+{% block meta_description %}Browse LearningSpot courses: English fluency, digital and professional skills, with expert teachers or at your own pace.{% endblock %}
 
-{% block title %}Courses - E-Learning Platform{% endblock %}
+{% block page_head %}
+{% include "includes/page_head.html" with crumb="Courses" eyebrow="Course catalogue" title="Find the course that moves your career forward." lead="Teacher-led classes matched to your level, and self-paced courses you can start today, on your phone or laptop." %}
+{% endblock %}
 
 {% block content %}
-<div class="row mb-4">
-    <div class="col-md-8">
-        <h1>Available Courses</h1>
-        <p class="lead">Explore our selection of courses designed to enhance your skills</p>
+<div class="py-3">
+    <div class="d-flex flex-wrap gap-3 justify-content-between align-items-center mb-4" data-ls-filter="#courseGrid" data-empty="#courseEmpty">
+        <div class="ls-chips" role="group" aria-label="Filter courses">
+            <button type="button" class="ls-chip is-active" data-filter="all" aria-pressed="true">All <span class="ls-muted">({{ courses|length }})</span></button>
+            <button type="button" class="ls-chip" data-filter="self-paced" aria-pressed="false">Self-paced</button>
+            <button type="button" class="ls-chip" data-filter="teacher" aria-pressed="false">With a teacher</button>
+            <button type="button" class="ls-chip" data-filter="free" aria-pressed="false">Free</button>
+        </div>
+        <div class="d-flex gap-2 align-items-center">
+            <label class="ls-search mb-0">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <input type="search" class="form-control" placeholder="Search courses…" aria-label="Search courses">
+            </label>
+            {% if user.is_staff or user.is_superuser %}
+            <a href="{% url 'course_create' %}" class="btn btn-ls-dark text-nowrap"><i class="bi bi-plus-lg me-1"></i> Add course</a>
+            {% endif %}
+        </div>
     </div>
-    {% if user.is_staff or user.is_superuser %}
-    <div class="col-md-4 text-end">
-        <a href="{% url 'course_create' %}" class="btn btn-primary">Add New Course</a>
+
+    {% if courses %}
+    <div class="row g-4" id="courseGrid">
+        {% for course in courses %}
+        <div class="col-md-6 col-lg-4" data-kind="{% if course.is_self_paced %}self-paced{% else %}teacher{% endif %} {% if course.is_free %}free{% else %}paid{% endif %}" data-title="{{ course.title|lower }} {{ course.description|lower|truncatewords:30 }}">
+            <a href="{% url 'course_detail' course.slug %}" class="ls-course {% cycle '' 'ls-course--b' 'ls-course--c' %}">
+                <div class="ls-course__media">
+                    <img src="{% cycle 'images/site/learner-notes.jpg' 'images/site/learner-laptop.jpg' 'images/site/learner-headphones-office.jpg' 'images/site/library-study.jpg' 'images/site/learner-desk.jpg' 'images/site/students-laptops.jpg' as photo silent %}{% static photo %}" alt="" loading="lazy">
+                    {% if course.is_free %}<span class="ls-course__tag ls-course__tag--free">Free</span>
+                    {% elif course.is_self_paced %}<span class="ls-course__tag"><i class="bi bi-play-circle me-1"></i>Self-paced</span>
+                    {% else %}<span class="ls-course__tag"><i class="bi bi-person-video3 me-1"></i>With a teacher</span>{% endif %}
+                </div>
+                <h3>{{ course.title }}</h3>
+                <p>{{ course.description|truncatewords:28 }}</p>
+                <div class="ls-course__foot">
+                    <span class="ls-price">
+                        {% if course.is_free %}Free
+                        {% elif course.charge_registration_fee %}RWF {{ course.placement_test_price|floatformat:0 }} <small class="ls-muted fw-normal">{% if course.is_self_paced %}one-time{% else %}registration{% endif %}</small>
+                        {% elif course.charge_monthly_fee %}Monthly plan
+                        {% else %}No registration fee{% endif %}
+                    </span>
+                    <span class="btn btn-ls-light btn-sm">View course <i class="bi bi-arrow-right ms-1"></i></span>
+                </div>
+            </a>
+        </div>
+        {% endfor %}
+    </div>
+    <p id="courseEmpty" class="text-center ls-muted py-5" hidden>No course matches your search.</p>
+    {% else %}
+    <div class="ls-card text-center py-5">
+        <h2 class="h4">New courses are on their way</h2>
+        <p class="ls-muted mb-3">Subscribe to our updates and be the first to know.</p>
+        <a href="#newsletter" class="btn btn-primary">Get notified</a>
     </div>
     {% endif %}
-</div>
 
-<div class="row">
-    {% if courses %}
-        {% for course in courses %}
-            <div class="col-md-4 mb-4">
-                <div class="card h-100 shadow-sm">
-                    <div class="card-body">
-                        <h5 class="card-title">{{ course.title }}</h5>
-                        <p class="card-text">{{ course.description|truncatewords:20 }}</p>
-                    </div>
-                    <div class="card-footer bg-white">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <span class="text-primary">Registration Fee: RWF{{ course.placement_test_price }}</span>
-                            <a href="{% url 'course_detail' course.slug %}" class="btn btn-sm btn-outline-primary">View Details</a>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        {% endfor %}
-    {% else %}
-        <div class="col-12">
-            <div class="alert alert-info">
-                <p class="mb-0">No courses available at the moment. Please check back later.</p>
-            </div>
+    {% if has_org_programs %}
+    <div class="ls-plan ls-plan--dark mt-5 d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div>
+            <h2 class="h3 mb-1 text-white">Training a team?</h2>
+            <p class="mb-0">Programs for organizations, priced per employee, with a training period and teachers assigned per course.</p>
         </div>
+        <a href="{% url 'organization_programs' %}" class="btn btn-primary btn-lg">See programs for organizations</a>
+    </div>
     {% endif %}
 </div>
 {% endblock %}

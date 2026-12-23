@@ -330,11 +330,8 @@ class QuizAttempt(models.Model):
         ('timed_out', 'Timed Out')
     ]
     
-    # Support both field names for backward compatibility
     student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, 
                               related_name='quiz_attempts')
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, 
-                           related_name='quiz_attempts_as_user', null=True, blank=True)
     quiz = models.ForeignKey(Quiz, on_delete=models.CASCADE, related_name='attempts')
     start_time = models.DateTimeField(auto_now_add=True)
     end_time = models.DateTimeField(null=True, blank=True)
@@ -353,16 +350,7 @@ class QuizAttempt(models.Model):
         if total_points == 0:
             return 0
         
-        # Try both field patterns
-        try:
-            earned_points = self.answers.aggregate(earned=Sum('points_earned'))['earned'] or 0
-        except:
-            try:
-                earned_points = QuizAnswer.objects.filter(
-                    attempt=self
-                ).aggregate(earned=Sum('points_earned'))['earned'] or 0
-            except:
-                earned_points = 0
+        earned_points = self.answers.aggregate(earned=Sum('points_earned'))['earned'] or 0
         
         return (earned_points / total_points) * 100
     
@@ -391,27 +379,10 @@ class QuizAttempt(models.Model):
         self.save()
     
     def get_answers(self):
-        """Get all answers for this attempt, checking both field patterns"""
-        # Try both relationship patterns
-        try:
-            direct_answers = self.answers.all()
-            if direct_answers.exists():
-                return direct_answers
-        except:
-            pass
-            
-        try:
-            return QuizAnswer.objects.filter(attempt=self)
-        except:
-            return QuizAnswer.objects.none()
+        """Get all answers for this attempt"""
+        return self.answers.all()
     
     def save(self, *args, **kwargs):
-        # Ensure user field is synced with student field for compatibility
-        if self.student and not self.user:
-            self.user = self.student
-        elif self.user and not self.student:
-            self.student = self.user
-            
         # Ensure status and completed are in sync
         if self.status == 'completed' and not self.completed:
             self.completed = True
@@ -429,11 +400,8 @@ class QuizAttempt(models.Model):
 
 class QuizAnswer(models.Model):
     """Model representing a student's answer to a question in a quiz attempt"""
-    # Support both field patterns for backward compatibility
     quiz_attempt = models.ForeignKey(QuizAttempt, on_delete=models.CASCADE, 
                                     related_name='answers', null=True, blank=True)
-    attempt = models.ForeignKey(QuizAttempt, on_delete=models.CASCADE,
-                               related_name='old_answers', null=True, blank=True)
     
     # Support both question reference patterns
     question = models.ForeignKey(Question, on_delete=models.CASCADE, 
@@ -496,12 +464,6 @@ class QuizAnswer(models.Model):
         self.save()
     
     def save(self, *args, **kwargs):
-        # Ensure both quiz_attempt and attempt fields are set for compatibility
-        if self.quiz_attempt and not self.attempt:
-            self.attempt = self.quiz_attempt
-        elif self.attempt and not self.quiz_attempt:
-            self.quiz_attempt = self.attempt
-            
         # If we have a quiz_question but no question, set question
         if not self.question and self.quiz_question:
             self.question = self.quiz_question.question
@@ -509,22 +471,11 @@ class QuizAnswer(models.Model):
         super().save(*args, **kwargs)
     
     class Meta:
-        # Use conditional unique_together constraint
         constraints = [
-            models.UniqueConstraint(
-                fields=['attempt', 'question'],
-                condition=Q(attempt__isnull=False) & Q(question__isnull=False),
-                name='unique_attempt_question'
-            ),
             models.UniqueConstraint(
                 fields=['quiz_attempt', 'question'],
                 condition=Q(quiz_attempt__isnull=False) & Q(question__isnull=False),
                 name='unique_quiz_attempt_question'
-            ),
-            models.UniqueConstraint(
-                fields=['attempt', 'quiz_question'],
-                condition=Q(attempt__isnull=False) & Q(quiz_question__isnull=False),
-                name='unique_attempt_quiz_question'
             ),
             models.UniqueConstraint(
                 fields=['quiz_attempt', 'quiz_question'],
@@ -534,7 +485,6 @@ class QuizAnswer(models.Model):
         ]
         indexes = [
             models.Index(fields=['quiz_attempt']),
-            models.Index(fields=['attempt']),
             models.Index(fields=['question']),
             models.Index(fields=['quiz_question']),
         ]

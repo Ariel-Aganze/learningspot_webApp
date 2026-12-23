@@ -1,0 +1,138 @@
+<!-- templates/emails/admin_course_enrollment.html -->
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>New course enrollment: {{ user.get_full_name|default:user.username }} - {{ course.title }}</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            margin: 0;
+            padding: 0;
+            background-color: #f4f4f4;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background-color: #ffffff;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        .content {
+            padding: 30px;
+        }
+        .user-info {
+            background-color: #f8f9fa;
+            border-left: 4px solid #007bff;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 4px;
+        }
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            padding: 8px 0;
+            border-bottom: 1px solid #eee;
+        }
+        .info-row:last-child {
+            border-bottom: none;
+        }
+        .label {
+            font-weight: bold;
+            color: #555;
+        }
+        .value {
+            color: #333;
+        }
+        .user-type {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+        .student {
+            background-color: #e3f2fd;
+            color: #1976d2;
+        }
+        .teacher {
+            background-color: #f3e5f5;
+            color: #7b1fa2;
+        }
+        .admin {
+            background-color: #ffebee;
+            color: #c62828;
+        }
+        .action-button {
+            display: inline-block;
+            background-color: #007bff;
+            color: white;
+            text-decoration: none;
+            padding: 12px 24px;
+            border-radius: 4px;
+            margin: 20px 0;
+            font-weight: bold;
+        }
+        .footer {
+            background-color: #f8f9fa;
+            padding: 20px;
+            text-align: center;
+            color: #6c757d;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎓 New Course Enrollment</h1>
+            <p style="font-size: 18px; margin: 0;">A student has been enrolled in a course</p>
+        </div>
+        <div class="content">
+            <p>Hello Admin,</p>
+            <p>A student has just been enrolled in a course.</p>
+            <div class="user-info">
+                <div class="info-row">
+                    <span class="label">👤 Student:</span>
+                    <span class="value">{{ user.get_full_name|default:user.username }}</span>
+                </div>
+                <div class="info-row">
+                    <span class="label">📧 Email:</span>
+                    <span class="value">{{ user.email }}</span>
+                </div>
+                <div class="info-row">
+                    <span class="label">📱 Phone:</span>
+                    <span class="value">{{ user.phone_number|default:"Not provided" }}</span>
+                </div>
+                <div class="info-row">
+                    <span class="label">📚 Course:</span>
+                    <span class="value">{{ course.title }}</span>
+                </div>
+                <div class="info-row">
+                    <span class="label">📅 Enrolled:</span>
+                    <span class="value">{{ enrollment_date|date:"F d, Y \a\t g:i A" }}</span>
+                </div>
+            </div>
+            <div style="text-align: center; margin: 30px 0;">
+                <a href="{{ admin_dashboard_url|default:'#' }}" class="action-button">View Admin Dashboard</a>
+            </div>
+        </div>
+        <div class="footer">
+            <p>This is an automated notification from LearningSpot.<br>
+            You're receiving this because you're listed as an administrator.</p>
+        </div>
+    </div>
+</body>
+</html>

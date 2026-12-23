@@ -321,11 +321,7 @@ def placement_test_results_notification(student, quiz_attempt):
     course = quiz_attempt.quiz.course
     level_price = 0
     
-    try:
-        course_level = course.levels.get(level=proficiency_level)
-        level_price = course_level.price
-    except:
-        pass
+    level_price = course.get_level_price(proficiency_level) or 0
     
     context = {
         'student': student,
@@ -363,16 +359,12 @@ def subscription_payment_reminder_notification(student):
     # Get student's active courses
     if hasattr(student, 'student_profile'):
         course_ids = student.student_profile.get_courses()
-        from courses.models import Course, CourseLevel
+        from courses.models import Course
         courses = Course.objects.filter(id__in=course_ids)
         
         if courses.exists():
             course = courses.first()  # Get the first course for price info
-            try:
-                course_level = CourseLevel.objects.get(course=course, level=proficiency_level)
-                level_price = course_level.price
-            except:
-                pass
+            level_price = course.get_level_price(proficiency_level) or 0
     
     context = {
         'student': student,
@@ -411,16 +403,12 @@ def level_advancement_notification(student, old_level, new_level):
     # Get student's active courses
     if hasattr(student, 'student_profile'):
         course_ids = student.student_profile.get_courses()
-        from courses.models import Course, CourseLevel
+        from courses.models import Course
         courses = Course.objects.filter(id__in=course_ids)
         
         if courses.exists():
             course = courses.first()  # Get the first course for price info
-            try:
-                course_level = CourseLevel.objects.get(course=course, level=new_level)
-                level_price = course_level.price
-            except:
-                pass
+            level_price = course.get_level_price(new_level) or 0
     
     context = {
         'student': student,

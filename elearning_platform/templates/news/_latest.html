@@ -1,0 +1,17 @@
+{% if articles %}
+<section id="news" class="ls-section" aria-labelledby="newsTitle">
+    <div class="container">
+        <div class="text-center mx-auto mb-5" style="max-width: 760px;">
+            <span class="ls-eyebrow">News &amp; updates</span>
+            <h2 id="newsTitle" class="ls-h2 mb-3">Stories and updates from LearningSpot.</h2>
+            <p class="ls-lead mb-0">Announcements, new programs, partnerships and learning tips from our team.</p>
+        </div>
+        <div class="row g-4">
+            {% for a in articles %}{% include "news/_card.html" %}{% endfor %}
+        </div>
+        <div class="text-center mt-5">
+            <a href="{% url 'news:list' %}" class="btn btn-ls-dark">All news &amp; updates <i class="bi bi-arrow-right ms-1"></i></a>
+        </div>
+    </div>
+</section>
+{% endif %}

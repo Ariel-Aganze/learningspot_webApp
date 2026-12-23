@@ -4,12 +4,10 @@
 {% block title %}Subscription Settings{% endblock %}
 
 {% block extra_css %}
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
 <style>
     :root {
-        --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        --success-gradient: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        --primary-gradient: linear-gradient(135deg, #2c2750 0%, #15122b 100%);
+        --success-gradient: linear-gradient(135deg, #36b503 0%, #47e205 100%);
         --card-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
         --border-radius: 12px;
     }
@@ -74,7 +72,7 @@
     }
 
     .form-control-custom:focus {
-        border-color: #667eea;
+        border-color: #36b503;
         box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
     }
 
@@ -111,12 +109,12 @@
     }
 
     .price-card:hover { 
-        border-color: #667eea;
+        border-color: #36b503;
         box-shadow: 0 4px 15px rgba(102, 126, 234, 0.1);
     }
 
     .price-card.focused {
-        border-color: #667eea;
+        border-color: #36b503;
         background: #f0f4ff;
         box-shadow: 0 4px 15px rgba(102, 126, 234, 0.2);
     }
@@ -133,8 +131,8 @@
         color: white;
     }
 
-    .beginner-icon { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); }
-    .intermediate-icon { background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); }
+    .beginner-icon { background: linear-gradient(135deg, #36b503 0%, #47e205 100%); }
+    .intermediate-icon { background: linear-gradient(135deg, #f5a524 0%, #ffd166 100%); }
     .advanced-icon { background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%); }
 
     .level-title {
@@ -479,7 +477,6 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     // Add custom classes to form controls

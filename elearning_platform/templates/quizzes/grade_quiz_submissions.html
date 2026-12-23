@@ -1,24 +1,21 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Grade Quiz Submissions - {{ quiz.title }}{% endblock %}
+{% block title %}Grade quiz · LearningSpot{% endblock %}
 
 {% block content %}
-<div class="container py-5">
+<div class="ls-plain">
     <div class="row">
         <div class="col-12">
-            <nav aria-label="breadcrumb">
-                <ol class="breadcrumb">
-                    <li class="breadcrumb-item"><a href="{% url 'teacher_dashboard' %}">Dashboard</a></li>
-                    <li class="breadcrumb-item active">Grade Quiz Submissions</li>
-                </ol>
-            </nav>
-            
+            <div class="ls-ph">
+    <div>
+        <h1>Grade quiz: {{ quiz.title }}</h1>
+        <p>Answers that need your marking: text, files, voice recordings and ratings.</p>
+    </div>
+    <div class="ls-ph__actions"><a href="{% url 'quiz_analytics' quiz.id %}" class="btn btn-outline-secondary">Results</a></div>
+</div>
             <div class="card shadow mb-4">
-                <div class="card-header bg-white">
-                    <h3 class="mb-0">Grade Submissions: {{ quiz.title }}</h3>
-                    <p class="text-muted mb-0">For questions requiring manual grading (text answers, file uploads, voice recordings, star ratings)</p>
-                </div>
+
                 
                 <div class="card-body">
                     {% if grouped_answers %}

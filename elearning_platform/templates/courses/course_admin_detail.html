@@ -61,9 +61,11 @@
                                 <a href="{% url 'course_update' course.id %}" class="btn btn-outline-primary mb-2">
                                     <i class="fas fa-edit"></i> Edit Course Details
                                 </a>
+                                {% if course.has_levels %}
                                 <a href="{% url 'course_level_create' course.id %}" class="btn btn-outline-success mb-2">
                                     <i class="fas fa-plus"></i> Add Course Level
                                 </a>
+                                {% endif %}
                                 <a href="{% url 'material_create_for_course' course.id %}" class="btn btn-outline-info mb-2">
                                     <i class="fas fa-file-alt"></i> Add Learning Material
                                 </a>
@@ -98,13 +100,65 @@
                 </div>
             </div>
 
+            {% if course.is_self_paced %}
+            <div class="card mb-4 border-success">
+                <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div><h5 class="mb-1"><i class="bi bi-collection-play text-success"></i> Self-paced course</h5>
+                        <span class="text-muted">{{ course.modules.count }} module(s) of pre-recorded lessons. Students learn on their own.</span></div>
+                    <a href="{% url 'course_curriculum' course.id %}" class="btn btn-success">Build the curriculum</a>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Enrollment & pricing setup -->
+            <div class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">Enrollment &amp; Pricing</h5>
+                    {% if course.is_free %}<span class="badge bg-success">Free course</span>{% endif %}
+                </div>
+                <div class="card-body">
+                    <ul class="list-unstyled mb-3">
+                        <li class="mb-1">
+                            {% if course.charge_registration_fee %}✅ Registration fee: <strong>RWF {{ course.placement_test_price|floatformat:0 }}</strong> (proof of payment, approved by an admin)
+                            {% else %}➖ No registration fee (one-click enrollment){% endif %}
+                        </li>
+                        <li class="mb-1">
+                            {% if course.has_placement_test %}✅ Placement test{% if not course.get_placement_test %} <span class="badge bg-warning text-dark">not created yet</span>{% endif %}
+                            {% else %}➖ No placement test{% endif %}
+                        </li>
+                        <li class="mb-1">
+                            {% if not course.charge_monthly_fee %}➖ No monthly fee
+                            {% elif course.has_levels %}✅ Monthly fee by level
+                            {% else %}✅ Monthly fee: <strong>RWF {{ course.flat_monthly_price|floatformat:0 }}</strong> for every student{% endif %}
+                        </li>
+                        <li>{% if course.has_levels %}✅ Levels (Beginner / Intermediate / Advanced){% else %}➖ No levels{% endif %}</li>
+                    </ul>
+                    <a href="{% url 'course_update' course.id %}" class="btn btn-sm btn-outline-primary">
+                        <i class="fas fa-edit"></i> Change setup
+                    </a>
+                </div>
+            </div>
+
             <!-- Course Levels -->
             <div class="card mb-4">
                 <div class="card-header">
                     <h5 class="mb-0">Course Levels</h5>
                 </div>
                 <div class="card-body">
-                    {% if levels %}
+                    {% if not course.has_levels %}
+                        <div class="alert alert-secondary mb-0">
+                            <p class="mb-1"><strong>This program has no levels.</strong></p>
+                            {% if course.charge_monthly_fee %}
+                            <p class="mb-2">Every student pays the same monthly fee:
+                                <strong>RWF {{ course.flat_monthly_price|floatformat:0 }}</strong>, whatever their level.</p>
+                            {% else %}
+                            <p class="mb-2">This course has no monthly fee.</p>
+                            {% endif %}
+                            <a href="{% url 'course_update' course.id %}" class="btn btn-sm btn-outline-primary">
+                                <i class="fas fa-edit"></i> Change price or enable levels
+                            </a>
+                        </div>
+                    {% elif levels %}
                         <div class="table-responsive">
                             <table class="table table-hover">
                                 <thead>

@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+
+{% block title %}Active Sessions - E-Learning Platform{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="mb-0"><i class="bi bi-shield-lock me-2"></i>Active Sessions</h2>
+        <span class="badge bg-primary fs-6">{{ total_sessions }} active</span>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-body p-0">
+            {% if active_sessions %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>User</th>
+                            <th>Role</th>
+                            <th>Last activity</th>
+                            <th>Expires</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in active_sessions %}
+                        <tr>
+                            <td>
+                                <strong>{{ s.user.get_full_name|default:s.user.username }}</strong>
+                                <div class="text-muted small">{{ s.user.email }}</div>
+                            </td>
+                            <td>{{ s.user.get_user_type_display }}</td>
+                            <td>{{ s.last_activity|default:"—" }}</td>
+                            <td>{{ s.expire_date|date:"M d, Y H:i" }}</td>
+                            <td class="text-end">
+                                {% if s.session_key != request.session.session_key %}
+                                <form method="post" class="d-inline" onsubmit="return confirm('Terminate this session?');">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="terminate_session" value="{{ s.session_key }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Terminate</button>
+                                </form>
+                                {% else %}
+                                <span class="badge bg-success">This session</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-muted text-center py-5 mb-0">No active sessions.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

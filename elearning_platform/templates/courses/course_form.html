@@ -11,9 +11,73 @@
                 <h2 class="text-center mb-0">{{ title }}</h2>
             </div>
             <div class="card-body">
-                <form method="post">
+                <form method="post" novalidate>
                     {% csrf_token %}
-                    {{ form|crispy }}
+                    {% if form.non_field_errors %}
+                    <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+                    {% endif %}
+
+                    {{ form.title|as_crispy_field }}
+                    {{ form.description|as_crispy_field }}
+                    {{ form.overview|as_crispy_field }}
+
+                    <h5 class="mt-4 mb-1">Who is this course for?</h5>
+                    <div class="border rounded p-3 mb-3">
+                        {{ form.is_organization_program|as_crispy_field }}
+                        <div id="org-program-fields" class="ms-4">
+                            {{ form.price_per_employee|as_crispy_field }}
+                            <p class="small text-muted mb-0">Organizations choose how many employees to enroll; they pay this price for each one.</p>
+                        </div>
+                    </div>
+
+                    <h5 class="mt-4 mb-1">How is it taught?</h5>
+                    <div class="border rounded p-3 mb-3">
+                        {{ form.is_self_paced|as_crispy_field }}
+                        <p class="small text-muted mb-0" id="self-paced-note">After saving, you'll add the modules and lessons (videos, audio, readings, documents, slides, links).
+                            No placement test or levels: students start the lessons straight away.</p>
+                    </div>
+
+                    <div id="individual-setup">
+                    <h5 class="mt-4 mb-1">Enrollment &amp; pricing</h5>
+                    <p class="text-muted small mb-3">Turn on only what this course needs. A course with no fees is free.</p>
+
+                    <div class="border rounded p-3 mb-3">
+                        {{ form.charge_registration_fee|as_crispy_field }}
+                        <div id="registration-fee-fields" class="ms-4">
+                            {{ form.placement_test_price|as_crispy_field }}
+                        </div>
+                    </div>
+
+                    <div class="border rounded p-3 mb-3" id="placement-test-box">
+                        {{ form.has_placement_test|as_crispy_field }}
+                    </div>
+
+                    <div class="border rounded p-3 mb-3" id="access-days-box">
+                        {{ form.access_days|as_crispy_field }}
+                    </div>
+
+                    <div class="border rounded p-3 mb-3">
+                        {{ form.charge_monthly_fee|as_crispy_field }}
+                        <div id="monthly-fee-fields" class="ms-4">
+                            <div id="levels-box">{{ form.has_levels|as_crispy_field }}</div>
+                            <div id="flat-price-fields">
+                                {{ form.flat_monthly_price|as_crispy_field }}
+                            </div>
+                            <p id="level-price-note" class="small text-muted mb-0">
+                                Prices per level (Beginner / Intermediate / Advanced) are set on the course's level and subscription settings pages.
+                            </p>
+                        </div>
+                    </div>
+
+                    </div>
+
+                    <div class="alert alert-info" id="journey-summary" aria-live="polite">
+                        <strong>How students will join:</strong>
+                        <ol class="mb-0 mt-2" id="journey-steps"></ol>
+                    </div>
+
+                    {{ form.is_active|as_crispy_field }}
+
                     <div class="text-center mt-4">
                         <button type="submit" class="btn btn-primary">Save Course</button>
                         <a href="{% if course %}{% url 'course_detail' course.slug %}{% else %}{% url 'course_list' %}{% endif %}" class="btn btn-outline-secondary">Cancel</a>
@@ -23,4 +87,97 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var $ = function (id) { return document.getElementById(id); };
+    var reg = $('id_charge_registration_fee');
+    var regFee = $('id_placement_test_price');
+    var test = $('id_has_placement_test');
+    var monthly = $('id_charge_monthly_fee');
+    var levels = $('id_has_levels');
+    var flat = $('id_flat_monthly_price');
+    var org = $('id_is_organization_program');
+    var perEmployee = $('id_price_per_employee');
+    var selfPaced = $('id_is_self_paced');
+    var accessDays = $('id_access_days');
+    if (!reg || !monthly) return;
+
+    function show(id, visible) { var el = $(id); if (el) el.style.display = visible ? '' : 'none'; }
+    function rwf(v) { var n = parseFloat(v); return isNaN(n) ? '…' : 'RWF ' + n.toLocaleString(); }
+
+    function sync() {
+        var isOrg = org && org.checked;
+        show('org-program-fields', isOrg);
+        show('individual-setup', !isOrg);
+        if (isOrg) {
+            $('journey-steps').innerHTML = [
+                'An organization requests the program on the "For Organizations" page and says how many employees to train.',
+                'They pay ' + rwf(perEmployee.value) + ' per employee; an admin approves the request.',
+                'The admin adds the employees, who get access with no registration fee or placement test.'
+            ].map(function (s) { var li = document.createElement('li'); li.textContent = s; return li.outerHTML; }).join('');
+            return;
+        }
+        var sp = selfPaced && selfPaced.checked;
+        show('self-paced-note', sp);
+        show('placement-test-box', !sp);
+        show('access-days-box', sp && !monthly.checked);
+        show('levels-box', !sp);
+        if (sp) { test.checked = false; levels.checked = false; }
+        var regLabel = document.querySelector('label[for="id_charge_registration_fee"]');
+        if (regLabel) regLabel.textContent = sp ? 'Charge a price (paid once)' : 'Charge a registration fee';
+        show('registration-fee-fields', reg.checked);
+        show('monthly-fee-fields', monthly.checked);
+        show('flat-price-fields', monthly.checked && !levels.checked);
+        show('level-price-note', monthly.checked && levels.checked);
+
+        var steps = [];
+        steps.push(reg.checked
+            ? 'Enroll and upload proof of the ' + rwf(regFee.value) + ' registration fee; an admin approves it.'
+            : 'Enroll with one click (no registration fee).');
+        if (test.checked) {
+            steps.push(levels.checked
+                ? 'Take the placement test, which sets their level.'
+                : 'Take the placement test.');
+        }
+        if (sp) {
+            steps = [reg.checked
+                ? 'Enroll and upload proof of the ' + rwf(regFee.value) + ' payment; an admin approves it.'
+                : 'Enroll with one click.'];
+            if (monthly.checked) steps.push('Pay ' + rwf(flat.value) + ' per month to keep access.');
+            var days = parseInt(accessDays && accessDays.value, 10);
+            if (!monthly.checked && days > 0) {
+                steps.push('Finish every lesson within ' + days + ' days. Finished in time = access forever.');
+                steps.push('Not finished in time: access ends until they ' + (reg.checked ? 'pay ' + rwf(regFee.value) + ' again' : 'restart') + ' for another ' + days + ' days (progress is kept).');
+            } else {
+                steps.push('Go through the lessons at their own pace and track their progress.');
+            }
+            if (!reg.checked && !monthly.checked) steps.push('This course is completely free.');
+            $('journey-steps').innerHTML = steps.map(function (s) {
+                var li = document.createElement('li'); li.textContent = s; return li.outerHTML;
+            }).join('');
+            return;
+        }
+        if (monthly.checked) {
+            steps.push(levels.checked
+                ? 'Pay the monthly fee for their level to access the course.'
+                : 'Pay ' + rwf(flat.value) + ' per month (same for every student) to access the course.');
+        } else {
+            steps.push('Start learning. The course itself is free.');
+        }
+        if (!reg.checked && !monthly.checked) {
+            steps.push('This course is completely free.');
+        }
+        $('journey-steps').innerHTML = steps.map(function (s) {
+            var li = document.createElement('li'); li.textContent = s; return li.outerHTML;
+        }).join('');
+    }
+    [org, perEmployee, selfPaced, accessDays, reg, regFee, test, monthly, levels, flat].forEach(function (el) {
+        if (el) { el.addEventListener('change', sync); el.addEventListener('input', sync); }
+    });
+    sync();
+});
+</script>
 {% endblock %}

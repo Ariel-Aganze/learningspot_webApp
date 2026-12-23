@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Edit Quiz Questions - E-Learning Platform{% endblock %}
+{% block title %}Questions · {{ quiz.title }} · LearningSpot{% endblock %}
 
 {% block extra_css %}
 <!-- Add any CSS for sortable questions here -->
@@ -22,21 +22,15 @@
 {% endblock %}
 
 {% block content %}
-<div class="container py-5">
-    <div class="card shadow">
-        <div class="card-header bg-white">
-    <div class="d-flex justify-content-between align-items-center">
-        <div class="d-flex align-items-center">
-            <h2 class="mb-0">Edit Questions: {{ quiz.title }}</h2>
-            <span class="badge bg-primary ms-3" id="points-badge">
-                Total Points: <span id="total-points">{{ total_points }}</span>/{{ max_points }}
-            </span>
-        </div>
-        <a href="{% url 'quiz_detail' quiz_id=quiz.id %}" class="btn btn-outline-secondary btn-sm">
-            <i class="bi bi-arrow-left"></i> Back to Quiz
-        </a>
+<div class="ls-plain">
+<div class="ls-ph">
+    <div>
+        <h1>Questions: {{ quiz.title }}</h1>
+        <p><span class="ls-pill" id="points-badge">Total points: <span id="total-points">{{ total_points }}</span>/{{ max_points }}</span></p>
     </div>
+    <div class="ls-ph__actions"><a href="{% url 'quiz_detail' quiz_id=quiz.id %}" class="btn btn-outline-secondary">Back to quiz</a></div>
 </div>
+    <div class="card shadow">
         
         <div class="card-body">
             {% if formset.non_form_errors %}

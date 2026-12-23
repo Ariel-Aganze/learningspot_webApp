@@ -1,0 +1,21 @@
+{% if partners %}
+<section id="partners" class="ls-section pt-0" aria-labelledby="partnersTitle">
+    <div class="container">
+        <div class="ls-section-head">
+            <div>
+                <span class="ls-eyebrow">Partners</span>
+                <h2 id="partnersTitle" class="ls-h2 mb-0">Trusted by organizations across Rwanda.</h2>
+            </div>
+            <a href="{% url 'partners:list' %}" class="btn btn-ls-light">Our partners and projects <i class="bi bi-arrow-right ms-1"></i></a>
+        </div>
+        <div class="ls-logos">
+            {% for p in partners %}
+            <a href="{% url 'partners:list' %}#partner-{{ p.id }}" class="ls-logo" title="{{ p.name }}">
+                {% if p.logo_src %}<img src="{{ p.logo_src }}" alt="{{ p.name }}" loading="lazy">{% else %}<span>{{ p.name }}</span>{% endif %}
+                <small>{{ p.name }}</small>
+            </a>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endif %}

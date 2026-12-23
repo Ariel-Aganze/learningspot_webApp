@@ -1,16 +1,15 @@
 {% extends 'base.html' %}
 
-{% block title %}Submission - {{ assignment.title }} - E-Learning Platform{% endblock %}
+{% block title %}Your submission · {{ assignment.title }} · LearningSpot{% endblock %}
 
 {% block content %}
-<div class="row mb-4">
-    <div class="col-md-8">
-        <h1>Your Submission</h1>
-        <p class="lead">{{ assignment.title }}</p>
+<div class="ls-ph">
+    <div>
+        <div class="ls-ph__crumb"><a href="{% url 'student_course_dashboard' assignment.course.slug %}">{{ assignment.course.title }}</a> / <a href="{% url 'student_assignments' assignment.course.slug %}">Assignments</a></div>
+        <h1>Your submission</h1>
+        <p>{{ assignment.title }}</p>
     </div>
-    <div class="col-md-4 text-end">
-        <a href="{% url 'student_assignments' assignment.course.slug %}" class="btn btn-outline-secondary">Back to Assignments</a>
-    </div>
+    <div class="ls-ph__actions"><a href="{% url 'student_assignments' assignment.course.slug %}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i> Assignments</a></div>
 </div>
 
 <div class="row mb-4">

@@ -1,521 +1,420 @@
 {% extends 'base.html' %}
-{% load static %}
+{% load static partners_tags news_tags human_check %}
 
-{% block title %}Home - LearningSpot{% endblock %}
-
-{% block extra_css %}
-<style>
-    .text-justify {
-        text-align: justify;
-    }
-</style>
+{% block title %}LearningSpot · English, digital and professional skills for Rwanda{% endblock %}
+{% block header_class %}ls-header--overlay{% endblock %}
+{% block messages_class %}ls-messages--overlay{% endblock %}
+{% block meta %}
+<meta property="og:title" content="LearningSpot · Realize your potential">
+<meta property="og:description" content="English fluency, digital and professional skills for Rwanda's workforce. Self-paced courses, expert teachers and programs for organizations.">
+<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'images/site/hero.jpg' %}">
+<link rel="preload" as="image" href="{% static 'images/site/hero.jpg' %}">
 {% endblock %}
 
-{% block content %}
-<div class="row align-items-center py-5">
-    <div class="col-md-6">
-        <h1 class="display-4 fw-bold">Welcome to LearningSpot</h1>
-        <p class="lead text-justify">Enhance your skills with our personalized learning experience</p>
-        <p class="text-justify">Our platform offers courses tailored to your proficiency level. Take a placement test to discover your level and start learning today.</p>
-        <div class="mt-4">
-            {% if user.is_authenticated %}
-                <a href="{% url 'course_list' %}" class="btn btn-primary btn-lg">Explore Courses</a>
-            {% else %}
-                <a href="{% url 'signup' %}" class="btn btn-primary btn-lg me-2">Get Started</a>
-                <a href="{% url 'login' %}" class="btn btn-outline-secondary btn-lg">Login</a>
-            {% endif %}
-        </div>
-    </div>
-    <div class="col-md-6 text-center">
-        <img src="{% static 'images/bg3.png' %}" alt="Learning Spot" class="img-fluid rounded shadow">
-    </div>
-</div>
+{% block main %}
+<main id="top">
 
-<!-- About Us Section -->
-<div id="about" class="row mt-5 mb-5">
-    <div class="col-12">
-        <div class="card shadow-lg border-0">
-            <div class="card-body p-5">
-                <div class="text-center mb-5">
-                    <h2 class="display-4 fw-bold text-primary">About Us</h2>
-                    <div class="mx-auto" style="width: 60px; height: 4px; background-color: var(--primary-color);"></div>
-                </div>
-                
-                <div class="row align-items-center mb-5">
-                    <div class="col-lg-6">
-                        <p class="lead text-justify">At LearningSpot, we empower individuals through accessible, high-quality education. Our platform offers a variety of courses, from digital skills to professional development, designed to help you grow and succeed.</p>
-                        <p class="text-justify">With expert instructors and real-world applications, we create a community of lifelong learners. Start your journey with us today and unlock your potential.</p>
+<!-- ============ Hero ============ -->
+<section class="ls-hero" aria-labelledby="heroTitle">
+    <img class="ls-hero__bg" src="{% static 'images/site/hero.jpg' %}" alt="A young woman in headphones taking an online lesson on her laptop">
+    <div class="ls-hero__inner">
+        <div class="container">
+            <div class="row align-items-end g-4">
+                <div class="col-lg-8">
+                    <h1 id="heroTitle" class="ls-h1 mb-4">Skills that open doors, <em>for every Rwandan.</em></h1>
+                    <p class="mb-4">Build English fluency, digital and professional skills with expert teachers and self-paced courses. Learn at your level, on your schedule, from anywhere.</p>
+                    <div class="d-flex flex-wrap gap-2">
+                        <a href="{% url 'course_list' %}" class="btn btn-primary btn-lg">Explore courses</a>
+                        {% if user.is_authenticated %}
+                            <a href="{% url 'organization_programs' %}" class="btn btn-ls-glass btn-lg">For organizations</a>
+                        {% else %}
+                            <a href="{% url 'signup' %}" class="btn btn-ls-glass btn-lg">Create a free account</a>
+                        {% endif %}
                     </div>
-                    <div class="col-lg-6 text-center">
-                        <div class="position-relative">
-                            <div class="bg-primary rounded-circle d-inline-flex align-items-center justify-content-center" style="width: 200px; height: 200px;">
-                                <i class="bi bi-mortarboard text-white" style="font-size: 4rem;"></i>
-                            </div>
-                        </div>
+                    <div class="ls-hero__chips" aria-label="Highlights">
+                        <span><i class="bi bi-translate me-1"></i> English fluency</span>
+                        <span><i class="bi bi-laptop me-1"></i> Digital skills</span>
+                        <span><i class="bi bi-briefcase me-1"></i> Professional development</span>
                     </div>
                 </div>
+                <div class="col-lg-4">
+                    <div class="ls-hero__aside">
+                        <h2>Made in Kigali</h2>
+                        <p>Courses built around the skills Rwanda's employers ask for. Every lesson, every level.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
 
-                <!-- Statistics Section -->
-                <!-- Statistics Section -->
-<div class="row text-center mb-5">
-    <div class="col-md-3 mb-3">
-        <div class="card shadow-sm border-0 h-100" style="background-color:#f6fff9;">
-            <div class="card-body">
-                <div class="mb-3">
-                    <i class="bi bi-people-fill text-primary" style="font-size:2rem;"></i>
-                </div>
-                <h3 class="text-primary fw-bold">16.6%</h3>
-                <p class="mb-0">Youth unemployment rate in Rwanda</p>
-            </div>
-        </div>
-    </div>
-    
-    <div class="col-md-3 mb-3">
-        <div class="card shadow-sm border-0 h-100" style="background-color:#f6fff9;">
-            <div class="card-body">
-                <div class="mb-3">
-                    <i class="bi bi-book-fill text-success" style="font-size:2rem;"></i>
-                </div>
-                <h3 class="text-success fw-bold">4%</h3>
-                <p class="mb-0">Teachers meeting fluency standards</p>
-            </div>
-        </div>
-    </div>
-    
-    <div class="col-md-3 mb-3">
-        <div class="card shadow-sm border-0 h-100" style="background-color:#f6fff9;">
-            <div class="card-body">
-                <div class="mb-3">
-                    <i class="bi bi-translate text-warning" style="font-size:2rem;"></i>
-                </div>
-                <h3 class="text-warning fw-bold">0.2%</h3>
-                <p class="mb-0">Rwandans speaking English fluently</p>
-            </div>
-        </div>
-    </div>
-    
-    <div class="col-md-3 mb-3">
-        <div class="card shadow-sm border-0 h-100" style="background-color:#f6fff9;">
-            <div class="card-body">
-                <div class="mb-3">
-                    <i class="bi bi-gender-female text-danger" style="font-size:2rem;"></i>
-                </div>
-                <h3 class="text-danger fw-bold">14.5%</h3>
-                <p class="mb-0">Female unemployment rate</p>
-            </div>
-        </div>
-    </div>
-</div>
+<!-- ============ About ============ -->
+<section id="about" class="ls-section" aria-labelledby="aboutTitle">
+    <div class="container">
+        <span class="ls-eyebrow">About LearningSpot</span>
+        <p id="aboutTitle" class="ls-statement mb-5 ls-reveal" style="max-width: 1100px;">
+            We empower people through accessible, high-quality education, closing the skills gap in
+            <span class="ls-fade">English fluency and digital skills</span> so that everyone can compete in the labour market and grow at work.
+        </p>
 
-
-                <!-- Challenge and Solution -->
-                <div class="row">
-                    <div class="col-lg-6 mb-4">
-                        <div class="h-100 p-4 bg-light rounded">
-                            <h4 class="text-secondary mb-3">The Challenge</h4>
-                            <p class="text-justify">Unemployment remains an alarming issue globally. In Rwanda, it is a particularly pressing concern, with a study conducted in Q1 2024 showing that "approximately one person was unemployed for every eight in the labor force."</p>
-                            <p class="mb-0 text-justify">Gender disparities persist, with females experiencing a higher unemployment rate at 14.5% compared to males at 11.5%. Youth face a notably higher rate of 16.6% compared to adults at 10.3%, and urban areas bear a heavier burden with an unemployment rate of 14% compared to 12.3% in rural areas.</p>
-                        </div>
-                    </div>
-                    <div class="col-lg-6 mb-4">
-                        <div class="h-100 p-4 bg-primary text-white rounded">
-                            <h4 class="mb-3">Our Solution</h4>
-                            <p class="text-justify">This unemployment issue is linked to skill gaps, especially in digital skills and English fluency. This is where LearningSpot steps in, offering essential skills to help everyone compete successfully in the labor market.</p>
-                            <p class="mb-0 text-justify">Beyond tackling unemployment, LearningSpot is committed to supporting you all the way. We know the skills needed to succeed at work, and our training programs are designed to help you excel in your career.</p>
-                        </div>
+        <div class="row g-4 mb-5">
+            <div class="col-lg-6">
+                <div class="ls-card ls-card--dots d-flex flex-column justify-content-end ls-reveal" style="min-height: 380px;">
+                    <p class="fs-5 text-dark mb-4" style="max-width: 520px; line-height: 1.55;">
+                        From digital tools to business English, our courses combine expert teachers, real-world practice and recorded lessons you can follow at your own pace.
+                        For businesspeople and travellers too: learn new languages and connect with partners worldwide, from wherever you are.
+                    </p>
+                    <div class="d-flex flex-wrap gap-2">
+                        <a href="#contact" class="btn btn-primary">Let's talk</a>
+                        <a href="{% url 'organization_programs' %}" class="btn btn-ls-light">Train your team <i class="bi bi-arrow-right ms-1"></i></a>
                     </div>
                 </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="ls-photo h-100 ls-reveal" style="min-height: 380px;">
+                    <img src="{% static 'images/site/learner-laptop.jpg' %}" alt="A young man studying on his laptop" loading="lazy" style="object-position: center 30%;">
+                    <div class="ls-player" aria-hidden="true">
+                        <span class="ls-player__btn"><i class="bi bi-play-fill"></i></span>
+                        <span>Lesson 3 · Presentations at work</span>
+                        <span class="ls-player__bar"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
 
-                <!-- Additional Info -->
-                <div class="text-center mt-4">
-                    <p class="lead text-justify">For businesspeople and travelers, LearningSpot has you covered as well. You can learn new languages and master digital tools, connecting with loved ones and partners worldwide, all from the comfort of where you are.</p>
+        <!-- The challenge, in numbers -->
+        <div class="ls-stats ls-reveal" role="list">
+            <div class="ls-stat" role="listitem"><strong>16.6%</strong><span>Youth unemployment rate in Rwanda</span></div>
+            <div class="ls-stat" role="listitem"><strong>14.5%</strong><span>Female unemployment rate</span></div>
+            <div class="ls-stat" role="listitem"><strong>4%</strong><span>Teachers meeting English fluency standards</span></div>
+            <div class="ls-stat" role="listitem"><strong>0.2%</strong><span>Rwandans speaking English fluently</span></div>
+        </div>
+
+        <div class="row g-4 mt-4">
+            <div class="col-lg-6">
+                <h3 class="h5 fw-semibold">The challenge</h3>
+                <p class="ls-muted mb-0">Unemployment is a pressing concern in Rwanda: a Q1 2024 study found roughly one person unemployed for every eight in the labour force. Women (14.5% vs 11.5% for men), young people (16.6% vs 10.3% for adults) and urban areas (14% vs 12.3% rural) are hit hardest.</p>
+            </div>
+            <div class="col-lg-6">
+                <h3 class="h5 fw-semibold">Our answer</h3>
+                <p class="ls-muted mb-0">Much of this gap comes down to skills, especially digital skills and English fluency. LearningSpot teaches exactly those, and supports you all the way: we know what it takes to succeed at work, and our programs are designed to help you excel in your career.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ============ What you can learn ============ -->
+<section class="ls-section pt-0" aria-labelledby="learnTitle">
+    <div class="container">
+        <div class="ls-section-head">
+            <h2 id="learnTitle" class="ls-h3 mb-0" style="max-width: 520px;">Learn the skills that shape the modern workplace.</h2>
+            <p class="ls-muted mb-0" style="max-width: 440px;">Move beyond the basics with practical courses, real-world exercises and teachers who know what employers in Rwanda expect.</p>
+            <a href="{% url 'course_list' %}" class="btn btn-ls-dark">View all courses</a>
+        </div>
+        <ul class="ls-disciplines" data-ls-rotate aria-label="Courses">
+            {% for title in discipline_titles %}
+                <li><a href="{% url 'course_list' %}">{{ title }}</a></li>
+            {% endfor %}
+        </ul>
+    </div>
+</section>
+
+<!-- ============ Courses ============ -->
+<section id="courses" class="ls-section ls-section--surface" aria-labelledby="coursesTitle">
+    <div class="container">
+        <div class="ls-section-head">
+            <div>
+                <span class="ls-eyebrow">Courses</span>
+                <h2 id="coursesTitle" class="ls-h2 mb-0" style="max-width: 640px;">Grow with courses led by expert teachers, or learn at your own pace.</h2>
+            </div>
+            <div class="text-lg-end">
+                <p class="ls-lead mb-3">Teacher-led classes matched to your level, and pre-recorded courses you can start today.</p>
+                <a href="{% url 'course_list' %}" class="btn btn-ls-dark">Browse the catalogue</a>
+            </div>
+        </div>
+
+        {% if featured_courses %}
+        <div class="d-flex flex-wrap gap-3 justify-content-between align-items-center mb-4" data-ls-filter="#homeCourses" data-empty="#homeCoursesEmpty">
+            <div class="ls-chips" role="group" aria-label="Filter courses">
+                <button type="button" class="ls-chip is-active" data-filter="all" aria-pressed="true">All</button>
+                <button type="button" class="ls-chip" data-filter="self-paced" aria-pressed="false">Self-paced</button>
+                <button type="button" class="ls-chip" data-filter="teacher" aria-pressed="false">With a teacher</button>
+                <button type="button" class="ls-chip" data-filter="free" aria-pressed="false">Free</button>
+            </div>
+            <label class="ls-search mb-0">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <input type="search" class="form-control" placeholder="Search courses…" aria-label="Search courses">
+            </label>
+        </div>
+        <div class="row g-4" id="homeCourses">
+            {% for course in featured_courses %}
+            <div class="col-md-6 col-lg-4" data-kind="{{ course.kinds }}" data-title="{{ course.title|lower }}">
+                <a href="{% url 'course_detail' course.slug %}" class="ls-course {% cycle '' 'ls-course--b' 'ls-course--c' %}">
+                    <div class="ls-course__media">
+                        <img src="{% static course.photo %}" alt="" loading="lazy">
+                        {% if course.is_free %}<span class="ls-course__tag ls-course__tag--free">Free</span>
+                        {% elif course.is_self_paced %}<span class="ls-course__tag"><i class="bi bi-play-circle me-1"></i>Self-paced</span>
+                        {% else %}<span class="ls-course__tag"><i class="bi bi-person-video3 me-1"></i>With a teacher</span>{% endif %}
+                    </div>
+                    <h3>{{ course.title }}</h3>
+                    <p>{{ course.description|truncatewords:22 }}</p>
+                    <div class="ls-course__foot">
+                        <span class="ls-price">
+                            {% if course.is_free %}Free
+                            {% elif course.charge_registration_fee and course.placement_test_price %}RWF {{ course.placement_test_price|floatformat:0 }}{% if course.is_self_paced %} · one-time{% endif %}
+                            {% elif course.charge_monthly_fee %}Monthly plan
+                            {% else %}Enroll today{% endif %}
+                        </span>
+                        <span class="btn btn-ls-light btn-sm">View course <i class="bi bi-arrow-right ms-1"></i></span>
+                    </div>
+                </a>
+            </div>
+            {% endfor %}
+        </div>
+        <p id="homeCoursesEmpty" class="text-center ls-muted py-4" hidden>No course matches. <a href="{% url 'course_list' %}">See the full catalogue</a>.</p>
+        {% else %}
+        <div class="ls-card text-center py-5">
+            <p class="ls-lead mb-3">New courses are on their way.</p>
+            <a href="#newsletter" class="btn btn-primary">Get notified</a>
+        </div>
+        {% endif %}
+    </div>
+</section>
+
+<!-- ============ Why LearningSpot ============ -->
+<section class="ls-section" aria-labelledby="whyTitle">
+    <div class="container">
+        <div class="row g-5">
+            <div class="col-lg-6">
+                <div class="position-sticky" style="top: calc(var(--ls-header-h) + 24px);">
+                    <span class="ls-eyebrow">Why LearningSpot</span>
+                    <h2 id="whyTitle" class="ls-h2 mb-4">Why learners and employers choose LearningSpot.</h2>
+                    <p class="ls-lead mb-4">We combine expert teaching, practical content and close follow-up to deliver learning that is personal, flexible and built for the Rwandan job market.</p>
+                    <div class="ls-photo d-none d-lg-block" style="height: 300px;">
+                        <img src="{% static 'images/site/library-study.jpg' %}" alt="A student reading and taking notes in a library" loading="lazy">
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="d-grid gap-4">
+                    <div class="ls-card ls-reveal">
+                        <span class="ls-icon"><i class="bi bi-bar-chart-steps"></i></span>
+                        <h3 class="ls-h3 mb-2">Learning at your level</h3>
+                        <p class="ls-muted mb-0">A placement test finds your level, so you never waste time on what you already know, or struggle with what comes too soon.</p>
+                    </div>
+                    <div class="ls-card ls-reveal">
+                        <span class="ls-icon"><i class="bi bi-person-video3"></i></span>
+                        <h3 class="ls-h3 mb-2">Expert teachers who follow you</h3>
+                        <p class="ls-muted mb-0">Your teacher schedules classes around your time, gives feedback on your assignments and tracks your progress.</p>
+                    </div>
+                    <div class="ls-card ls-reveal">
+                        <span class="ls-icon"><i class="bi bi-collection-play"></i></span>
+                        <h3 class="ls-h3 mb-2">Self-paced courses, anytime</h3>
+                        <p class="ls-muted mb-0">Videos, audio, readings, documents and presentations you can follow on your phone or laptop, with your progress saved as you go.</p>
+                    </div>
+                    <div class="ls-card ls-reveal">
+                        <span class="ls-icon"><i class="bi bi-buildings"></i></span>
+                        <h3 class="ls-h3 mb-2">Programs for organizations</h3>
+                        <p class="ls-muted mb-0">Upskill your whole team with a training program, seats per employee and a clear training period, all followed by our staff.</p>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
-</div>
+</section>
 
-<!-- How It Works Section -->
-<div id="how-it-works" class="row mt-5">
-    <div class="col-12 text-center">
-        <h2 class="mb-4">How It Works</h2>
+<!-- ============ How it works ============ -->
+<section id="how-it-works" class="ls-section ls-section--tight pt-0" aria-labelledby="howTitle">
+    <div class="container">
+        <div class="ls-section-head">
+            <h2 id="howTitle" class="ls-h2 mb-0">How it works</h2>
+            <p class="ls-lead">Three steps from sign-up to your first lesson.</p>
+        </div>
+        <div class="row g-4">
+            <div class="col-md-4"><div class="ls-step"><span class="ls-step__num">01</span><h3>Sign up and choose a course</h3><p>Create your free account and pick the course that matches your goals.</p></div></div>
+            <div class="col-md-4"><div class="ls-step"><span class="ls-step__num">02</span><h3>Find your level</h3><p>Take a short placement test when your course has one, or jump straight into self-paced lessons.</p></div></div>
+            <div class="col-md-4"><div class="ls-step"><span class="ls-step__num">03</span><h3>Start learning</h3><p>Join classes with your teacher or follow recorded lessons, and track your progress as you go.</p></div></div>
+        </div>
     </div>
-</div>
+</section>
 
-<div class="row mb-5">
-    <div class="col-md-4 mb-4">
-        <div class="card h-100 shadow-sm">
-            <div class="card-body text-center">
-                <div class="mb-3">
-                    <span class="display-3 text-primary">1</span>
-                </div>
-                <h5 class="card-title">Sign Up & Choose Courses</h5>
-                <p class="card-text text-justify">Create an account and select the courses you're interested in taking.</p>
-            </div>
+<!-- ============ Individuals / Organizations ============ -->
+<section class="ls-section pt-4" aria-labelledby="plansTitle">
+    <div class="container">
+        <div class="text-center mx-auto mb-5" style="max-width: 720px;">
+            <h2 id="plansTitle" class="ls-h2 mb-3">Learning for individuals and organizations.</h2>
+            <p class="ls-lead mb-0">Whether you are growing your own career or your whole team's, there is a LearningSpot path for you.</p>
         </div>
-    </div>
-    <div class="col-md-4 mb-4">
-        <div class="card h-100 shadow-sm">
-            <div class="card-body text-center">
-                <div class="mb-3">
-                    <span class="display-3 text-primary">2</span>
-                </div>
-                <h5 class="card-title">Take Placement Test</h5>
-                <p class="card-text text-justify">Complete a placement test to determine your proficiency level.</p>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-4 mb-4">
-        <div class="card h-100 shadow-sm">
-            <div class="card-body text-center">
-                <div class="mb-3">
-                    <span class="display-3 text-primary">3</span>
-                </div>
-                <h5 class="card-title">Start Learning</h5>
-                <p class="card-text text-justify">Get matched with a teacher and begin your personalized learning journey.</p>
-            </div>
-        </div>
-    </div>
-</div>  
-
-<!-- Testimonials Section -->
-<div id="testimonials" class="row mt-5 mb-5">
-    <div class="col-12">
-        <div class="text-center mb-5">
-            <h2 class="display-4 fw-bold">What Our Students Say</h2>
-            <p class="lead text-muted text-center">Hear from learners who have transformed their careers with LearningSpot</p>
-            <div class="mx-auto" style="width: 60px; height: 4px; background-color: var(--primary-color);"></div>
-        </div>
-        
-        <div class="row">
-            <div class="col-lg-4 col-md-6 mb-4">
-                <div class="card h-100 shadow-sm border-0">
-                    <div class="card-body p-4">
-                        <div class="text-center mb-3">
-                            <div class="bg-primary rounded-circle d-inline-flex align-items-center justify-content-center" style="width: 80px; height: 80px;">
-                                <i class="bi bi-person text-white" style="font-size: 2rem;"></i>
-                            </div>
-                        </div>
-                        <div class="text-center mb-3">
-                            <div class="text-warning">
-                                <i class="bi bi-star-fill"></i>
-                                <i class="bi bi-star-fill"></i>
-                                <i class="bi bi-star-fill"></i>
-                                <i class="bi bi-star-fill"></i>
-                                <i class="bi bi-star-fill"></i>
-                            </div>
-                        </div>
-                        <blockquote class="blockquote text-center">
-                            <p class="mb-3 text-justify">"LearningSpot transformed my career! The digital skills course helped me land a job in tech. The instructors are amazing and the platform is so easy to use."</p>
-                            <footer class="blockquote-footer">
-                                <strong>Sarah Uwimana</strong>
-                                <cite title="Job Title">Software Developer</cite>
-                            </footer>
-                        </blockquote>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="col-lg-4 col-md-6 mb-4">
-                <div class="card h-100 shadow-sm border-0">
-                    <div class="card-body p-4">
-                        <div class="text-center mb-3">
-                            <div class="bg-primary rounded-circle d-inline-flex align-items-center justify-content-center" style="width: 80px; height: 80px;">
-                                <i class="bi bi-person text-white" style="font-size: 2rem;"></i>
-                            </div>
-                        </div>
-                        <div class="text-center mb-3">
-                            <div class="text-warning">
-                                <i class="bi bi-star-fill"></i>
-                                <i class="bi bi-star-fill"></i>
-                                <i class="bi bi-star-fill"></i>
-                                <i class="bi bi-star-fill"></i>
-                                <i class="bi bi-star-fill"></i>
-                            </div>
-                        </div>
-                        <blockquote class="blockquote text-center">
-                            <p class="mb-3 text-justify">"The English course at LearningSpot gave me confidence to communicate in international business. Now I can connect with clients worldwide!"</p>
-                            <footer class="blockquote-footer">
-                                <strong>Claude Nzeyimana</strong>
-                                <cite title="Job Title">Business Manager</cite>
-                            </footer>
-                        </blockquote>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="col-lg-4 col-md-6 mb-4">
-                <div class="card h-100 shadow-sm border-0">
-                    <div class="card-body p-4">
-                        <div class="text-center mb-3">
-                            <div class="bg-primary rounded-circle d-inline-flex align-items-center justify-content-center" style="width: 80px; height: 80px;">
-                                <i class="bi bi-person text-white" style="font-size: 2rem;"></i>
-                            </div>
-                        </div>
-                        <div class="text-center mb-3">
-                            <div class="text-warning">
-                                <i class="bi bi-star-fill"></i>
-                                <i class="bi bi-star-fill"></i>
-                                <i class="bi bi-star-fill"></i>
-                                <i class="bi bi-star-fill"></i>
-                                <i class="bi bi-star-fill"></i>
-                            </div>
-                        </div>
-                        <blockquote class="blockquote text-center">
-                            <p class="mb-3 text-justify">"As a young entrepreneur, LearningSpot's courses helped me develop both technical and language skills. The flexible learning schedule fits perfectly with my business."</p>
-                            <footer class="blockquote-footer">
-                                <strong>Grace Mukamana</strong>
-                                <cite title="Job Title">Entrepreneur</cite>
-                            </footer>
-                        </blockquote>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="col-lg-4 col-md-6 mb-4">
-                <div class="card h-100 shadow-sm border-0">
-                    <div class="card-body p-4">
-                        <div class="text-center mb-3">
-                            <div class="bg-primary rounded-circle d-inline-flex align-items-center justify-content-center" style="width: 80px; height: 80px;">
-                                <i class="bi bi-person text-white" style="font-size: 2rem;"></i>
-                            </div>
-                        </div>
-                        <div class="text-center mb-3">
-                            <div class="text-warning">
-                                <i class="bi bi-star-fill"></i>
-                                <i class="bi bi-star-fill"></i>
-                                <i class="bi bi-star-fill"></i>
-                                <i class="bi bi-star-fill"></i>
-                                <i class="bi bi-star-fill"></i>
-                            </div>
-                        </div>
-                        <blockquote class="blockquote text-center">
-                            <p class="mb-3 text-justify">"The personalized approach and expert teachers made all the difference. I went from basic to advanced level in just 6 months!"</p>
-                            <footer class="blockquote-footer">
-                                <strong>Patrick Habimana</strong>
-                                <cite title="Job Title">Marketing Specialist</cite>
-                            </footer>
-                        </blockquote>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="col-lg-4 col-md-6 mb-4">
-                <div class="card h-100 shadow-sm border-0">
-                    <div class="card-body p-4">
-                        <div class="text-center mb-3">
-                            <div class="bg-primary rounded-circle d-inline-flex align-items-center justify-content-center" style="width: 80px; height: 80px;">
-                                <i class="bi bi-person text-white" style="font-size: 2rem;"></i>
-                            </div>
-                        </div>
-                        <div class="text-center mb-3">
-                            <div class="text-warning">
-                                <i class="bi bi-star-fill"></i>
-                                <i class="bi bi-star-fill"></i>
-                                <i class="bi bi-star-fill"></i>
-                                <i class="bi bi-star-fill"></i>
-                                <i class="bi bi-star-fill"></i>
-                            </div>
-                        </div>
-                        <blockquote class="blockquote text-center">
-                            <p class="mb-3 text-justify">"LearningSpot helped me bridge the skills gap I faced as a fresh graduate. The practical approach and real-world projects prepared me for the job market."</p>
-                            <footer class="blockquote-footer">
-                                <strong>Aline Uwimana</strong>
-                                <cite title="Job Title">Data Analyst</cite>
-                            </footer>
-                        </blockquote>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="col-lg-4 col-md-6 mb-4">
-                <div class="card h-100 shadow-sm border-0">
-                    <div class="card-body p-4">
-                        <div class="text-center mb-3">
-                            <div class="bg-primary rounded-circle d-inline-flex align-items-center justify-content-center" style="width: 80px; height: 80px;">
-                                <i class="bi bi-person text-white" style="font-size: 2rem;"></i>
-                            </div>
-                        </div>
-                        <div class="text-center mb-3">
-                            <div class="text-warning">
-                                <i class="bi bi-star-fill"></i>
-                                <i class="bi bi-star-fill"></i>
-                                <i class="bi bi-star-fill"></i>
-                                <i class="bi bi-star-fill"></i>
-                                <i class="bi bi-star-fill"></i>
-                            </div>
-                        </div>
-                        <blockquote class="blockquote text-center">
-                            <p class="mb-3 text-justify">"The platform's flexibility allowed me to learn while working full-time. Now I'm leading digital transformation projects at my company!"</p>
-                            <footer class="blockquote-footer">
-                                <strong>Emmanuel Ndayisaba</strong>
-                                <cite title="Job Title">IT Project Manager</cite>
-                            </footer>
-                        </blockquote>
-                    </div>
-                </div>
-            </div>
-        </div>
-        
-        <!-- Call to Action within Testimonials -->
-        <div class="text-center mt-5">
-            <div class="bg-light p-5 rounded">
-                <h3 class="mb-3">Join Thousands of Successful Learners</h3>
-                <p class="lead mb-4 text-center">Start your journey today and become our next success story</p>
+        <div class="ls-plans">
+            <div class="ls-plan ls-plan--dark">
+                <h3>For individuals</h3>
+                <p class="mb-0">For students, job seekers and professionals who want to grow their skills and their career.</p>
+                <hr>
+                <ul>
+                    <li><i class="bi bi-check2"></i> Teacher-led and self-paced courses</li>
+                    <li><i class="bi bi-check2"></i> Placement test to start at the right level</li>
+                    <li><i class="bi bi-check2"></i> Classes scheduled around your time</li>
+                    <li><i class="bi bi-check2"></i> Free courses and simple payment for paid ones</li>
+                    <li><i class="bi bi-check2"></i> Progress tracking on your dashboard</li>
+                </ul>
                 {% if user.is_authenticated %}
-                    <a href="{% url 'course_list' %}" class="btn btn-primary btn-lg">Explore Courses</a>
+                    <a href="{% url 'course_list' %}" class="btn btn-primary btn-lg">Choose a course</a>
                 {% else %}
-                    <a href="{% url 'signup' %}" class="btn btn-primary btn-lg me-3">Get Started</a>
-                    <a href="{% url 'course_list' %}" class="btn btn-outline-primary btn-lg">View Courses</a>
+                    <a href="{% url 'signup' %}" class="btn btn-primary btn-lg">Create your account</a>
                 {% endif %}
             </div>
+            <div class="ls-plan">
+                <h3>For organizations</h3>
+                <p class="ls-muted mb-0">For companies, NGOs and institutions that want to upskill their staff in English, digital and professional skills.</p>
+                <hr>
+                <ul>
+                    <li><i class="bi bi-check2"></i> Training programs priced per employee</li>
+                    <li><i class="bi bi-check2"></i> One training period for the whole team, or per person</li>
+                    <li><i class="bi bi-check2"></i> Dedicated teachers assigned per course</li>
+                    <li><i class="bi bi-check2"></i> Progress followed by our team</li>
+                    <li><i class="bi bi-check2"></i> One contact for enrollment and invoicing</li>
+                </ul>
+                <a href="{% url 'organization_programs' %}" class="btn btn-ls-dark btn-lg">Request a program</a>
+            </div>
         </div>
     </div>
-</div>
+</section>
 
-<!-- Contact Us Section -->
-<div id="contact" class="row mt-5 mb-5">
-    <div class="col-12">
-        <div class="card shadow-lg border-0">
-            <div class="card-body p-5">
-                <div class="text-center mb-5">
-                    <h2 class="display-4 fw-bold text-primary">Contact Us</h2>
-                    <p class="lead text-muted text-justify">Get in touch with us - we'd love to hear from you!</p>
-                    <div class="mx-auto" style="width: 60px; height: 4px; background-color: var(--primary-color);"></div>
+<!-- ============ Testimonials ============ -->
+<section id="testimonials" class="ls-section pt-4" aria-labelledby="quotesTitle" data-ls-scroller>
+    <div class="container">
+        <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-5">
+            <div>
+                <span class="ls-eyebrow">Testimonials</span>
+                <h2 id="quotesTitle" class="ls-h2 mb-0" style="max-width: 760px;">Learners who transformed their careers with LearningSpot.</h2>
+            </div>
+            <div class="ls-arrows">
+                <button type="button" data-dir="-1" aria-label="Previous testimonials"><i class="bi bi-arrow-left"></i></button>
+                <button type="button" data-dir="1" aria-label="Next testimonials"><i class="bi bi-arrow-right"></i></button>
+            </div>
+        </div>
+        <div class="ls-quotes" tabindex="0" aria-label="Testimonials, scroll sideways">
+            <figure class="ls-quote"><blockquote>LearningSpot transformed my career! The digital skills course helped me land a job in tech. The instructors are amazing and the platform is so easy to use.</blockquote>
+                <figcaption class="ls-quote__who"><span class="ls-quote__initials">SU</span><span><strong>Sarah Uwimana</strong><span>Software Developer</span></span></figcaption></figure>
+            <figure class="ls-quote"><blockquote>The English course gave me the confidence to communicate in international business. Now I can connect with clients worldwide!</blockquote>
+                <figcaption class="ls-quote__who"><span class="ls-quote__initials">CN</span><span><strong>Claude Nzeyimana</strong><span>Business Manager</span></span></figcaption></figure>
+            <figure class="ls-quote"><blockquote>As a young entrepreneur, the courses helped me develop both technical and language skills. The flexible schedule fits perfectly with my business.</blockquote>
+                <figcaption class="ls-quote__who"><span class="ls-quote__initials">GM</span><span><strong>Grace Mukamana</strong><span>Entrepreneur</span></span></figcaption></figure>
+            <figure class="ls-quote"><blockquote>The personalised approach and expert teachers made all the difference. I went from basic to advanced level in just six months!</blockquote>
+                <figcaption class="ls-quote__who"><span class="ls-quote__initials">PH</span><span><strong>Patrick Habimana</strong><span>Marketing Specialist</span></span></figcaption></figure>
+            <figure class="ls-quote"><blockquote>LearningSpot helped me bridge the skills gap I faced as a fresh graduate. The practical approach and real-world projects prepared me for the job market.</blockquote>
+                <figcaption class="ls-quote__who"><span class="ls-quote__initials">AU</span><span><strong>Aline Uwimana</strong><span>Data Analyst</span></span></figcaption></figure>
+            <figure class="ls-quote"><blockquote>The flexibility allowed me to learn while working full-time. Now I'm leading digital transformation projects at my company!</blockquote>
+                <figcaption class="ls-quote__who"><span class="ls-quote__initials">EN</span><span><strong>Emmanuel Ndayisaba</strong><span>IT Project Manager</span></span></figcaption></figure>
+        </div>
+    </div>
+</section>
+
+<!-- ============ FAQ ============ -->
+<section id="faq" class="ls-section ls-section--surface" aria-labelledby="faqTitle">
+    <div class="container">
+        <div class="row g-5">
+            <div class="col-lg-5 d-flex flex-column">
+                <h2 id="faqTitle" class="ls-h2 mb-4">Frequently asked questions</h2>
+                <div class="mt-lg-auto">
+                    <p class="ls-lead mb-4">Everything you need to know about our courses, payments and programs for organizations. Still have a question?</p>
+                    <a href="#contact" class="btn btn-ls-dark">Contact us</a>
                 </div>
-                
-                <div class="row">
-                    <!-- Contact Information -->
-                    <div class="col-lg-6 mb-4">
-                        <h4 class="mb-4">Get In Touch</h4>
-                        <p class="mb-4 text-justify">Have questions about our courses or need help getting started? We're here to help you on your learning journey.</p>
-                        
-                        <div class="row mb-4">
-                            <div class="col-md-6 mb-3">
-                                <div class="d-flex align-items-center">
-                                    <div class="bg-primary rounded-circle d-flex align-items-center justify-content-center me-3" style="width: 50px; height: 50px;">
-                                        <i class="bi bi-geo-alt text-white"></i>
-                                    </div>
-                                    <div>
-                                        <h6 class="mb-1">Address</h6>
-                                        <p class="mb-0 text-muted">Kigali, Rwanda</p>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <div class="d-flex align-items-center">
-                                    <div class="bg-primary rounded-circle d-flex align-items-center justify-content-center me-3" style="width: 50px; height: 50px;">
-                                        <i class="bi bi-telephone text-white"></i>
-                                    </div>
-                                    <div>
-                                        <h6 class="mb-1">Phone</h6>
-                                        <p class="mb-0 text-muted">+250 796 954 367</p>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <div class="d-flex align-items-center">
-                                    <div class="bg-primary rounded-circle d-flex align-items-center justify-content-center me-3" style="width: 50px; height: 50px;">
-                                        <i class="bi bi-envelope text-white"></i>
-                                    </div>
-                                    <div>
-                                        <h6 class="mb-1">Email</h6>
-                                        <p class="mb-0 text-muted">learningspotltd@gmail.com</p>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <div class="d-flex align-items-center">
-                                    <div class="bg-primary rounded-circle d-flex align-items-center justify-content-center me-3" style="width: 50px; height: 50px;">
-                                        <i class="bi bi-clock text-white"></i>
-                                    </div>
-                                    <div>
-                                        <h6 class="mb-1">Business Hours</h6>
-                                        <p class="mb-0 text-muted">Mon - Fri: 8AM - 6PM</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <!-- Social Media Links -->
-                        <div class="mt-4">
-                            <h6 class="mb-3">Follow Us</h6>
-                            <div class="d-flex gap-2">
-                                    <a target="_blank" href="https://www.facebook.com/profile.php?id=61572888276321" class="social-link">
-                                        <i class="bi bi-facebook"></i>
-                                    </a>
-                                    <a target="_blank" href="https://x.com/learningspotlt" class="social-link">
-                                        <i class="bi bi-twitter"></i>
-                                    </a>
-                                    <a target="_blank" href="https://www.instagram.com/learningspotltd/" class="social-link">
-                                        <i class="bi bi-instagram"></i>
-                                    </a>
-                                    <a target="_blank" href="https://www.linkedin.com/company/learningspot/" class="social-link">
-                                        <i class="bi bi-linkedin"></i>
-                                    </a>
-                                    <a target="_blank" href="https://www.youtube.com/@LearningSpot-ltd" class="social-link">
-                                        <i class="bi bi-youtube"></i>
-                                    </a>
-                                </div>
-                        </div>
+            </div>
+            <div class="col-lg-7">
+                <div class="accordion ls-faq" id="faqList">
+                    <div class="accordion-item">
+                        <h3 class="accordion-header"><button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#faq1" aria-expanded="true" aria-controls="faq1">How do I start a course?</button></h3>
+                        <div id="faq1" class="accordion-collapse collapse show" data-bs-parent="#faqList"><div class="accordion-body">Create a free account, open the course you like and click <em>Enroll</em>. Free courses open straight away. For paid courses, you follow the payment instructions shown on the enrollment page, upload your proof of payment, and our team confirms it.</div></div>
                     </div>
-                    
-                    <!-- Contact Form -->
-                    <div class="col-lg-6">
-                        <div class="bg-light p-4 rounded">
-                            <h4 class="mb-4">Send Us a Message</h4>
-                            <form method="post" action="#" id="contactForm">
-                                {% csrf_token %}
-                                <div class="row">
-                                    <div class="col-md-6 mb-3">
-                                        <label for="firstName" class="form-label">First Name *</label>
-                                        <input type="text" class="form-control" id="firstName" name="first_name" required>
-                                    </div>
-                                    <div class="col-md-6 mb-3">
-                                        <label for="lastName" class="form-label">Last Name *</label>
-                                        <input type="text" class="form-control" id="lastName" name="last_name" required>
-                                    </div>
-                                </div>
-                                <div class="mb-3">
-                                    <label for="email" class="form-label">Email Address *</label>
-                                    <input type="email" class="form-control" id="email" name="email" required>
-                                </div>
-                                <div class="mb-3">
-                                    <label for="phone" class="form-label">Phone Number</label>
-                                    <input type="tel" class="form-control" id="phone" name="phone">
-                                </div>
-                                <div class="mb-3">
-                                    <label for="subject" class="form-label">Subject *</label>
-                                    <select class="form-select" id="subject" name="subject" required>
-                                        <option value="">Select a subject</option>
-                                        <option value="course_inquiry">Course Inquiry</option>
-                                        <option value="enrollment">Enrollment Support</option>
-                                        <option value="technical_support">Technical Support</option>
-                                        <option value="partnership">Partnership Opportunities</option>
-                                        <option value="feedback">Feedback</option>
-                                        <option value="other">Other</option>
-                                    </select>
-                                </div>
-                                <div class="mb-3">
-                                    <label for="message" class="form-label">Message *</label>
-                                    <textarea class="form-control" id="message" name="message" rows="5" placeholder="Tell us how we can help you..." required></textarea>
-                                </div>
-                                <div class="form-check mb-3">
-                                    <input class="form-check-input" type="checkbox" id="consent" name="consent" required>
-                                    <label class="form-check-label text-justify" for="consent">
-                                        I agree to be contacted by LearningSpot regarding my inquiry *
-                                    </label>
-                                </div>
-                                <button type="submit" class="btn btn-primary w-100">
-                                    <i class="bi bi-send me-2"></i>Send Message
-                                </button>
-                            </form>
-                        </div>
+                    <div class="accordion-item">
+                        <h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq2" aria-expanded="false" aria-controls="faq2">What is the difference between teacher-led and self-paced courses?</button></h3>
+                        <div id="faq2" class="accordion-collapse collapse" data-bs-parent="#faqList"><div class="accordion-body">In teacher-led courses, a LearningSpot teacher is assigned to you, schedules your classes and follows your assignments and quizzes. Self-paced courses are fully recorded: videos, audio, readings, documents and presentations you can follow whenever you want, with your progress saved.</div></div>
+                    </div>
+                    <div class="accordion-item">
+                        <h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq3" aria-expanded="false" aria-controls="faq3">Do I have to take a placement test?</button></h3>
+                        <div id="faq3" class="accordion-collapse collapse" data-bs-parent="#faqList"><div class="accordion-body">Only for courses that have levels. The test places you at the right level so your classes match what you already know. Self-paced courses start right away, with no test.</div></div>
+                    </div>
+                    <div class="accordion-item">
+                        <h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq4" aria-expanded="false" aria-controls="faq4">Is there a time limit on self-paced courses?</button></h3>
+                        <div id="faq4" class="accordion-collapse collapse" data-bs-parent="#faqList"><div class="accordion-body">Some self-paced courses give you a set number of days to finish, to keep you motivated. The course page shows it before you enroll. Finish every lesson in time and the course stays yours forever; if time runs out, you can renew and continue where you stopped.</div></div>
+                    </div>
+                    <div class="accordion-item">
+                        <h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq5" aria-expanded="false" aria-controls="faq5">Can I learn on my phone?</button></h3>
+                        <div id="faq5" class="accordion-collapse collapse" data-bs-parent="#faqList"><div class="accordion-body">Yes. LearningSpot works in any modern browser, on your phone, tablet or computer.</div></div>
+                    </div>
+                    <div class="accordion-item">
+                        <h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq6" aria-expanded="false" aria-controls="faq6">Do you offer training for companies and institutions?</button></h3>
+                        <div id="faq6" class="accordion-collapse collapse" data-bs-parent="#faqList"><div class="accordion-body">Yes. Our programs for organizations are priced per employee, with a training period for the whole team or per person and a teacher assigned for each course. <a href="{% url 'organization_programs' %}">See the programs and send a request</a>.</div></div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
-</div>
+</section>
 
+<!-- ============ News ============ -->
+{% latest_news %}
+
+<!-- ============ Partners ============ -->
+{% partners_section %}
+
+<!-- ============ Contact ============ -->
+<section id="contact" class="ls-section ls-section--surface" aria-labelledby="contactTitle">
+    <div class="container">
+        <div class="row g-5">
+            <div class="col-lg-5">
+                <span class="ls-eyebrow">Contact</span>
+                <h2 id="contactTitle" class="ls-h2 mb-3">Let's talk about your learning goals.</h2>
+                <p class="ls-lead mb-4">Questions about a course, enrollment or a program for your team? We're here to help.</p>
+                <ul class="ls-contact-list">
+                    <li><i class="bi bi-telephone"></i><div><small>Phone</small><a href="tel:+250796954367">+250 796 954 367</a></div></li>
+                    <li><i class="bi bi-envelope"></i><div><small>Email</small><a href="mailto:learningspotltd@gmail.com">learningspotltd@gmail.com</a></div></li>
+                    <li><i class="bi bi-geo-alt"></i><div><small>Office</small><span>Kigali, Rwanda</span></div></li>
+                    <li><i class="bi bi-clock"></i><div><small>Business hours</small><span>Mon–Fri, 8AM–6PM</span></div></li>
+                </ul>
+                <div class="ls-photo d-none d-lg-block" style="height: 200px;">
+                    <img src="{% static 'images/site/kigali-skyline.jpg' %}" alt="The Kigali skyline at sunset" loading="lazy">
+                </div>
+            </div>
+            <div class="col-lg-7">
+                <div class="ls-card p-4 p-md-5">
+                    <h3 class="h4 fw-semibold mb-4">Send us a message</h3>
+                    <form method="post" action="{% url 'home' %}#contact" id="contactForm" class="ls-form">
+                        {% csrf_token %}
+                        <div class="row g-3">
+                            <div class="col-md-6"><label for="firstName" class="form-label">First name *</label><input type="text" class="form-control" id="firstName" name="first_name" autocomplete="given-name" required value="{{ request.POST.first_name }}"></div>
+                            <div class="col-md-6"><label for="lastName" class="form-label">Last name *</label><input type="text" class="form-control" id="lastName" name="last_name" autocomplete="family-name" required value="{{ request.POST.last_name }}"></div>
+                            <div class="col-md-6"><label for="email" class="form-label">Email *</label><input type="email" class="form-control" id="email" name="email" autocomplete="email" required value="{{ request.POST.email }}"></div>
+                            <div class="col-md-6"><label for="phone" class="form-label">Phone</label><input type="tel" class="form-control" id="phone" name="phone" autocomplete="tel" value="{{ request.POST.phone }}"></div>
+                            <div class="col-12">
+                                <label for="subject" class="form-label">Subject *</label>
+                                <select class="form-select" id="subject" name="subject" required>
+                                    <option value="">Select a subject</option>
+                                    <option value="course_inquiry">Course inquiry</option>
+                                    <option value="enrollment">Enrollment support</option>
+                                    <option value="technical_support">Technical support</option>
+                                    <option value="partnership">Partnership opportunities</option>
+                                    <option value="feedback">Feedback</option>
+                                    <option value="other">Other</option>
+                                </select>
+                            </div>
+                            <div class="col-12"><label for="message" class="form-label">Message *</label><textarea class="form-control" id="message" name="message" rows="5" placeholder="Tell us how we can help…" required>{{ request.POST.message }}</textarea></div>
+                            <div class="col-12">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="consent" name="consent" required>
+                                    <label class="form-check-label small" for="consent">I agree to be contacted by LearningSpot about my inquiry *</label>
+                                </div>
+                                {% human_check %}
+                            </div>
+                            <div class="col-12"><button type="submit" class="btn btn-ls-dark btn-lg w-100">Send message <i class="bi bi-arrow-right ms-1"></i></button></div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+</main>
 {% endblock %}

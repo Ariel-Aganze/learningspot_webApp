@@ -1,23 +1,29 @@
 {% extends 'base.html' %}
 {% load crispy_forms_tags %}
 
-{% block title %}Create Quiz - E-Learning Platform{% endblock %}
+{% block title %}Create a quiz · LearningSpot{% endblock %}
 
 {% block content %}
-<div class="container py-5">
-    <div class="row justify-content-center">
-        <div class="col-md-8">
+<div class="ls-ph">
+    <div>
+        <h1>Create a quiz</h1>
+        <p>Set the course, time limit and pass mark. You add the questions next.</p>
+    </div>
+    <div class="ls-ph__actions"><a href="{% url 'quiz_list' %}" class="btn btn-outline-secondary">All quizzes</a></div>
+</div>
+
+<div class="ls-plain">
+    <div class="ls-narrow">
+        <div>
             <div class="card shadow">
-                <div class="card-header bg-white">
-                    <h2 class="mb-0">Create New Quiz</h2>
-                </div>
+                
                 <div class="card-body">
                     <form method="post">
                         {% csrf_token %}
                         
                         {{ quiz_form|crispy }}
                         
-                        <div class="text-center mt-4">
+                        <div class="ls-form-actions">
                             <a href="{% url 'quiz_list' %}" class="btn btn-secondary me-2">Cancel</a>
                             <button type="submit" class="btn btn-primary">Create Quiz</button>
                         </div>

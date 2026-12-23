@@ -1,3 +1,6 @@
+import html
+import re
+
 from django.core.mail import send_mail, EmailMultiAlternatives
 from django.template.loader import render_to_string
 from django.utils.html import strip_tags
@@ -83,8 +86,11 @@ def render_email_template(template_name, context):
     # Create text version by stripping HTML
     plain_message = strip_tags(html_message)
     
-    # Extract subject from the first line of the text message
-    subject_line = plain_message.split('\n')[0].strip()
-    subject = subject_line if subject_line else 'Notification from LearningSpot'
+    # Subject: the template's <title>, else the first non-empty text line.
+    title = re.search(r"<title[^>]*>(.*?)</title>", html_message, re.S | re.I)
+    subject_line = ' '.join(html.unescape(strip_tags(title.group(1))).split()) if title else ''
+    if not subject_line:
+        subject_line = next((line.strip() for line in plain_message.splitlines() if line.strip()), '')
+    subject = subject_line[:200] if subject_line else 'Notification from LearningSpot'
     
     return subject, html_message, plain_message

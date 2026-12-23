@@ -118,8 +118,8 @@ def get_organization_statistics(organization):
         'total_students': students.count(),
         'active_students': students.filter(is_active=True).count(),
         'inactive_students': students.filter(is_active=False).count(),
-        'students_with_teachers': students.exclude(assigned_teacher=None).count(),
-        'students_without_teachers': students.filter(assigned_teacher=None).count(),
+        'students_with_teachers': students.filter(user__teacher_assignments__isnull=False).distinct().count(),
+        'students_without_teachers': students.filter(user__teacher_assignments__isnull=True).count(),
         'total_course_assignments': course_assignments.filter(is_active=True).count(),
         'unique_courses_assigned': course_assignments.filter(is_active=True).values('course').distinct().count(),
         'placement_test_approvals': CourseApproval.objects.filter(
@@ -166,8 +166,8 @@ def sync_organization_student_access(organization):
     
     for student_profile in students:
         try:
-            # Update student access based on organization status
-            if organization.is_subscription_active:
+            # Update student access based on the student's training period
+            if student_profile.has_active_training:
                 student_profile.has_free_access = True
                 student_profile.save()
                 results['updated_students'] += 1
@@ -235,8 +235,8 @@ def export_organization_data(organization, format='csv'):
     from io import StringIO
     
     students = StudentProfile.objects.filter(organization=organization).select_related(
-        'user', 'assigned_teacher'
-    ).prefetch_related('assigned_courses__course')
+        'user'
+    ).prefetch_related('assigned_courses__course', 'user__teacher_assignments__teacher', 'user__teacher_assignments__course')
     
     if format == 'csv':
         response = HttpResponse(content_type='text/csv')
@@ -261,7 +261,7 @@ def export_organization_data(organization, format='csv'):
                 student.user.last_name,
                 student.user.email,
                 student.get_proficiency_level_display() or '',
-                student.assigned_teacher.get_full_name() if student.assigned_teacher else '',
+                _teachers_text(student.user),
                 assigned_courses,
                 'Yes' if student.has_free_access else 'No',
                 'Yes' if student.is_active else 'No',
@@ -279,7 +279,10 @@ def export_organization_data(organization, format='csv'):
                 'last_name': student.user.last_name,
                 'email': student.user.email,
                 'proficiency_level': student.proficiency_level,
-                'assigned_teacher': student.assigned_teacher.get_full_name() if student.assigned_teacher else None,
+                'teachers': [
+                    {'course': row.course.title if row.course else None, 'teacher': row.teacher.get_full_name()}
+                    for row in student.user.teacher_assignments.all()
+                ],
                 'assigned_courses': [
                     {
                         'id': assignment.course.id,
@@ -343,7 +346,7 @@ def student_profile_post_save(sender, instance, created, **kwargs):
     """Handle student profile creation and updates"""
     if created and instance.organization:
         # If student is created in an active organization, grant free access
-        if instance.organization.is_subscription_active:
+        if instance.has_active_training:
             instance.has_free_access = True
             instance.save(update_fields=['has_free_access'])
             
@@ -388,3 +391,11 @@ def student_profile_pre_delete(sender, instance, **kwargs):
     # Clean up related course assignments and approvals
     StudentCourseAssignment.objects.filter(student=instance.user).delete()
     CourseApproval.objects.filter(student=instance.user).delete()
+
+def _teachers_text(user):
+    """"Course: Teacher; ..." for exports."""
+    parts = []
+    for row in user.teacher_assignments.all():
+        name = row.teacher.get_full_name() or row.teacher.username
+        parts.append(f"{row.course.title}: {name}" if row.course else name)
+    return "; ".join(parts)

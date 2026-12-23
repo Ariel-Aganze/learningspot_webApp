@@ -1,146 +1,82 @@
 {% extends 'base.html' %}
 
-{% block title %}Assignments - E-Learning Platform{% endblock %}
+{% block title %}Assignments · LearningSpot{% endblock %}
 
 {% block content %}
-<div class="row mb-4">
-    <div class="col-md-8">
+<div class="ls-ph">
+    <div>
         <h1>Assignments</h1>
-        <p class="lead">Manage course assignments</p>
+        <p>Create work for your students, follow submissions and grade them.</p>
     </div>
-    <div class="col-md-4 text-end">
-        <a href="{% url 'assignment_create' %}" class="btn btn-primary">
-            <i class="bi bi-plus-circle"></i> Create Assignment
-        </a>
-    </div>
+    <div class="ls-ph__actions"><a href="{% url 'assignment_create' %}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> New assignment</a></div>
 </div>
 
-<div class="row">
-    <div class="col-12">
-        <div class="card shadow">
-            <div class="card-header bg-white">
-                <h5 class="mb-0">Assignment List</h5>
-            </div>
-            <div class="card-body">
-                {% if assignments %}
-                    <div class="table-responsive">
-                        <table class="table table-hover">
-                            <thead>
-                                <tr>
-                                    <th>Title</th>
-                                    <th>Course</th>
-                                    <th>Due Date</th>
-                                    <th>Status</th>
-                                    <th>Type</th>
-                                    <th>Submissions</th>
-                                    <th>Assigned Students</th>
-                                    <th>Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for assignment in assignments %}
-                                    <tr>
-                                        <td>{{ assignment.title }}</td>
-                                        <td>{{ assignment.course.title }}</td>
-                                        <td>{{ assignment.due_date|date:"M d, Y H:i" }}</td>
-                                        <td>
-                                            {% if assignment.status == 'published' %}
-                                                <span class="badge bg-success">Published</span>
-                                            {% elif assignment.status == 'draft' %}
-                                                <span class="badge bg-secondary">Draft</span>
-                                            {% elif assignment.status == 'archived' %}
-                                                <span class="badge bg-dark">Archived</span>
-                                            {% endif %}
-                                        </td>
-                                        <td>
-                                            {% if assignment.submission_type == 'file_upload' %}
-                                                <span class="badge bg-info">File Upload</span>
-                                            {% elif assignment.submission_type == 'structured_questions' %}
-                                                <span class="badge bg-primary">Structured Questions</span>
-                                            {% endif %}
-                                        </td>
-                                        <td>
-                                            {{ assignment.submission_count }} 
-                                            {% if assignment.ungraded_count %}
-                                                <span class="badge bg-warning">{{ assignment.ungraded_count }} ungraded</span>
-                                            {% endif %}
-                                        </td>
-
-                                        <td>
+{% if assignments %}
+<ul class="ls-items">
+    {% for assignment in assignments %}
     {% with count=assignment.assigned_students.count %}
-        {% if count > 0 %}
-            {{ count }} student{{ count|pluralize }}
-            <button type="button" class="btn btn-sm btn-link" data-bs-toggle="modal" data-bs-target="#studentsModal{{ assignment.id }}">
-                View
-            </button>
-            
-            <!-- Modal for students list -->
-            <div class="modal fade" id="studentsModal{{ assignment.id }}" tabindex="-1" aria-labelledby="studentsModalLabel{{ assignment.id }}" aria-hidden="true">
-                <div class="modal-dialog">
-                    <div class="modal-content">
-                        <div class="modal-header">
-                            <h5 class="modal-title" id="studentsModalLabel{{ assignment.id }}">Students Assigned to {{ assignment.title }}</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                        </div>
-                        <div class="modal-body">
-                            <ul class="list-group">
-                                {% for assignment_student in assignment.assigned_students.all %}
-                                    <li class="list-group-item">{{ assignment_student.student.get_full_name|default:assignment_student.student.username }}</li>
-                                {% empty %}
-                                    <li class="list-group-item">No students assigned</li>
-                                {% endfor %}
-                            </ul>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                        </div>
-                    </div>
-                </div>
+    <li class="ls-item {% if assignment.ungraded_count %}is-new{% endif %}">
+        <span class="ls-item__icon {% if assignment.status == 'published' %}ls-item__icon--green{% elif assignment.status == 'archived' %}ls-item__icon--danger{% endif %}"><i class="bi {% if assignment.submission_type == 'structured_questions' %}bi-ui-checks{% else %}bi-file-earmark-arrow-up{% endif %}"></i></span>
+        <div class="ls-item__body">
+            <p class="ls-item__title">{{ assignment.title }}
+                {% if assignment.status == 'published' %}<span class="ls-pill ls-pill--green">Published</span>{% elif assignment.status == 'draft' %}<span class="ls-pill">Draft</span>{% elif assignment.status == 'archived' %}<span class="ls-pill ls-pill--danger">Archived</span>{% endif %}
+                {% if assignment.ungraded_count %}<span class="ls-pill ls-pill--warn">{{ assignment.ungraded_count }} ungraded</span>{% endif %}
+            </p>
+            <div class="ls-item__meta">
+                <span><i class="bi bi-journal-richtext"></i> {{ assignment.course.title }}</span>
+                <span><i class="bi bi-calendar-event"></i> Due {{ assignment.due_date|date:"M d, Y H:i" }}</span>
+                <span>{% if assignment.submission_type == 'structured_questions' %}Questions{% else %}File upload{% endif %}</span>
+                <span>{{ assignment.submission_count }} submission{{ assignment.submission_count|pluralize }}</span>
+                <span>{% if count %}<button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-bs-toggle="modal" data-bs-target="#studentsModal{{ assignment.id }}">{{ count }} student{{ count|pluralize }}</button>{% else %}No students assigned{% endif %}</span>
             </div>
-        {% else %}
-            None
-        {% endif %}
+        </div>
+        <div class="ls-item__side">
+            <a href="{% url 'assignment_submissions' assignment.id %}" class="btn btn-sm btn-ls-dark">Submissions</a>
+            <a href="{% url 'assignment_update' assignment.id %}" class="btn btn-sm btn-outline-secondary">Edit</a>
+            {% if assignment.submission_type == 'structured_questions' %}
+            <div class="dropdown">
+                <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" id="questionDropdown{{ assignment.id }}" data-bs-toggle="dropdown" aria-expanded="false">Questions</button>
+                <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="questionDropdown{{ assignment.id }}">
+                    <li><a class="dropdown-item" href="{% url 'assignment_questions' assignment.id %}">Manage questions</a></li>
+                    {% for question in assignment.questions.all %}
+                    <li><a class="dropdown-item" href="{% url 'assignment_question_choices' question.id %}">Edit choices: {{ question.text|truncatechars:30 }}</a></li>
+                    {% empty %}
+                    <li><span class="dropdown-item text-muted">No questions yet</span></li>
+                    {% endfor %}
+                    <li><hr class="dropdown-divider"></li>
+                    <li><a class="dropdown-item" href="{% url 'assignment_questions' assignment.id %}">+ Add new question</a></li>
+                </ul>
+            </div>
+            {% endif %}
+        </div>
+    </li>
     {% endwith %}
-</td>
+    {% endfor %}
+</ul>
 
-                                        <td>
-                                            <div class="btn-group">
-                                                <a href="{% url 'assignment_update' assignment.id %}" class="btn btn-sm btn-outline-primary">Edit</a>
-                                                <a href="{% url 'assignment_submissions' assignment.id %}" class="btn btn-sm btn-outline-secondary">Submissions</a>
-                                                
-                                                {% if assignment.submission_type == 'structured_questions' %}
-                                                    <div class="dropdown">
-                                                        <button class="btn btn-sm btn-outline-info dropdown-toggle" type="button" id="questionDropdown{{ assignment.id }}" data-bs-toggle="dropdown" aria-expanded="false">
-                                                            Questions
-                                                        </button>
-                                                        <ul class="dropdown-menu" aria-labelledby="questionDropdown{{ assignment.id }}">
-                                                            <li><a class="dropdown-item" href="{% url 'assignment_questions' assignment.id %}">Manage Questions</a></li>
-                                                            {% for question in assignment.questions.all %}
-                                                                <li><a class="dropdown-item" href="{% url 'assignment_question_choices' question.id %}">
-                                                                    Edit Choices: {{ question.text|truncatechars:30 }}
-                                                                </a></li>
-                                                            {% empty %}
-                                                                <li><span class="dropdown-item text-muted">No questions yet</span></li>
-                                                            {% endfor %}
-                                                            <li><hr class="dropdown-divider"></li>
-                                                            <li><a class="dropdown-item" href="{% url 'assignment_questions' assignment.id %}">+ Add New Question</a></li>
-                                                        </ul>
-                                                    </div>
-                                                {% endif %}
-                                            </div>
-                                        </td>
-                                    </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                {% else %}
-                    <div class="alert alert-info">
-                        <p class="mb-0">No assignments found. <a href="{% url 'assignment_create' %}" class="alert-link">Create your first assignment</a>.</p>
-                    </div>
-                {% endif %}
+{% for assignment in assignments %}
+<div class="modal fade" id="studentsModal{{ assignment.id }}" tabindex="-1" aria-labelledby="studentsModalLabel{{ assignment.id }}" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="studentsModalLabel{{ assignment.id }}">Students assigned to {{ assignment.title }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
+            <div class="modal-body">
+                <ul class="ls-list">
+                    {% for assignment_student in assignment.assigned_students.all %}
+                    <li><span class="ls-avatar ls-avatar--sm">{{ assignment_student.student.first_name|default:assignment_student.student.username|slice:":1"|upper }}{{ assignment_student.student.last_name|slice:":1"|upper }}</span><div class="ls-list__body"><strong>{{ assignment_student.student.get_full_name|default:assignment_student.student.username }}</strong></div></li>
+                    {% empty %}
+                    <li>No students assigned</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button></div>
         </div>
     </div>
 </div>
+{% endfor %}
+{% else %}
+<div class="ls-panel ls-empty"><i class="bi bi-journal-text"></i><h3>No assignments yet</h3><p>Give your students something to practise and hand in.</p><a href="{% url 'assignment_create' %}" class="btn btn-sm btn-primary mt-2">Create your first assignment</a></div>
+{% endif %}
 {% endblock %}

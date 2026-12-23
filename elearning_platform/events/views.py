@@ -33,7 +33,8 @@ def send_timesheet(request, student_id):
     student = get_object_or_404(User, id=student_id, user_type='student')
     
     # Verify that the student is assigned to this teacher
-    if not StudentProfile.objects.filter(user=student, assigned_teacher=request.user).exists():
+    from accounts.teaching import teaches
+    if not teaches(request.user, student):
         messages.error(request, "This student is not assigned to you.")
         return redirect('teacher_dashboard')
     

@@ -1,18 +1,20 @@
 {% extends 'base.html' %}
 
-{% block title %}Set Deadline - {{ quiz.title }} - E-Learning Platform{% endblock %}
+{% block title %}Set quiz deadline · LearningSpot{% endblock %}
 
 {% block content %}
-<div class="container mt-4">
-    <div class="row">
-        <div class="col-md-8 mx-auto">
+<div class="ls-ph">
+    <div>
+        <h1>Set quiz deadline</h1>
+        <p>{{ quiz.title }} · {{ quiz.course.title }}</p>
+    </div>
+</div>
+
+<div class="ls-plain">
+    <div class="ls-narrow">
+        <div>
             <div class="card shadow">
-                <div class="card-header bg-primary text-white">
-                    <h4 class="mb-0">
-                        <i class="fas fa-calendar-alt"></i> Set Quiz Deadline
-                    </h4>
-                    <small>{{ quiz.title }} - {{ quiz.course.title }}</small>
-                </div>
+                
                 <div class="card-body">
                     <form method="post">
                         {% csrf_token %}

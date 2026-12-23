@@ -1,0 +1,92 @@
+{# Admin dashboard: Overview tab #}
+<div class="tab-pane fade show active" id="overview" role="tabpanel" aria-labelledby="overview-tab">
+    <div class="ls-kpis ls-kpis--6">
+        <a class="ls-kpi" href="#students" data-tab-link="students"><span>Students</span><strong>{{ students_count }}</strong>{% if new_students_week %}<em class="ls-kpi__up">+{{ new_students_week }} this week</em>{% endif %}</a>
+        <a class="ls-kpi" href="#teachers" data-tab-link="teachers"><span>Teachers</span><strong>{{ teachers_count }}</strong></a>
+        <a class="ls-kpi" href="#courses" data-tab-link="courses"><span>Active courses</span><strong>{{ active_courses_count }}</strong>{% if inactive_courses_count %}<em>{{ inactive_courses_count }} inactive</em>{% endif %}</a>
+        <a class="ls-kpi" href="{% url 'organization_list' %}"><span>Organizations</span><strong>{{ total_organizations }}</strong>{% if org_total_students %}<em>{{ org_total_students }} learners</em>{% endif %}</a>
+        <a class="ls-kpi" href="#subscriptions" data-tab-link="subscriptions"><span>Active subscriptions</span><strong>{{ subscription_stats.active_subscriptions }}</strong></a>
+        <a class="ls-kpi ls-kpi--dark" href="{% url 'subscriptions:admin_dashboard' %}"><span>Paid this month</span><strong>RWF {{ subscription_stats.monthly_revenue|floatformat:"0g" }}</strong><em>monthly fees verified</em></a>
+    </div>
+
+    <div class="row g-3 mt-1">
+        <div class="col-xl-7">
+            <section class="ls-panel h-100">
+                <div class="ls-panel__head"><h2>Needs your attention</h2></div>
+                {% if portal_alerts or students_without_teacher or expiring_soon_count %}
+                <ul class="ls-list">
+                    {% for a in portal_alerts %}
+                    <li>
+                        <span class="ls-list__icon ls-list__icon--{% if a.tone == 'danger' %}warn{% else %}purple{% endif %}"><i class="bi {{ a.icon }}"></i></span>
+                        <div class="ls-list__body"><strong>{{ a.text }}</strong><small>{% if a.tone == 'danger' %}Students are waiting for a decision{% else %}To check when you can{% endif %}</small></div>
+                        <div class="ls-list__side"><a href="{{ a.url }}" class="btn btn-sm btn-ls-dark">Review</a></div>
+                    </li>
+                    {% endfor %}
+                    {% if students_without_teacher %}
+                    <li>
+                        <span class="ls-list__icon"><i class="bi bi-person-exclamation"></i></span>
+                        <div class="ls-list__body"><strong>{{ students_without_teacher }} active student{{ students_without_teacher|pluralize }} without a teacher</strong><small>Self-paced learners don't need one</small></div>
+                        <div class="ls-list__side"><a href="#students" data-tab-link="students" class="btn btn-sm btn-outline-secondary">See students</a></div>
+                    </li>
+                    {% endif %}
+                    {% if expiring_soon_count %}
+                    <li>
+                        <span class="ls-list__icon"><i class="bi bi-calendar-x"></i></span>
+                        <div class="ls-list__body"><strong>{{ expiring_soon_count }} course period{{ expiring_soon_count|pluralize }} ending soon</strong><small>Extend them if students need more time</small></div>
+                        <div class="ls-list__side"><a href="#subscriptions" data-tab-link="subscriptions" class="btn btn-sm btn-outline-secondary">View</a></div>
+                    </li>
+                    {% endif %}
+                </ul>
+                {% else %}
+                <div class="ls-empty ls-empty--sm"><i class="bi bi-check2-circle"></i><p>Nothing is waiting. Every payment and request has been handled.</p></div>
+                {% endif %}
+            </section>
+        </div>
+        <div class="col-xl-5">
+            <section class="ls-panel h-100">
+                <div class="ls-panel__head"><h2>Student sign-ups</h2><span class="ls-muted small">{{ signups_8_weeks }} in 8 weeks</span></div>
+                <div class="ls-chart" role="img" aria-label="New students per week over the last 8 weeks">
+                    {% for w in signup_weeks %}
+                    <div class="ls-chart__col {% if forloop.last %}is-now{% endif %}" title="Week of {{ w.start|date:'M j' }}: {{ w.count }}">
+                        <span class="ls-chart__val">{{ w.count }}</span>
+                        <div class="ls-chart__bar" style="height: {{ w.height }}%"></div>
+                        <small>{% if forloop.last %}This wk{% else %}{{ w.start|date:"M j" }}{% endif %}</small>
+                    </div>
+                    {% endfor %}
+                </div>
+            </section>
+        </div>
+
+        <div class="col-xl-7">
+            <section class="ls-panel h-100">
+                <div class="ls-panel__head"><h2>Newest students</h2><a href="#students" data-tab-link="students">All students</a></div>
+                {% if recent_students %}
+                <ul class="ls-list">
+                    {% for s in recent_students %}
+                    <li>
+                        <span class="ls-avatar ls-avatar--sm">{{ s.first_name|default:s.username|slice:":1"|upper }}{{ s.last_name|slice:":1"|upper }}</span>
+                        <div class="ls-list__body"><strong>{{ s.get_full_name|default:s.username }}{% if s.date_joined >= new_since %} <span class="ls-new">New</span>{% endif %}</strong><small>{{ s.email|default:"No email" }}{% if s.student_profile.organization %} · {{ s.student_profile.organization.name }}{% endif %}</small></div>
+                        <div class="ls-list__side"><small>Joined {{ s.date_joined|date:"M d" }}</small><a href="{% url 'assign_teacher' s.id %}">Teachers</a></div>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <div class="ls-empty ls-empty--sm"><i class="bi bi-people"></i><p>No students yet.</p></div>
+                {% endif %}
+            </section>
+        </div>
+        <div class="col-xl-5">
+            <section class="ls-panel h-100">
+                <div class="ls-panel__head"><h2>Quick actions</h2></div>
+                <div class="ls-actions-grid">
+                    <a href="{% url 'create_student' %}"><i class="bi bi-person-plus"></i><span>Add student</span></a>
+                    <a href="{% url 'create_teacher' %}"><i class="bi bi-person-video3"></i><span>Add teacher</span></a>
+                    <a href="{% url 'course_create' %}"><i class="bi bi-journal-plus"></i><span>Add course</span></a>
+                    <a href="{% url 'create_organization_with_students' %}"><i class="bi bi-buildings"></i><span>Add organization</span></a>
+                    <a href="{% url 'news:add' %}"><i class="bi bi-newspaper"></i><span>Write news</span></a>
+                    <a href="{% url 'newsletter:compose' %}"><i class="bi bi-envelope-paper"></i><span>Newsletter</span></a>
+                </div>
+            </section>
+        </div>
+    </div>
+</div>

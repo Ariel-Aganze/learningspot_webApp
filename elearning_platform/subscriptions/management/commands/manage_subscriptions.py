@@ -64,7 +64,8 @@ class Command(BaseCommand):
         subscriptions_due_soon = MonthlySubscription.objects.filter(
             next_billing_date=reminder_date,
             status__in=['active', 'pending_payment'],
-            is_organization_student=False
+            is_organization_student=False,
+            course__charge_monthly_fee=True,
         )
         
         for subscription in subscriptions_due_soon:
@@ -76,7 +77,8 @@ class Command(BaseCommand):
         overdue_subscriptions = MonthlySubscription.objects.filter(
             next_billing_date=overdue_date,
             status__in=['pending_payment', 'grace_period'],
-            is_organization_student=False
+            is_organization_student=False,
+            course__charge_monthly_fee=True,
         )
         
         for subscription in overdue_subscriptions:
@@ -88,7 +90,8 @@ class Command(BaseCommand):
         final_notice_subscriptions = MonthlySubscription.objects.filter(
             next_billing_date=final_notice_date,
             status='grace_period',
-            is_organization_student=False
+            is_organization_student=False,
+            course__charge_monthly_fee=True,
         )
         
         for subscription in final_notice_subscriptions:

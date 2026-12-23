@@ -37,9 +37,10 @@ def create_subscription_after_placement_test(student, course, proficiency_level)
     is_organization_student = False
     organization = None
     
-    if hasattr(student, 'studentprofile') and student.studentprofile.organization:
-        org = student.studentprofile.organization
-        if org.is_subscription_active:
+    profile = getattr(student, 'student_profile', None)
+    if profile and profile.organization:
+        org = profile.organization
+        if profile.has_active_training:
             is_organization_student = True
             organization = org
     
@@ -51,8 +52,11 @@ def create_subscription_after_placement_test(student, course, proficiency_level)
     # Get global settings for grace period
     settings = SubscriptionSettings.get_settings()
     
-    # Set initial status
-    initial_status = 'active' if is_organization_student else 'pending_payment'
+    # Set initial status: nothing to pay for organization students or
+    # courses without a monthly fee.
+    if not course.charge_monthly_fee:
+        monthly_price = 0
+    initial_status = 'active' if (is_organization_student or not course.charge_monthly_fee) else 'pending_payment'
     
     # Create subscription
     subscription = MonthlySubscription.objects.create(
@@ -127,7 +131,8 @@ def check_overdue_subscriptions():
     overdue_subscriptions = MonthlySubscription.objects.filter(
         next_billing_date__lt=today,
         status='pending_payment',
-        is_organization_student=False
+        is_organization_student=False,
+        course__charge_monthly_fee=True,
     )
     
     updated_count = 0
@@ -288,8 +293,8 @@ def send_payment_reminder(subscription, reminder_type):
     Send payment reminder to student
     Only for non-organization students
     """
-    # Don't send reminders to organization students
-    if subscription.is_organization_student:
+    # Don't send reminders to organization students or for free courses
+    if not subscription.requires_payment():
         return False
     
     try:

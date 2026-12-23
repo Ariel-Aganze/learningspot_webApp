@@ -1,266 +1,150 @@
 {% extends 'base.html' %}
 
-{% block title %}Manage {{ course.title }} - E-Learning Platform{% endblock %}
+{% block title %}Manage {{ course.title }} · LearningSpot{% endblock %}
 
 {% block content %}
-<div class="row mb-4">
-    <div class="col-md-8">
-        <h1>{{ course.title }}</h1>
-        <p class="lead">Manage course materials, assignments, and quizzes</p>
-    </div>
-    <div class="col-md-4 text-end">
-        <a href="{% url 'teacher_dashboard' %}" class="btn btn-outline-secondary">Back to Dashboard</a>
+<div class="ls-hero-card">
+    <span class="ls-tag"><i class="bi bi-person-video3"></i> You teach this course</span>
+    <h1>{{ course.title }}</h1>
+    <p>Manage the materials, assignments and quizzes your students see, and keep track of who is enrolled.</p>
+    <div class="ls-hero-card__stats">
+        <div>{{ student_profiles|length }}<small>Students</small></div>
+        <div>{{ materials|length }}<small>Learning materials</small></div>
+        <div>{{ assignments|length }}<small>Assignments</small></div>
+        <div>{{ quizzes|length }}<small>Quizzes</small></div>
     </div>
 </div>
 
-<div class="row">
-    <div class="col-12">
-        <div class="card shadow">
-            <div class="card-header bg-white">
-                <ul class="nav nav-tabs card-header-tabs" id="courseManagementTabs" role="tablist">
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link active" id="materials-tab" data-bs-toggle="tab" data-bs-target="#materials" type="button" role="tab">Learning Materials</button>
-                    </li>
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link" id="assignments-tab" data-bs-toggle="tab" data-bs-target="#assignments" type="button" role="tab">Assignments</button>
-                    </li>
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link" id="quizzes-tab" data-bs-toggle="tab" data-bs-target="#quizzes" type="button" role="tab">Quizzes</button>
-                    </li>
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link" id="students-tab" data-bs-toggle="tab" data-bs-target="#students" type="button" role="tab">Students</button>
-                    </li>
-                </ul>
+<ul class="nav ls-tabs" id="courseManagementTabs" role="tablist">
+    <li role="presentation"><button class="nav-link active" id="materials-tab" data-bs-toggle="tab" data-bs-target="#materials" type="button" role="tab"><i class="bi bi-folder2-open"></i> Materials <span class="ls-count">{{ materials|length }}</span></button></li>
+    <li role="presentation"><button class="nav-link" id="assignments-tab" data-bs-toggle="tab" data-bs-target="#assignments" type="button" role="tab"><i class="bi bi-journal-text"></i> Assignments <span class="ls-count">{{ assignments|length }}</span></button></li>
+    <li role="presentation"><button class="nav-link" id="quizzes-tab" data-bs-toggle="tab" data-bs-target="#quizzes" type="button" role="tab"><i class="bi bi-ui-checks"></i> Quizzes <span class="ls-count">{{ quizzes|length }}</span></button></li>
+    <li role="presentation"><button class="nav-link" id="students-tab" data-bs-toggle="tab" data-bs-target="#students" type="button" role="tab"><i class="bi bi-people"></i> Students <span class="ls-count">{{ student_profiles|length }}</span></button></li>
+</ul>
+
+<div class="tab-content" id="courseManagementContent">
+    <!-- Materials -->
+    <div class="tab-pane fade show active" id="materials" role="tabpanel">
+        <div class="ls-section-bar">
+            <p>Files, videos and links, shown to students in this order.</p>
+            <div class="d-flex gap-2">
+                <a href="{% url 'material_list_by_course' course.id %}" class="btn btn-sm btn-outline-secondary">Manage all</a>
+                <a href="{% url 'material_create_for_course' course.id %}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg"></i> Add material</a>
             </div>
-            <div class="card-body">
-                <div class="tab-content" id="courseManagementContent">
-                    <!-- Learning Materials Tab -->
-                    <div class="tab-pane fade show active" id="materials" role="tabpanel">
-                        <div class="d-flex justify-content-between mb-3">
-                            <h4>Course Learning Materials</h4>
-                            <a href="{% url 'material_create_for_course' course.id %}" class="btn btn-primary">Add New Material</a>
-                        </div>
-                        
-                        {% if materials %}
-                            <div class="table-responsive">
-                                <table class="table">
-                                    <thead>
-                                        <tr>
-                                            <th>Title</th>
-                                            <th>Type</th>
-                                            <th>Order</th>
-                                            <th>Description</th>
-                                            <th>Actions</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {% for material in materials %}
-                                            <tr>
-                                                <td>{{ material.title }}</td>
-                                                <td>
-                                                    <span class="badge 
-                                                        {% if material.material_type == 'document' %}bg-primary
-                                                        {% elif material.material_type == 'video' %}bg-danger
-                                                        {% elif material.material_type == 'image' %}bg-success
-                                                        {% else %}bg-info{% endif %}">
-                                                        {{ material.material_type|title }}
-                                                    </span>
-                                                </td>
-                                                <td>{{ material.order }}</td>
-                                                <td>{{ material.description|truncatechars:50 }}</td>
-                                                <td>
-                                                    <div class="btn-group">
-                                                        {% if material.material_type == 'link' %}
-                                                            <a href="{{ material.external_url }}" target="_blank" class="btn btn-sm btn-outline-primary">View</a>
-                                                        {% elif material.file %}
-                                                            <a href="{{ material.file.url }}" target="_blank" class="btn btn-sm btn-outline-primary">View</a>
-                                                        {% endif %}
-                                                        <a href="{% url 'material_update' material.id %}" class="btn btn-sm btn-outline-secondary">Edit</a>
-                                                        <a href="{% url 'material_delete' material.id %}" class="btn btn-sm btn-outline-danger">Delete</a>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        {% endfor %}
-                                    </tbody>
-                                </table>
-                            </div>
-                            <div class="text-center mt-3">
-                                <a href="{% url 'material_list_by_course' course.id %}" class="btn btn-outline-primary">Manage All Materials</a>
-                            </div>
-                        {% else %}
-                            <div class="alert alert-info">
-                                <p class="mb-0">No learning materials found for this course. <a href="{% url 'material_create_for_course' course.id %}" class="alert-link">Add your first material</a>.</p>
-                            </div>
-                        {% endif %}
-                    </div>
-                    
-                    <!-- Assignments Tab -->
-                    <div class="tab-pane fade" id="assignments" role="tabpanel">
-                        <div class="d-flex justify-content-between mb-3">
-                            <h4>Course Assignments</h4>
-                            <a href="{% url 'assignment_create' %}" class="btn btn-primary">Add New Assignment</a>
-                        </div>
-                        
-                        {% if assignments %}
-                            <div class="table-responsive">
-                                <table class="table">
-                                    <thead>
-                                        <tr>
-                                            <th>Title</th>
-                                            <th>Due Date</th>
-                                            <th>Status</th>
-                                            <th>Points</th>
-                                            <th>Actions</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {% for assignment in assignments %}
-                                            <tr>
-                                                <td>{{ assignment.title }}</td>
-                                                <td>{{ assignment.due_date|date:"M d, Y H:i" }}</td>
-                                                <td>
-                                                    {% if assignment.status == 'published' %}
-                                                        <span class="badge bg-success">Published</span>
-                                                    {% elif assignment.status == 'draft' %}
-                                                        <span class="badge bg-secondary">Draft</span>
-                                                    {% else %}
-                                                        <span class="badge bg-danger">Archived</span>
-                                                    {% endif %}
-                                                </td>
-                                                <td>{{ assignment.points }}</td>
-                                                <td>
-                                                    <div class="btn-group">
-                                                        <a href="{% url 'assignment_update' assignment.id %}" class="btn btn-sm btn-outline-primary">Edit</a>
-                                                        <a href="{% url 'assignment_submissions' assignment.id %}" class="btn btn-sm btn-outline-secondary">View Submissions</a>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        {% endfor %}
-                                    </tbody>
-                                </table>
-                            </div>
-                        {% else %}
-                            <div class="alert alert-info">
-                                <p class="mb-0">No assignments found for this course. <a href="{% url 'assignment_create' %}" class="alert-link">Create your first assignment</a>.</p>
-                            </div>
-                        {% endif %}
-                    </div>
-                    
-                    <!-- Quizzes Tab -->
-                    <!-- Replace the Quizzes Tab section in your teacher_course_management.html with this fixed version -->
-
-<!-- Quizzes Tab -->
-<div class="tab-pane fade" id="quizzes" role="tabpanel">
-    <div class="d-flex justify-content-between mb-3">
-        <h4>Course Quizzes</h4>
-        <a href="{% url 'create_quiz' %}" class="btn btn-primary">Add New Quiz</a>
-    </div>
-    
-    {% if quizzes %}
-        <div class="table-responsive">
-            <table class="table">
-                <thead>
-                    <tr>
-                        <th>Title</th>
-                        <th>Time Limit</th>
-                        <th>Passing Score</th>
-                        <th>Status</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for quiz in quizzes %}
-                        <tr>
-                            <td>{{ quiz.title }}</td>
-                            <td>{{ quiz.time_limit }} minutes</td>
-                            <td>{{ quiz.passing_score }}%</td>
-                            <td>
-                                {% if quiz.is_active %}
-                                    <span class="badge bg-success">Active</span>
-                                {% else %}
-                                    <span class="badge bg-danger">Inactive</span>
-                                {% endif %}
-                            </td>
-                            <td>
-                                <div class="btn-group">
-                                    <a href="{% url 'edit_quiz' quiz.id %}" class="btn btn-sm btn-outline-primary">Edit</a>
-                                    <a href="{% url 'edit_quiz_questions' quiz.id %}" class="btn btn-sm btn-outline-secondary">Manage Questions</a>
-                                    <a href="{% url 'quiz_analytics' quiz.id %}" class="btn btn-sm btn-outline-info">View Results</a>
-                                </div>
-                            </td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
         </div>
-    {% else %}
-        <div class="alert alert-info">
-            <p class="mb-0">No quizzes found for this course. <a href="{% url 'create_quiz' %}" class="alert-link">Create your first quiz</a>.</p>
-        </div>
-    {% endif %}
-</div>
-                    
-                    <!-- Students Tab -->
-                    <!-- Students Tab with Student ID field -->
-<div class="tab-pane fade" id="students" role="tabpanel">
-    <h4 class="mb-3">Enrolled Students</h4>
-    
-    {% if student_profiles %}
-        <div class="table-responsive">
-            <table class="table">
-                <thead>
-                    <tr>
-                        <th>Student ID</th>
-                        <th>Name</th>
-                        <th>Email</th>
-                        <th>Level</th>
-                        <th>Status</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for profile in student_profiles %}
-                        <tr>
-                            <td>
-                                {% if profile.user.student_id %}
-                                    <span class="badge bg-primary">{{ profile.user.student_id }}</span>
-                                {% else %}
-                                    <span class="badge bg-secondary">N/A</span>
-                                {% endif %}
-                            </td>
-                            <td>{{ profile.user.get_full_name|default:profile.user.username }}</td>
-                            <td>{{ profile.user.email }}</td>
-                            <td>
-                                {% if profile.proficiency_level %}
-                                    <span class="badge bg-primary">{{ profile.proficiency_level|title }}</span>
-                                {% else %}
-                                    <span class="badge bg-secondary">Not determined</span>
-                                {% endif %}
-                            </td>
-                            <td>
-                                {% if profile.user.is_active %}
-                                    <span class="badge bg-success">Active</span>
-                                {% else %}
-                                    <span class="badge bg-danger">Inactive</span>
-                                {% endif %}
-                            </td>
-                            <td>
-                                <a href="{% url 'send_timesheet' profile.user.id %}" class="btn btn-sm btn-outline-primary">Send Timesheet</a>
-                            </td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    {% else %}
-        <div class="alert alert-info">
-            <p class="mb-0">No students are enrolled in this course.</p>
-        </div>
-    {% endif %}
-</div>
+        {% if materials %}
+        <ul class="ls-items">
+            {% for material in materials %}
+            <li class="ls-item">
+                <span class="ls-item__icon {% if material.material_type == 'video' %}ls-item__icon--purple{% elif material.material_type == 'link' %}ls-item__icon--green{% endif %}"><i class="bi {% if material.material_type == 'video' %}bi-play-btn{% elif material.material_type == 'image' %}bi-image{% elif material.material_type == 'link' %}bi-link-45deg{% else %}bi-file-earmark-text{% endif %}"></i></span>
+                <div class="ls-item__body">
+                    <p class="ls-item__title">{{ material.title }}</p>
+                    {% if material.description %}<p class="ls-item__desc">{{ material.description|truncatechars:120 }}</p>{% endif %}
+                    <div class="ls-item__meta"><span>{{ material.material_type|title }}</span><span>Order {{ material.order }}</span></div>
                 </div>
-            </div>
+                <div class="ls-item__side">
+                    {% if material.material_type == 'link' %}<a href="{{ material.external_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">View</a>
+                    {% elif material.file %}<a href="{{ material.file.url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">View</a>{% endif %}
+                    <a href="{% url 'material_update' material.id %}" class="btn btn-sm btn-outline-secondary">Edit</a>
+                    <a href="{% url 'material_delete' material.id %}" class="btn btn-sm btn-outline-danger" aria-label="Delete {{ material.title }}"><i class="bi bi-trash"></i></a>
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <div class="ls-panel ls-empty"><i class="bi bi-folder2-open"></i><h3>No materials yet</h3><p>Add documents, videos or links for your students.</p><a href="{% url 'material_create_for_course' course.id %}" class="btn btn-sm btn-primary mt-2">Add your first material</a></div>
+        {% endif %}
+    </div>
+
+    <!-- Assignments -->
+    <div class="tab-pane fade" id="assignments" role="tabpanel">
+        <div class="ls-section-bar">
+            <p>Work your students hand in, and that you grade.</p>
+            <a href="{% url 'assignment_create' %}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg"></i> New assignment</a>
         </div>
+        {% if assignments %}
+        <ul class="ls-items">
+            {% for assignment in assignments %}
+            <li class="ls-item">
+                <span class="ls-item__icon {% if assignment.status == 'published' %}ls-item__icon--green{% elif assignment.status == 'draft' %}{% else %}ls-item__icon--danger{% endif %}"><i class="bi bi-journal-text"></i></span>
+                <div class="ls-item__body">
+                    <p class="ls-item__title">{{ assignment.title }}</p>
+                    <div class="ls-item__meta">
+                        <span><i class="bi bi-calendar-event"></i> Due {{ assignment.due_date|date:"M d, Y H:i" }}</span>
+                        <span>{{ assignment.points }} points</span>
+                        {% if assignment.status == 'published' %}<span class="ls-pill ls-pill--green">Published</span>{% elif assignment.status == 'draft' %}<span class="ls-pill">Draft</span>{% else %}<span class="ls-pill ls-pill--danger">Archived</span>{% endif %}
+                    </div>
+                </div>
+                <div class="ls-item__side">
+                    <a href="{% url 'assignment_submissions' assignment.id %}" class="btn btn-sm btn-ls-dark">Submissions</a>
+                    <a href="{% url 'assignment_update' assignment.id %}" class="btn btn-sm btn-outline-secondary">Edit</a>
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <div class="ls-panel ls-empty"><i class="bi bi-journal-text"></i><h3>No assignments yet</h3><p>Give your students something to practise and hand in.</p><a href="{% url 'assignment_create' %}" class="btn btn-sm btn-primary mt-2">Create your first assignment</a></div>
+        {% endif %}
+    </div>
+
+    <!-- Quizzes -->
+    <div class="tab-pane fade" id="quizzes" role="tabpanel">
+        <div class="ls-section-bar">
+            <p>Timed quizzes, marked automatically where possible.</p>
+            <a href="{% url 'create_quiz' %}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg"></i> New quiz</a>
+        </div>
+        {% if quizzes %}
+        <ul class="ls-items">
+            {% for quiz in quizzes %}
+            <li class="ls-item">
+                <span class="ls-item__icon ls-item__icon--purple"><i class="bi bi-ui-checks"></i></span>
+                <div class="ls-item__body">
+                    <p class="ls-item__title">{{ quiz.title }}</p>
+                    <div class="ls-item__meta">
+                        <span><i class="bi bi-stopwatch"></i> {{ quiz.time_limit }} minutes</span>
+                        <span>Pass mark {{ quiz.passing_score }}%</span>
+                        {% if quiz.is_active %}<span class="ls-pill ls-pill--green">Active</span>{% else %}<span class="ls-pill ls-pill--danger">Inactive</span>{% endif %}
+                    </div>
+                </div>
+                <div class="ls-item__side">
+                    <a href="{% url 'quiz_analytics' quiz.id %}" class="btn btn-sm btn-ls-dark">Results</a>
+                    <a href="{% url 'edit_quiz_questions' quiz.id %}" class="btn btn-sm btn-outline-secondary">Questions</a>
+                    <a href="{% url 'edit_quiz' quiz.id %}" class="btn btn-sm btn-outline-secondary">Edit</a>
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <div class="ls-panel ls-empty"><i class="bi bi-ui-checks"></i><h3>No quizzes yet</h3><p>Check what your students have learned with a quick quiz.</p><a href="{% url 'create_quiz' %}" class="btn btn-sm btn-primary mt-2">Create your first quiz</a></div>
+        {% endif %}
+    </div>
+
+    <!-- Students -->
+    <div class="tab-pane fade" id="students" role="tabpanel">
+        <div class="ls-section-bar"><p>Students you teach in this course.</p></div>
+        {% if student_profiles %}
+        <ul class="ls-items">
+            {% for profile in student_profiles %}
+            <li class="ls-item">
+                <span class="ls-avatar ls-avatar--sm">{{ profile.user.first_name|default:profile.user.username|slice:":1"|upper }}{{ profile.user.last_name|slice:":1"|upper }}</span>
+                <div class="ls-item__body">
+                    <p class="ls-item__title">{{ profile.user.get_full_name|default:profile.user.username }}</p>
+                    <div class="ls-item__meta">
+                        {% if profile.user.student_id %}<span>ID {{ profile.user.student_id }}</span>{% endif %}
+                        <span class="text-break">{{ profile.user.email }}</span>
+                        {% if profile.proficiency_level %}<span class="ls-pill ls-pill--green">{{ profile.proficiency_level|title }}</span>{% else %}<span class="ls-pill">Level not determined</span>{% endif %}
+                        {% if not profile.user.is_active %}<span class="ls-pill ls-pill--danger">Inactive</span>{% endif %}
+                    </div>
+                </div>
+                <div class="ls-item__side">
+                    <a href="{% url 'send_timesheet' profile.user.id %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-clock-history me-1"></i> Send timesheet</a>
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <div class="ls-panel ls-empty"><i class="bi bi-people"></i><h3>No students yet</h3><p>Our team assigns students to you. They'll appear here.</p></div>
+        {% endif %}
     </div>
 </div>
 {% endblock %}

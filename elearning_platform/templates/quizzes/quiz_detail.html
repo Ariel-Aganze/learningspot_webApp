@@ -1,21 +1,20 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}{{ quiz.title }} - E-Learning Platform{% endblock %}
+{% block title %}{{ quiz.title }} · LearningSpot{% endblock %}
 
 {% block content %}
-<div class="container py-5">
+<div class="ls-ph">
+    <div>
+        <h1>{{ quiz.title }}</h1>
+        <p>{{ quiz.course.title }}</p>
+    </div>
+    <div class="ls-ph__actions"><a href="{% url 'quiz_list' %}" class="btn btn-outline-secondary">All quizzes</a><a href="{% url 'quiz_analytics' quiz.id %}" class="btn btn-outline-secondary">Results</a><a href="{% url 'edit_quiz_questions' quiz.id %}" class="btn btn-primary">Edit questions</a></div>
+</div>
+
+<div class="ls-plain">
     <div class="card shadow">
-        <div class="card-header bg-white">
-            <div class="d-flex justify-content-between align-items-center">
-                <h2 class="mb-0">{{ quiz.title }}</h2>
-                <div>
-                    <a href="{% url 'quiz_list' %}" class="btn btn-outline-secondary btn-sm">
-                        <i class="bi bi-arrow-left"></i> Back to Quizzes
-                    </a>
-                </div>
-            </div>
-        </div>
+        
         <div class="card-body">
             <div class="row mb-4">
                 <div class="col-md-8">

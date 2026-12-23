@@ -6,7 +6,7 @@
 {% block extra_css %}
 <style>
     .course-header {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        background: linear-gradient(135deg, #2c2750 0%, #15122b 100%);
         color: white;
         padding: 2rem;
         border-radius: 10px;
@@ -309,11 +309,25 @@
                             <div class="section-title">
                                 <i class="bi bi-currency-dollar me-2"></i>Pricing Configuration
                             </div>
+                            {% if not course.charge_monthly_fee %}
+                            <div class="alert alert-secondary">
+                                <strong>This course has no monthly fee.</strong>
+                                Students are never billed monthly.
+                                <a href="{% url 'course_update' course.id %}">Change it on the course page</a>.
+                            </div>
+                            {% elif not course.has_levels %}
+                            <div class="alert alert-secondary">
+                                <strong>This program has no levels.</strong>
+                                Every student pays <strong>RWF {{ course.flat_monthly_price|floatformat:0 }}</strong> per month, whatever their level.
+                                <a href="{% url 'course_update' course.id %}">Change it on the course page</a>.
+                            </div>
+                            {% else %}
                             <div class="section-description">
                                 Set monthly subscription prices for each proficiency level
                             </div>
+                            {% endif %}
 
-                            <div class="pricing-grid">
+                            <div class="pricing-grid"{% if not course.has_levels or not course.charge_monthly_fee %} style="display: none;"{% endif %}>
                                 <!-- Beginner Level -->
                                 <div class="price-card" onclick="focusPriceCard('beginner')" id="beginnerCard">
                                     <div class="level-icon beginner-icon">

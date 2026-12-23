@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% block title %}Our Partners · LearningSpot{% endblock %}
+{% block extra_css %}
+<style>
+    .partner-card { transition: box-shadow .2s; }
+    .partner-card:hover { box-shadow: 0 .5rem 1rem rgba(0,0,0,.1) !important; }
+    .partner-card:target { outline: 3px solid var(--primary-color, #0d6efd); }
+    .partner-logo { height: 80px; display: flex; align-items: center; justify-content: center; }
+    .partner-logo img { max-height: 80px; max-width: 100%; object-fit: contain; }
+</style>
+{% endblock %}
+{% block page_head %}
+{% include "includes/page_head.html" with crumb="Partners" eyebrow="Partners" title="The organizations we work with." lead="The institutions, companies and organizations working with LearningSpot to make learning accessible across Rwanda." %}
+{% endblock %}
+{% block content %}
+<div class="py-3">
+
+    {% if current_partners or past_partners or show %}
+    <div class="d-flex justify-content-center gap-2 mb-4">
+        <a href="{% url 'partners:list' %}" class="ls-chip {% if not show %}is-active{% endif %}">All</a>
+        <a href="?show=current" class="ls-chip {% if show == 'current' %}is-active{% endif %}">Current partners</a>
+        <a href="?show=past" class="ls-chip {% if show == 'past' %}is-active{% endif %}">Past partners</a>
+    </div>
+    {% endif %}
+
+    {% if current_partners %}
+    <h2 class="h4 mb-3">Working with us</h2>
+    <div class="row g-4 mb-5">
+        {% for p in current_partners %}{% include "partners/_card.html" %}{% endfor %}
+    </div>
+    {% endif %}
+    {% if past_partners %}
+    <h2 class="h4 mb-3">Have worked with us</h2>
+    <div class="row g-4 mb-5">
+        {% for p in past_partners %}{% include "partners/_card.html" %}{% endfor %}
+    </div>
+    {% endif %}
+    {% if not current_partners and not past_partners %}
+    <p class="text-center text-muted py-5">Partners will be listed here soon.</p>
+    {% endif %}
+
+    <div class="card border-0 bg-light mt-4"><div class="card-body p-4 text-center">
+        <h2 class="h5">Want to work with LearningSpot?</h2>
+        <p class="text-muted mb-3">We partner with organizations to train teams, run programs and support learners.</p>
+        <a href="{% url 'home' %}#contact" class="btn btn-primary me-2">Contact us</a>
+        <a href="{% url 'organization_programs' %}" class="btn btn-outline-primary">Programs for organizations</a>
+    </div></div>
+</div>
+{% endblock %}

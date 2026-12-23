@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% load crispy_forms_tags %}
+{% block title %}{% if partner %}Edit {{ partner.name }}{% else %}Add partner{% endif %}{% endblock %}
+{% block content %}
+<div class="container py-4" style="max-width: 860px;">
+    <nav aria-label="breadcrumb" class="mb-3"><ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{% url 'admin_dashboard' %}">Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'partners:manage' %}">Partners</a></li>
+        <li class="breadcrumb-item active">{% if partner %}{{ partner.name }}{% else %}Add{% endif %}</li>
+    </ol></nav>
+    <div class="card shadow-sm"><div class="card-body p-4">
+        <h2 class="h4 mb-4">{% if partner %}Edit {{ partner.name }}{% else %}Add a partner{% endif %}</h2>
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+            <div class="row">
+                <div class="col-md-8">{{ form.name|as_crispy_field }}</div>
+                <div class="col-md-4">{{ form.category|as_crispy_field }}</div>
+            </div>
+            <h6 class="text-muted text-uppercase small mt-2">Logo</h6>
+            <div class="row align-items-start">
+                {% if partner.logo_src %}<div class="col-md-2 mb-3"><img src="{{ partner.logo_src }}" alt="" class="img-fluid border rounded p-1"></div>{% endif %}
+                <div class="col">{{ form.logo|as_crispy_field }}</div>
+                <div class="col-md-5">{{ form.logo_url|as_crispy_field }}</div>
+            </div>
+            <h6 class="text-muted text-uppercase small mt-2">Our work together</h6>
+            <div class="row">
+                <div class="col-md-4">{{ form.status|as_crispy_field }}</div>
+                <div class="col-md-4">{{ form.start_year|as_crispy_field }}</div>
+                <div class="col-md-4">{{ form.end_year|as_crispy_field }}</div>
+            </div>
+            {{ form.description|as_crispy_field }}
+            {{ form.projects|as_crispy_field }}
+            {{ form.website|as_crispy_field }}
+            <h6 class="text-muted text-uppercase small mt-2">On the website</h6>
+            <div class="row align-items-center">
+                <div class="col-md-4">{{ form.display_order|as_crispy_field }}</div>
+                <div class="col-md-8">{{ form.is_visible|as_crispy_field }}</div>
+            </div>
+            <div class="d-flex justify-content-between border-top pt-3 mt-2">
+                <a href="{% url 'partners:manage' %}" class="btn btn-outline-secondary">Cancel</a>
+                <button class="btn btn-primary">Save partner</button>
+            </div>
+        </form>
+    </div></div>
+</div>
+{% endblock %}

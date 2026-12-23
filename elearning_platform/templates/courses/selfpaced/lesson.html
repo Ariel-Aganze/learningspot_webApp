@@ -1,0 +1,131 @@
+{% extends 'base.html' %}
+{% load news_tags %}
+{% block title %}{{ lesson.title }} · {{ course.title }}{% endblock %}
+{% block extra_css %}
+<style>
+    .player-ratio { position: relative; padding-top: 56.25%; background: #000; border-radius: .5rem; overflow: hidden; }
+    .player-ratio iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+    .doc-frame { width: 100%; height: 75vh; border: 1px solid #dee2e6; border-radius: .5rem; }
+    .lesson-body { font-size: 1.05rem; line-height: 1.75; }
+    .lesson-body blockquote { border-left: 4px solid #0d6efd; padding-left: 1rem; color: #555; font-style: italic; }
+    .lesson-body figure img { max-width: 100%; border-radius: .4rem; }
+    .outline { max-height: calc(100vh - 140px); overflow-y: auto; position: sticky; top: 80px; }
+    .outline .list-group-item { font-size: .9rem; }
+    .outline .list-group-item.active { background: #e7efff; color: #0d6efd; border-color: #dee2e6; font-weight: 600; }
+    .outline .locked { color: #adb5bd; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="container-fluid px-lg-4 py-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <a href="{% url 'course_detail' course.slug %}" class="text-decoration-none small"><i class="bi bi-arrow-left"></i> {{ course.title }}</a>
+            <div class="small text-muted">Lesson {{ position }} of {{ lesson_total }}</div>
+        </div>
+        {% if has_access and user.is_authenticated %}
+        <div style="min-width: 220px;">
+            <div class="d-flex justify-content-between small"><span>Your progress</span><span>{{ progress.done }}/{{ progress.total }} · {{ progress.percent }}%</span></div>
+            <div class="progress" style="height: 8px;"><div class="progress-bar bg-success" style="width: {{ progress.percent }}%"></div></div>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-8 order-lg-1 order-2">
+            {% if access.expires_at and not access.completed_at %}
+            <div class="alert {% if access.days_left <= 7 %}alert-danger{% else %}alert-warning{% endif %} py-2 small d-flex align-items-center gap-2">
+                <i class="bi bi-hourglass-split"></i>
+                <span><strong>{{ access.days_left }} day{{ access.days_left|pluralize }} left</strong> to finish this course (until {{ access.expires_at|date:"M d, Y" }}).
+                    {{ progress.done }} of {{ progress.total }} lessons done. Finish in time to keep it forever.</span>
+            </div>
+            {% endif %}
+            {% if not has_access %}
+            <div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span><i class="bi bi-unlock"></i> This is a free preview. Enroll to open every lesson and track your progress.</span>
+                <a href="{% url 'course_detail' course.slug %}" class="btn btn-sm btn-primary">Enroll</a>
+            </div>
+            {% endif %}
+
+            <h1 class="h3 mb-1"><i class="bi {{ lesson.icon }} text-primary"></i> {{ lesson.title }}</h1>
+            <div class="text-muted small mb-3">{{ lesson.module.title }} · {{ lesson.get_lesson_type_display }}{% if lesson.duration_minutes %} · {{ lesson.duration_minutes }} min{% endif %}</div>
+
+            {% with ext=lesson.file_extension %}
+            {% if lesson.embed_url %}
+                <div class="player-ratio mb-3"><iframe src="{{ lesson.embed_url }}" title="{{ lesson.title }}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+            {% elif lesson.file %}
+                {% if ext in "mp4 webm m4v mov ogv" and ext %}
+                    <video controls controlsList="nodownload" class="w-100 rounded mb-3 bg-black" preload="metadata"><source src="{{ lesson.file.url }}">Your browser can't play this video.</video>
+                {% elif ext in "mp3 m4a wav ogg oga aac" and ext %}
+                    <audio controls controlsList="nodownload" class="w-100 mb-3" preload="metadata"><source src="{{ lesson.file.url }}">Your browser can't play this audio.</audio>
+                {% elif ext in "png jpg jpeg gif webp svg" and ext %}
+                    <img src="{{ lesson.file.url }}" alt="{{ lesson.title }}" class="img-fluid rounded mb-3">
+                {% elif ext == "pdf" %}
+                    <iframe src="{{ lesson.file.url }}" class="doc-frame mb-2" title="{{ lesson.title }}"></iframe>
+                    <p class="small"><a href="{{ lesson.file.url }}" target="_blank"><i class="bi bi-box-arrow-up-right"></i> Open in a new tab</a></p>
+                {% else %}
+                    <div class="card mb-3"><div class="card-body d-flex align-items-center gap-3">
+                        <i class="bi bi-file-earmark-arrow-down text-primary" style="font-size: 2.5rem;"></i>
+                        <div class="flex-grow-1"><strong>{{ lesson.title }}</strong><div class="small text-muted">{{ ext|upper }} file</div></div>
+                        <a href="{{ lesson.file.url }}" class="btn btn-primary" download>Download</a>
+                    </div></div>
+                {% endif %}
+            {% elif lesson.url %}
+                {% if lesson.lesson_type == 'image' %}
+                    <img src="{{ lesson.url }}" alt="{{ lesson.title }}" class="img-fluid rounded mb-3">
+                {% else %}
+                    <div class="card mb-3"><div class="card-body d-flex align-items-center gap-3">
+                        <i class="bi bi-link-45deg text-primary" style="font-size: 2.5rem;"></i>
+                        <div class="flex-grow-1 text-truncate"><strong>{{ lesson.title }}</strong><div class="small text-muted text-truncate">{{ lesson.url }}</div></div>
+                        <a href="{{ lesson.url }}" target="_blank" rel="noopener" class="btn btn-primary">Open <i class="bi bi-box-arrow-up-right"></i></a>
+                    </div></div>
+                {% endif %}
+            {% endif %}
+            {% endwith %}
+
+            {% if lesson.body %}<div class="lesson-body mb-4">{{ lesson.body|article_html }}</div>{% endif %}
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-top pt-3 mb-5">
+                {% if previous %}<a href="{% url 'lesson_view' course.slug previous.id %}" class="btn btn-outline-secondary"><i class="bi bi-chevron-left"></i> Previous</a>{% else %}<span></span>{% endif %}
+                {% if has_access and user.is_authenticated %}
+                    {% if is_completed %}
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="text-success"><i class="bi bi-check-circle-fill"></i> Completed</span>
+                        <form method="post" action="{% url 'lesson_complete' course.slug lesson.id %}">{% csrf_token %}<button name="undo" value="1" class="btn btn-link btn-sm text-muted">Undo</button></form>
+                        {% if next %}<a href="{% url 'lesson_view' course.slug next.id %}" class="btn btn-primary">Next <i class="bi bi-chevron-right"></i></a>{% endif %}
+                    </div>
+                    {% else %}
+                    <form method="post" action="{% url 'lesson_complete' course.slug lesson.id %}">{% csrf_token %}
+                        <button class="btn btn-success"><i class="bi bi-check-lg"></i> Mark as complete{% if next %} &amp; continue{% endif %}</button>
+                    </form>
+                    {% endif %}
+                {% elif next %}
+                    <a href="{% url 'lesson_view' course.slug next.id %}" class="btn btn-primary">Next <i class="bi bi-chevron-right"></i></a>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="col-lg-4 order-lg-2 order-1">
+            <div class="card shadow-sm outline">
+                <div class="card-header bg-white"><strong>Course content</strong></div>
+                {% for m in modules %}
+                <div class="px-3 pt-3 pb-1 small fw-semibold text-muted text-uppercase">{{ forloop.counter }}. {{ m.module.title }}</div>
+                <div class="list-group list-group-flush">
+                    {% for l in m.lessons %}
+                    {% if has_access or l.is_preview %}
+                    <a href="{% url 'lesson_view' course.slug l.id %}" class="list-group-item list-group-item-action d-flex align-items-center gap-2 {% if l.id == lesson.id %}active{% endif %}">
+                        {% if l.id in progress.completed_ids %}<i class="bi bi-check-circle-fill text-success"></i>{% else %}<i class="bi {{ l.icon }}"></i>{% endif %}
+                        <span class="flex-grow-1">{{ l.title }}</span>
+                        {% if not has_access %}<span class="badge bg-info text-dark">Preview</span>{% endif %}
+                        {% if l.duration_minutes %}<small class="text-muted">{{ l.duration_minutes }}m</small>{% endif %}
+                    </a>
+                    {% else %}
+                    <div class="list-group-item d-flex align-items-center gap-2 locked"><i class="bi bi-lock"></i><span class="flex-grow-1">{{ l.title }}</span></div>
+                    {% endif %}
+                    {% endfor %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

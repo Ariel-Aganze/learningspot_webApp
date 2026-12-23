@@ -1,81 +1,52 @@
 {% extends 'base.html' %}
 
-{% block title %}My Events - E-Learning Platform{% endblock %}
+{% block title %}{% if user.is_teacher %}My events{% else %}My classes{% endif %} · LearningSpot{% endblock %}
 
 {% block content %}
-<div class="row mb-4">
-    <div class="col-md-8">
-        <h1>My Events</h1>
-        {% if user.is_teacher %}
-            <p class="lead">Manage your scheduled classes</p>
-        {% else %}
-            <p class="lead">View your upcoming classes</p>
-        {% endif %}
+<div class="ls-ph">
+    <div>
+        <h1>{% if user.is_teacher %}My events{% else %}My classes{% endif %}</h1>
+        <p>{% if user.is_teacher %}Manage your scheduled classes.{% else %}Your upcoming classes. Join from here when it's time.{% endif %}</p>
     </div>
-    {% if user.is_teacher %}
-        <div class="col-md-4 text-end">
-            <a href="{% url 'create_event' %}" class="btn btn-primary">Create New Event</a>
-        </div>
-    {% endif %}
+    <div class="ls-ph__actions">
+        {% if user.is_teacher %}<a href="{% url 'create_event' %}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i> Create new event</a>
+        {% else %}<a href="{% url 'view_timesheets' %}" class="btn btn-outline-secondary"><i class="bi bi-clock-history me-1"></i> Timesheets</a>{% endif %}
+    </div>
 </div>
 
-<div class="row">
-    <div class="col-md-12">
-        <div class="card shadow">
-            <div class="card-header bg-white">
-                <h5 class="mb-0">Upcoming Events</h5>
-            </div>
-            <div class="card-body">
-                {% if events %}
-                    <div class="row">
-                        {% for event in events %}
-                            <div class="col-md-6 mb-4">
-                                <div class="card h-100 shadow-sm">
-                                    <div class="card-header bg-white">
-                                        <h5 class="mb-0">{{ event.title }}</h5>
-                                    </div>
-                                    <div class="card-body">
-                                        <p>
-                                            <strong>Date:</strong> {{ event.start_datetime|date:"l, F j, Y" }}<br>
-                                            <strong>Time:</strong> {{ event.start_datetime|time:"g:i A" }} - {{ event.end_datetime|time:"g:i A" }}
-                                        </p>
-                                        
-                                        {% if event.description %}
-                                            <p>{{ event.description|truncatewords:20 }}</p>
-                                        {% endif %}
-                                        
-                                        {% if user.is_teacher %}
-                                            <p>
-                                                <strong>Students:</strong> {{ event.students.count }}
-                                            </p>
-                                        {% endif %}
-                                    </div>
-                                    <div class="card-footer bg-white">
-                                        <div class="d-flex justify-content-between align-items-center">
-                                            <a href="{% url 'event_detail' event.id %}" class="btn btn-sm btn-outline-primary">View Details</a>
-                                            
-                                            {% if user.is_teacher %}
-                                                <a href="{% url 'update_event' event.id %}" class="btn btn-sm btn-outline-secondary">Edit</a>
-                                            {% endif %}
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        {% endfor %}
-                    </div>
-                {% else %}
-                    <div class="alert alert-info">
-                        <p class="mb-0">You don't have any upcoming events.</p>
-                    </div>
-                    
-                    {% if user.is_teacher %}
-                        <div class="text-center mt-3">
-                            <a href="{% url 'create_event' %}" class="btn btn-primary">Create New Event</a>
-                        </div>
-                    {% endif %}
-                {% endif %}
+{% if events %}
+<ul class="ls-items">
+    {% for event in events %}
+    <li class="ls-item {% if forloop.first %}is-new{% endif %}">
+        <span class="ls-date"><small>{{ event.start_datetime|date:"M" }}</small><strong>{{ event.start_datetime|date:"j" }}</strong><small>{{ event.start_datetime|date:"D" }}</small></span>
+        <div class="ls-item__body">
+            <p class="ls-item__title">{{ event.title }}{% if forloop.first %} <span class="ls-new">Next</span>{% endif %}</p>
+            {% if event.description %}<p class="ls-item__desc">{{ event.description|truncatewords:24 }}</p>{% endif %}
+            <div class="ls-item__meta">
+                <span><i class="bi bi-calendar3"></i>{{ event.start_datetime|date:"l, F j, Y" }}</span>
+                <span><i class="bi bi-clock"></i>{{ event.start_datetime|time:"g:i A" }} – {{ event.end_datetime|time:"g:i A" }}</span>
+                {% if user.is_teacher %}<span><i class="bi bi-people"></i>{{ event.students.count }} student{{ event.students.count|pluralize }}</span>
+                {% elif event.teacher %}<span><i class="bi bi-person-video3"></i>{{ event.teacher.get_full_name|default:event.teacher.username }}</span>{% endif %}
             </div>
         </div>
-    </div>
+        <div class="ls-item__side">
+            {% if event.meeting_link %}<a href="{{ event.meeting_link }}" target="_blank" rel="noopener" class="btn btn-sm btn-primary"><i class="bi bi-camera-video me-1"></i> Join</a>{% endif %}
+            <a href="{% url 'event_detail' event.id %}" class="btn btn-sm btn-outline-secondary">Details</a>
+            {% if user.is_teacher %}<a href="{% url 'update_event' event.id %}" class="btn btn-sm btn-outline-secondary">Edit</a>{% endif %}
+        </div>
+    </li>
+    {% endfor %}
+</ul>
+{% else %}
+<div class="ls-panel ls-empty">
+    <i class="bi bi-calendar4-week"></i>
+    <h3>No upcoming {% if user.is_teacher %}events{% else %}classes{% endif %}</h3>
+    {% if user.is_teacher %}
+        <p>Schedule a class for your students.</p>
+        <a href="{% url 'create_event' %}" class="btn btn-primary">Create new event</a>
+    {% else %}
+        <p>Your teacher will schedule classes and they'll appear here. Answer your teacher's timesheets so they know when you're free.</p>
+    {% endif %}
 </div>
+{% endif %}
 {% endblock %}

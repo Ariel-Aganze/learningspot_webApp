@@ -1,0 +1,24 @@
+<div class="col-md-6 col-lg-4">
+    <div class="card partner-card h-100 border-0 shadow-sm" id="partner-{{ p.id }}">
+        <div class="card-body p-4 d-flex flex-column">
+            <div class="partner-logo mb-3">
+                {% if p.logo_src %}<img src="{{ p.logo_src }}" alt="{{ p.name }} logo" loading="lazy">
+                {% else %}<span class="display-6 fw-bold text-primary">{{ p.name|slice:":2"|upper }}</span>{% endif %}
+            </div>
+            <h3 class="h5 mb-1">{{ p.name }}</h3>
+            <div class="small text-muted mb-2">
+                {{ p.get_category_display }}{% if p.years %} · {{ p.years }}{% endif %}
+            </div>
+            {% if p.description %}<p class="mb-2">{{ p.description }}</p>{% endif %}
+            {% if p.project_list %}
+            <div class="small fw-semibold mt-1">Projects together</div>
+            <ul class="small mb-2 ps-3">
+                {% for item in p.project_list %}<li>{{ item }}</li>{% endfor %}
+            </ul>
+            {% endif %}
+            {% if p.website %}
+            <a href="{{ p.website }}" target="_blank" rel="noopener noreferrer" class="small mt-auto">Visit website <i class="bi bi-box-arrow-up-right"></i></a>
+            {% endif %}
+        </div>
+    </div>
+</div>

@@ -89,9 +89,9 @@ class EventForm(forms.ModelForm):
         if teacher:
             # Filter students to only show those assigned to this teacher
             students_queryset = User.objects.filter(
-                student_profile__assigned_teacher=teacher,
+                teacher_assignments__teacher=teacher,
                 is_active=True
-            )
+            ).distinct()
             
             self.fields['students'].queryset = students_queryset
             

@@ -1,4 +1,7 @@
+import datetime
+
 from django import forms
+from django.utils import timezone
 from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
 from django.contrib.auth import get_user_model
 
@@ -68,6 +71,10 @@ class CustomAuthenticationForm(AuthenticationForm):
             self.fields[field_name].widget.attrs.update({'class': 'form-control'})
 
 class PaymentProofForm(forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['proof_image'].required = True
+
     class Meta:
         model = PaymentProof
         fields = ['proof_image']
@@ -83,17 +90,13 @@ class StudentProfileForm(forms.ModelForm):
             'proficiency_level': forms.Select(attrs={'class': 'form-control'})
         }
 
-class TeacherAssignmentForm(forms.ModelForm):
-    class Meta:
-        model = StudentProfile
-        fields = ['assigned_teacher']
-        widgets = {
-            'assigned_teacher': forms.Select(attrs={'class': 'form-control'})
-        }
-    
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields['assigned_teacher'].queryset = User.objects.filter(user_type='teacher')
+def _teacher_field(label="Teacher", empty_label="No teacher"):
+    return forms.ModelChoiceField(
+        queryset=User.objects.filter(user_type='teacher', is_active=True).order_by('first_name', 'last_name'),
+        required=False, label=label, empty_label=empty_label,
+        widget=forms.Select(attrs={'class': 'form-control'}),
+        help_text="Assigned for the selected courses (you can change it per course later).",
+    )
 
 class TeacherCreateForm(UserCreationForm):
     email = forms.EmailField(required=True)
@@ -382,6 +385,8 @@ class OrganizationForm(forms.ModelForm):
             fields.extend(['start_date', 'end_date'])
         if hasattr(Organization, 'number_of_students'):
             fields.append('number_of_students')
+        if hasattr(Organization, 'price_per_student'):
+            fields.append('price_per_student')
         
         widgets = {
             'name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Organization Name'}),
@@ -418,23 +423,6 @@ class OrganizationForm(forms.ModelForm):
         return cleaned_data
 
 # accounts/forms.py
-
-class StudentCreationForm(forms.ModelForm):
-    """Form for creating student accounts by admin"""
-    first_name = forms.CharField(max_length=150, widget=forms.TextInput(attrs={'class': 'form-control'}))
-    last_name = forms.CharField(max_length=150, widget=forms.TextInput(attrs={'class': 'form-control'}))
-    email = forms.EmailField(widget=forms.EmailInput(attrs={'class': 'form-control'}))
-    password = forms.CharField(widget=forms.PasswordInput(attrs={'class': 'form-control'}))
-    organization = forms.ModelChoiceField(
-        queryset=Organization.objects.filter(is_active=True),
-        required=False,
-        widget=forms.Select(attrs={'class': 'form-control'}),
-        empty_label="No Organization (Individual Student)"
-    )
-    
-    class Meta:
-        model = User
-        fields = ['first_name', 'last_name', 'email', 'password', 'organization']
 
 class AdminUserCreationForm(UserCreationForm):
     """Form for admin to create any type of user"""
@@ -548,6 +536,37 @@ class UserRoleChangeForm(forms.ModelForm):
 class UserEditForm(forms.ModelForm):
     """Form for admin to edit basic user information"""
     
+    joined_on = forms.DateField(
+        label="Joined date",
+        required=False,
+        widget=forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+        help_text="When this person actually joined. Set a past date for students who joined before the platform existed.",
+    )
+    
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance and self.instance.pk and self.instance.date_joined:
+            self.fields['joined_on'].initial = timezone.localtime(self.instance.date_joined).date()
+    
+    def clean_joined_on(self):
+        joined_on = self.cleaned_data.get('joined_on')
+        if joined_on and joined_on > timezone.localdate():
+            raise ValidationError("Joined date cannot be in the future.")
+        return joined_on
+    
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        joined_on = self.cleaned_data.get('joined_on')
+        if joined_on:
+            current = timezone.localtime(user.date_joined) if user.date_joined else None
+            if not current or current.date() != joined_on:
+                # Keep the original time of day when only the date changes.
+                time_of_day = current.time() if current else datetime.time(9, 0)
+                user.date_joined = timezone.make_aware(datetime.datetime.combine(joined_on, time_of_day))
+        if commit:
+            user.save()
+        return user
+    
     class Meta:
         model = User
         fields = ['username', 'first_name', 'last_name', 'email', 'phone_number']
@@ -656,23 +675,17 @@ class OrganizationStudentForm(forms.ModelForm):
     
     class Meta:
         model = StudentProfile
-        fields = ['student_id', 'proficiency_level', 'assigned_teacher']
+        fields = ['student_id', 'proficiency_level']
         widgets = {
             'student_id': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'STU001'}),
             'proficiency_level': forms.Select(attrs={'class': 'form-control'}),
-            'assigned_teacher': forms.Select(attrs={'class': 'form-control'}),
         }
     
     def __init__(self, *args, **kwargs):
         organization = kwargs.pop('organization', None)
         super().__init__(*args, **kwargs)
         
-        # Limit teacher choices to active teachers
-        self.fields['assigned_teacher'].queryset = User.objects.filter(
-            user_type='teacher', 
-            is_active=True
-        )
-        self.fields['assigned_teacher'].required = False
+        self.fields['assigned_teacher'] = _teacher_field()
         
         # Add organization context
         self.organization = organization
@@ -750,23 +763,16 @@ class EnhancedStudentCreationForm(forms.ModelForm):
     
     class Meta:
         model = StudentProfile
-        fields = ['student_id', 'proficiency_level', 'assigned_teacher']
+        fields = ['student_id', 'proficiency_level']
         widgets = {
             'student_id': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'STU001 (Optional)'}),
             'proficiency_level': forms.Select(attrs={'class': 'form-control'}),
-            'assigned_teacher': forms.Select(attrs={'class': 'form-control'}),
         }
     
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         
-        # Limit teacher choices to active teachers
-        self.fields['assigned_teacher'].queryset = User.objects.filter(
-            user_type='teacher', 
-            is_active=True
-        )
-        self.fields['assigned_teacher'].empty_label = "Select Teacher (Optional)"
-        self.fields['assigned_teacher'].required = False
+        self.fields['assigned_teacher'] = _teacher_field(empty_label="Select Teacher (Optional)")
         
         # Set proficiency level as optional
         self.fields['proficiency_level'].required = False
@@ -826,20 +832,15 @@ class StudentCreationForm(forms.ModelForm):
     
     class Meta:
         model = StudentProfile
-        fields = ['student_id', 'proficiency_level', 'assigned_teacher']
+        fields = ['student_id', 'proficiency_level']
         widgets = {
             'student_id': forms.TextInput(attrs={'class': 'form-control'}),
             'proficiency_level': forms.Select(attrs={'class': 'form-control'}),
-            'assigned_teacher': forms.Select(attrs={'class': 'form-control'}),
         }
     
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['assigned_teacher'].queryset = User.objects.filter(
-            user_type='teacher',
-            is_active=True
-        )
-        self.fields['assigned_teacher'].required = False
+        self.fields['assigned_teacher'] = _teacher_field()
 
 
 # Formset for managing multiple students in organization

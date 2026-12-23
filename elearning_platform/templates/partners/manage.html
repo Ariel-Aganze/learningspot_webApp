@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% block title %}Partners{% endblock %}
+{% block content %}
+<div class="container py-4">
+    <nav aria-label="breadcrumb" class="mb-3"><ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{% url 'admin_dashboard' %}">Dashboard</a></li>
+        <li class="breadcrumb-item active">Partners</li>
+    </ol></nav>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h2 class="mb-0"><i class="bi bi-people text-primary"></i> Partners</h2>
+            <p class="text-muted mb-0">Visible partners appear on the <a href="{% url 'home' %}#partners" target="_blank">home page</a> and the <a href="{% url 'partners:list' %}" target="_blank">partners page</a>.</p>
+        </div>
+        <a href="{% url 'partners:add' %}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Add partner</a>
+    </div>
+    <div class="card shadow-sm">
+        {% if partners %}
+        <div class="table-responsive"><table class="table align-middle mb-0">
+            <thead class="table-light"><tr><th style="width:90px">Logo</th><th>Partner</th><th>Relationship</th><th>Order</th><th>Website</th><th></th></tr></thead>
+            <tbody>
+            {% for p in partners %}
+            <tr class="{% if not p.is_visible %}table-light text-muted{% endif %}">
+                <td>{% if p.logo_src %}<img src="{{ p.logo_src }}" alt="" style="max-height:40px;max-width:80px;object-fit:contain">{% else %}<span class="text-muted small">No logo</span>{% endif %}</td>
+                <td><a href="{% url 'partners:edit' p.id %}" class="fw-semibold text-decoration-none">{{ p.name }}</a>
+                    <div class="small text-muted">{{ p.get_category_display }}{% if p.years %} · {{ p.years }}{% endif %}</div></td>
+                <td>{% if p.status == 'current' %}<span class="badge bg-success">Current</span>{% else %}<span class="badge bg-secondary">Past</span>{% endif %}
+                    {% if not p.is_visible %}<span class="badge bg-warning text-dark">Hidden</span>{% endif %}</td>
+                <td>{{ p.display_order }}</td>
+                <td class="small">{% if p.website %}<a href="{{ p.website }}" target="_blank" rel="noopener">{{ p.website|truncatechars:30 }}</a>{% else %}—{% endif %}</td>
+                <td class="text-end text-nowrap">
+                    <a href="{% url 'partners:edit' p.id %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                    <form method="post" action="{% url 'partners:toggle' p.id %}" class="d-inline">{% csrf_token %}
+                        <button class="btn btn-sm btn-outline-secondary">{% if p.is_visible %}Hide{% else %}Show{% endif %}</button></form>
+                    <form method="post" action="{% url 'partners:delete' p.id %}" class="d-inline" onsubmit="return confirm('Delete {{ p.name|escapejs }}?')">{% csrf_token %}
+                        <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button></form>
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table></div>
+        {% else %}
+        <div class="card-body text-center py-5 text-muted">
+            <i class="bi bi-people" style="font-size: 2.5rem;"></i>
+            <p class="mt-2">No partners yet. The partners section stays hidden on the website until you add one.</p>
+            <a href="{% url 'partners:add' %}" class="btn btn-primary">Add the first partner</a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

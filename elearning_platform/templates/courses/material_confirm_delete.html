@@ -1,14 +1,17 @@
 {% extends 'base.html' %}
 
-{% block title %}Delete Material - E-Learning Platform{% endblock %}
+{% block title %}Delete material · LearningSpot{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center">
-    <div class="col-md-6">
+<div class="ls-narrow">
+<div class="ls-ph">
+    <div>
+        <h1>Delete material</h1>
+        <p>Students will no longer see this material.</p>
+    </div>
+</div>
+    <div>
         <div class="card shadow">
-            <div class="card-header bg-white">
-                <h2 class="text-center mb-0">Confirm Deletion</h2>
-            </div>
             <div class="card-body text-center">
                 <p class="mb-4">Are you sure you want to delete the learning material "<strong>{{ material.title }}</strong>"?</p>
                 

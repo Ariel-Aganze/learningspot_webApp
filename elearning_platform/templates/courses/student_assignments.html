@@ -1,92 +1,58 @@
 {% extends 'base.html' %}
-
 {% load custom_filters %}
 
-{% block title %}Assignments - {{ course.title }} - E-Learning Platform{% endblock %}
+{% block title %}Assignments · {{ course.title }} · LearningSpot{% endblock %}
 
 {% block content %}
-<div class="row mb-4">
-    <div class="col-md-8">
+<div class="ls-ph">
+    <div>
+        <div class="ls-ph__crumb"><a href="{% url 'student_course_dashboard' course.slug %}">{{ course.title }}</a> / Assignments</div>
         <h1>Assignments</h1>
-        <p class="lead">{{ course.title }}</p>
+        <p>Everything your teacher has set for {{ course.title }}.</p>
     </div>
-    <div class="col-md-4 text-end">
-        <a href="{% url 'student_course_dashboard' course.slug %}" class="btn btn-outline-secondary">Back to Course</a>
-    </div>
+    <div class="ls-ph__actions"><a href="{% url 'student_course_dashboard' course.slug %}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i> Back to course</a></div>
 </div>
 
-<div class="row">
-    <div class="col-12">
-        <div class="card shadow">
-            <div class="card-header bg-white">
-                <h5 class="mb-0">Course Assignments</h5>
-            </div>
-            <div class="card-body">
-                {% if assignments %}
-    <div class="list-group">
-        {% for assignment in assignments %}
-            <div class="list-group-item list-group-item-action">
-                <div class="d-flex w-100 justify-content-between">
-                    <h5 class="mb-1">
-                        {{ assignment.title }}
-                        
-                        <!-- Add badge for assignment type -->
-                        {% if assignment.submission_type == 'structured_questions' %}
-                            <span class="badge bg-info">Quiz-style</span>
-                        {% else %}
-                            <span class="badge bg-secondary">File Upload</span>
-                        {% endif %}
-                    </h5>
-                    <small class="text-muted">
-                        {% if assignment.is_past_due %}
-                            <span class="text-danger">Due date passed</span>
-                        {% else %}
-                            Due: {{ assignment.due_date|date:"M d, Y H:i" }}
-                        {% endif %}
-                    </small>
-                </div>
-                <p class="mb-1">{{ assignment.description }}</p>
-                <div class="d-flex justify-content-between align-items-center mt-2">
-                    <small class="text-muted">Points: {{ assignment.points }}</small>
-                    <div>
-                        {% if assignment.submission_status == 'submitted' %}
-                            <span class="badge bg-primary">Submitted</span>
-                            <a href="{% url 'submission_detail' assignment.submission_id %}" class="btn btn-sm btn-outline-primary ms-2">View Submission</a>
-                        {% elif assignment.submission_status == 'graded' %}
-                            <span class="badge bg-success">Graded</span>
-                            <a href="{% url 'submission_detail' assignment.submission_id %}" class="btn btn-sm btn-outline-primary ms-2">View Grade</a>
-                        {% elif assignment.submission_status == 'late' %}
-                            <span class="badge bg-warning">Late Submission</span>
-                            <a href="{% url 'submission_detail' assignment.submission_id %}" class="btn btn-sm btn-outline-primary ms-2">View Submission</a>
-                        {% elif assignment.submission_status == 'resubmit' %}
-                            <span class="badge bg-danger">Needs Resubmission</span>
-                            <a href="{% url 'assignment_detail' assignment.id %}" class="btn btn-sm btn-primary ms-2">Resubmit</a>
-                        {% else %}
-                            {% if assignment.is_past_due %}
-                                <span class="badge bg-danger">Deadline Passed</span>
-                                <a href="{% url 'assignment_detail' assignment.id %}" class="btn btn-sm btn-outline-secondary ms-2">View Details</a>
-                            {% else %}
-                                <a href="{% url 'assignment_detail' assignment.id %}" class="btn btn-sm btn-primary">
-                                    {% if assignment.submission_type == 'structured_questions' %}
-                                        Take Quiz
-                                    {% else %}
-                                        Submit Assignment
-                                    {% endif %}
-                                </a>
-                            {% endif %}
-                        {% endif %}
-                    </div>
-                </div>
-            </div>
-        {% endfor %}
-    </div>
-{% else %}
-    <div class="alert alert-info">
-        <p class="mb-0">No assignments found for this course.</p>
-    </div>
-{% endif %}
+{% if assignments %}
+<ul class="ls-items">
+    {% for assignment in assignments %}
+    {% with st=assignment.submission_status %}
+    <li class="ls-item">
+        <span class="ls-item__icon {% if st == 'graded' %}ls-item__icon--green{% elif st == 'resubmit' or not st and assignment.is_past_due %}ls-item__icon--danger{% elif st %}ls-item__icon--purple{% else %}ls-item__icon--warn{% endif %}"><i class="bi {% if assignment.submission_type == 'structured_questions' %}bi-ui-checks{% else %}bi-file-earmark-arrow-up{% endif %}"></i></span>
+        <div class="ls-item__body">
+            <p class="ls-item__title">{{ assignment.title }}</p>
+            <p class="ls-item__desc">{{ assignment.description|truncatechars:180 }}</p>
+            <div class="ls-item__meta">
+                <span><i class="bi bi-calendar-event"></i>{% if assignment.is_past_due %}Due date passed{% else %}Due {{ assignment.due_date|date:"M d, Y H:i" }}{% endif %}</span>
+                <span><i class="bi bi-star"></i>{{ assignment.points }} points</span>
+                <span>{% if assignment.submission_type == 'structured_questions' %}Questions{% else %}File upload{% endif %}</span>
             </div>
         </div>
-    </div>
-</div>
+        <div class="ls-item__side">
+            {% if st == 'submitted' %}
+                <span class="ls-pill">Submitted</span>
+                <a href="{% url 'submission_detail' assignment.submission_id %}" class="btn btn-sm btn-outline-secondary">View submission</a>
+            {% elif st == 'graded' %}
+                <span class="ls-pill ls-pill--green">Graded</span>
+                <a href="{% url 'submission_detail' assignment.submission_id %}" class="btn btn-sm btn-outline-secondary">View grade</a>
+            {% elif st == 'late' %}
+                <span class="ls-pill ls-pill--warn">Late submission</span>
+                <a href="{% url 'submission_detail' assignment.submission_id %}" class="btn btn-sm btn-outline-secondary">View submission</a>
+            {% elif st == 'resubmit' %}
+                <span class="ls-pill ls-pill--danger">Needs resubmission</span>
+                <a href="{% url 'assignment_detail' assignment.id %}" class="btn btn-sm btn-primary">Resubmit</a>
+            {% elif assignment.is_past_due %}
+                <span class="ls-pill ls-pill--danger">Deadline passed</span>
+                <a href="{% url 'assignment_detail' assignment.id %}" class="btn btn-sm btn-outline-secondary">Details</a>
+            {% else %}
+                <a href="{% url 'assignment_detail' assignment.id %}" class="btn btn-sm btn-primary">{% if assignment.submission_type == 'structured_questions' %}Answer questions{% else %}Submit assignment{% endif %}</a>
+            {% endif %}
+        </div>
+    </li>
+    {% endwith %}
+    {% endfor %}
+</ul>
+{% else %}
+<div class="ls-panel ls-empty"><i class="bi bi-journal-text"></i><h3>No assignments yet</h3><p>Assignments for this course will appear here.</p></div>
+{% endif %}
 {% endblock %}

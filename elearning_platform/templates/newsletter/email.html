@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ newsletter.subject }}</title>
+</head>
+<body style="margin:0;padding:0;background:#f4f4f4;font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;color:#333;line-height:1.6;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f4f4f4;padding:24px 0;">
+        <tr><td align="center">
+            <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:8px;overflow:hidden;">
+                <tr><td style="background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);background-color:#667eea;color:#ffffff;padding:24px 30px;">
+                    <div style="font-size:20px;font-weight:700;">LearningSpot</div>
+                    {% if is_test %}<div style="font-size:12px;opacity:.9;">Test email — only you received this.</div>{% endif %}
+                </td></tr>
+                <tr><td style="padding:30px;">
+                    <h1 style="font-size:22px;margin:0 0 16px 0;color:#222;">{{ newsletter.subject }}</h1>
+                    <div style="font-size:15px;">{{ newsletter.body|urlize|linebreaks }}</div>
+                </td></tr>
+                <tr><td style="padding:20px 30px;background:#f8f9fa;font-size:12px;color:#777;text-align:center;">
+                    You are receiving this because you subscribed to LearningSpot updates{% if site_url %} at <a href="{{ site_url }}" style="color:#667eea;">{{ site_url }}</a>{% endif %}.<br>
+                    LearningSpot Ltd · Kigali, Rwanda<br>
+                    {% if unsubscribe_url %}<a href="{{ unsubscribe_url }}" style="color:#667eea;">Unsubscribe</a>{% endif %}
+                </td></tr>
+            </table>
+        </td></tr>
+    </table>
+</body>
+</html>

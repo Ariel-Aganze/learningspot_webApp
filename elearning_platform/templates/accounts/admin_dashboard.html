@@ -1,99 +1,44 @@
 {% extends 'base.html' %}
 {% load subscription_filters %}
 
-{% block title %}Admin Dashboard - E-Learning Platform{% endblock %}
+{% block title %}Admin dashboard · LearningSpot{% endblock %}
 
 {% block extra_css %}
 <style>
-    .nav-pills .nav-link.active {
-        background-color: var(--primary-color);
-    }
-    .nav-pills .nav-link {
-        color: #333;
-    }
-    .pagination .page-item.active .page-link {
-        background-color: var(--primary-color);
-        border-color: var(--primary-color);
-    }
-    .pagination .page-link {
-        color: #333;
-    }
-    .user-management-stats {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        color: white;
-        border-radius: 10px;
-        padding: 20px;
-        margin-bottom: 20px;
-    }
-    .stat-card {
-        background: rgba(255, 255, 255, 0.1);
-        border-radius: 8px;
-        padding: 15px;
-        text-align: center;
-        backdrop-filter: blur(10px);
-    }
-    .user-actions .btn {
-        margin: 2px;
-    }
+    .user-management-stats { background: radial-gradient(120% 160% at 0% 0%, #2c2750 0%, #15122b 55%, #0d0c19 100%); color: #fff; border-radius: 18px; padding: 20px; margin-bottom: 20px; }
+    .user-management-stats h3, .user-management-stats h4 { color: #fff; }
+    .stat-card { background: rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 15px; text-align: center; }
+    .user-actions .btn { margin: 2px; }
 </style>
 {% endblock %}
 
+{% block portal_heading %}
+<h1 class="ls-topbar__h1">{% now "H" as hour %}{% if hour < "12" %}Good morning{% elif hour < "18" %}Good afternoon{% else %}Good evening{% endif %}, {{ request.user.first_name|default:request.user.username }}.</h1>
+<p class="ls-topbar__sub">{% with waiting=portal_alerts|length %}{% if waiting %}<a href="#overview" data-tab-link="overview">{{ waiting }} thing{{ waiting|pluralize }}</a> need{{ waiting|pluralize:"s," }} your attention today.{% else %}Everything is up to date. Nice work!{% endif %}{% endwith %}</p>
+{% endblock %}
+
 {% block content %}
-
-<div class="row mb-4">
-    <div class="col-12">
-        <h1>Admin Dashboard</h1>
-        <p class="lead">Welcome back, {{ request.user.first_name|default:request.user.username }}!</p>
-    </div>
-</div>
-
 <div class="row">
     <div class="col-12">
-        <ul class="nav nav-pills mb-4" id="adminTabs" role="tablist">
-            <li class="nav-item" role="presentation">
-                <button class="nav-link active" id="pending-tab" data-bs-toggle="pill" data-bs-target="#pending" type="button" role="tab">Pending Approvals</button>
-            </li>
-            <li class="nav-item" role="presentation">
-                <button class="nav-link" id="user-management-tab" data-bs-toggle="pill" data-bs-target="#user-management" type="button" role="tab">User Management</button>
-            </li>
-            <li class="nav-item" role="presentation">
-                <button class="nav-link" id="courses-tab" data-bs-toggle="pill" data-bs-target="#courses" type="button" role="tab">
-                    <i class="fas fa-graduation-cap"></i> Course Management
-                </button>
-            </li>
-            <li class="nav-item" role="presentation">
-                <button class="nav-link" id="payment-settings-tab" data-bs-toggle="pill" data-bs-target="#payment-settings" type="button" role="tab">
-                    <i class="fas fa-credit-card"></i> Payment Settings
-                </button>
-            </li>
-            <li class="nav-item" role="presentation">
-                <button class="nav-link" id="students-tab" data-bs-toggle="pill" data-bs-target="#students" type="button" role="tab">Students</button>
-            </li>
-            <li class="nav-item" role="presentation">
-                <button class="nav-link" id="teachers-tab" data-bs-toggle="pill" data-bs-target="#teachers" type="button" role="tab">Teachers</button>
-            </li>
-            <li class="nav-item" role="presentation">
-                <button class="nav-link" id="organizations-tab" data-bs-toggle="pill" data-bs-target="#organizations" type="button" role="tab">Organizations</button>
-            </li>
-            <li class="nav-item" role="presentation">
-                <button class="nav-link" id="assignments-tab" data-bs-toggle="pill" data-bs-target="#assignments" type="button" role="tab">Assignments</button>
-            </li>
-            <li class="nav-item" role="presentation">
-                <button class="nav-link" id="materials-tab" data-bs-toggle="pill" data-bs-target="#materials" type="button" role="tab">Learning Materials</button>
-            </li>
-            <li class="nav-item" role="presentation">
-    <button class="nav-link" id="subscriptions-tab" data-bs-toggle="pill" data-bs-target="#subscriptions" type="button" role="tab">
-        <i class="fas fa-credit-card"></i> Subscription Management
-        {% if admin_pending_payments > 0 %}
-            <span class="badge bg-warning">{{ admin_pending_payments }}</span>
-        {% endif %}
-    </button>
-</li>
+        <ul class="nav ls-tabs ls-tabs--scroll" id="adminTabs" role="tablist">
+            <li role="presentation"><button class="nav-link active" id="overview-tab" data-bs-toggle="pill" data-bs-target="#overview" type="button" role="tab"><i class="bi bi-grid-1x2"></i> Overview</button></li>
+            <li role="presentation"><button class="nav-link" id="pending-tab" data-bs-toggle="pill" data-bs-target="#pending" type="button" role="tab">Enrollments{% if admin_alert_pending_enrollments %} <span class="ls-new-dot">{{ admin_alert_pending_enrollments }}</span>{% endif %}</button></li>
+            <li role="presentation"><button class="nav-link" id="students-tab" data-bs-toggle="pill" data-bs-target="#students" type="button" role="tab">Students</button></li>
+            <li role="presentation"><button class="nav-link" id="teachers-tab" data-bs-toggle="pill" data-bs-target="#teachers" type="button" role="tab">Teachers</button></li>
+            <li role="presentation"><button class="nav-link" id="organizations-tab" data-bs-toggle="pill" data-bs-target="#organizations" type="button" role="tab">Organizations{% if admin_alert_org_requests %} <span class="ls-new-dot">{{ admin_alert_org_requests }}</span>{% endif %}</button></li>
+            <li role="presentation"><button class="nav-link" id="courses-tab" data-bs-toggle="pill" data-bs-target="#courses" type="button" role="tab">Courses</button></li>
+            <li role="presentation"><button class="nav-link" id="assignments-tab" data-bs-toggle="pill" data-bs-target="#assignments" type="button" role="tab">Assignments</button></li>
+            <li role="presentation"><button class="nav-link" id="materials-tab" data-bs-toggle="pill" data-bs-target="#materials" type="button" role="tab">Materials</button></li>
+            <li role="presentation"><button class="nav-link" id="subscriptions-tab" data-bs-toggle="pill" data-bs-target="#subscriptions" type="button" role="tab">Subscriptions{% if admin_pending_payments > 0 %} <span class="ls-new-dot ls-new-dot--warn">{{ admin_pending_payments }}</span>{% endif %}</button></li>
+            <li role="presentation"><button class="nav-link" id="user-management-tab" data-bs-toggle="pill" data-bs-target="#user-management" type="button" role="tab">Users</button></li>
+            <li role="presentation"><button class="nav-link" id="payment-settings-tab" data-bs-toggle="pill" data-bs-target="#payment-settings" type="button" role="tab">Payment instructions</button></li>
         </ul>
 
         <div class="tab-content" id="adminTabContent">
+            {% include 'accounts/_admin_overview.html' %}
+
             <!-- Pending Approvals Tab -->
-            <div class="tab-pane fade show active" id="pending" role="tabpanel">
+            <div class="tab-pane fade" id="pending" role="tabpanel">
                 <div class="card shadow">
                     <div class="card-header bg-white">
                         <h5 class="mb-0">Pending Payment Approvals</h5>
@@ -591,6 +536,7 @@
                                         <th>Student ID</th>
                                         <th>Name</th>
                                         <th>Email</th>
+                                        <th>Joined</th>
                                         <th>Assigned Teacher</th>
                                         <th>Courses</th>
                                         <th>Status</th>
@@ -616,12 +562,16 @@
                                             </div>
                                         </td>
                                         <td>{{ student.email }}</td>
+                                        <td class="text-nowrap">
+                                            {{ student.date_joined|date:"M d, Y" }}
+                                            {% if student.date_joined >= new_since %}<span class="badge bg-success ms-1">New</span>{% endif %}
+                                        </td>
                                         <td>
-                                            {% if student.student_profile.assigned_teacher %}
-                                                {{ student.student_profile.assigned_teacher.get_full_name|default:student.student_profile.assigned_teacher.username }}
-                                            {% else %}
+                                            {% for row in student.teacher_assignments.all %}
+                                                <div class="small text-nowrap">{% if row.course %}<span class="text-muted">{{ row.course.title|truncatechars:20 }}:</span> {% endif %}{{ row.teacher.get_full_name|default:row.teacher.username }}</div>
+                                            {% empty %}
                                                 <span class="text-muted">Not assigned</span>
-                                            {% endif %}
+                                            {% endfor %}
                                         </td>
                                         <td>
                                             {% with assigned_courses=student.assigned_courses.all %}
@@ -708,7 +658,8 @@
                                         </td>
                                         <td>
                                             <div class="btn-group btn-group-sm">
-                                                <a href="{% url 'assign_teacher' student.id %}" class="btn btn-outline-primary">Assign Teacher</a>
+                                                <a href="{% url 'edit_user' student.id %}" class="btn btn-outline-secondary" title="Edit details and joined date">Edit</a>
+                                                <a href="{% url 'assign_teacher' student.id %}" class="btn btn-outline-primary">Teachers</a>
                                                 <!-- <a href="{% url 'set_course_periods' student.id %}" class="btn btn-outline-info">Set Periods</a> -->
                                                 <form method="post" action="{% url 'toggle_user_status' student.id %}" style="display: inline;">
                                                     {% csrf_token %}
@@ -787,6 +738,7 @@
                                         <th>Name</th>
                                         <th>Email</th>
                                         <th>Phone</th>
+                                        <th>Joined</th>
                                         <th>Status</th>
                                         <th>Students</th>
                                         <th>Actions</th>
@@ -800,6 +752,10 @@
                                         </td>
                                         <td>{{ teacher.email }}</td>
                                         <td>{{ teacher.phone_number|default:"Not provided" }}</td>
+                                        <td class="text-nowrap">
+                                            {{ teacher.date_joined|date:"M d, Y" }}
+                                            {% if teacher.date_joined >= new_since %}<span class="badge bg-success ms-1">New</span>{% endif %}
+                                        </td>
                                         <td>
                                             <span class="badge {% if teacher.is_active %}bg-success{% else %}bg-secondary{% endif %}">
                                                 {% if teacher.is_active %}Active{% else %}Inactive{% endif %}
@@ -810,6 +766,7 @@
                                         </td>
                                         <td>
                                             <div class="btn-group btn-group-sm">
+                                                <a href="{% url 'edit_user' teacher.id %}" class="btn btn-outline-secondary btn-sm" title="Edit details and joined date">Edit</a>
                                                 <form method="post" action="{% url 'toggle_user_status' teacher.id %}" style="display: inline;">
                                                     {% csrf_token %}
                                                     {% if teacher.is_active %}
@@ -873,13 +830,61 @@
             
            <!-- Enhanced Organizations Tab -->
 <div class="tab-pane fade" id="organizations" role="tabpanel">
+    {% if pending_org_enrollments %}
+    <div class="card shadow mb-4 border-warning">
+        <div class="card-header bg-warning-subtle d-flex justify-content-between align-items-center">
+            <h5 class="mb-0"><i class="fas fa-building"></i> Program requests from organizations
+                <span class="badge bg-danger">{{ pending_org_enrollments|length }}</span></h5>
+            <a href="{% url 'organization_programs' %}" class="btn btn-sm btn-outline-secondary" target="_blank">View public page</a>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Organization</th>
+                            <th>Program</th>
+                            <th>Employees</th>
+                            <th>Total</th>
+                            <th>Contact</th>
+                            <th>Received</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in pending_org_enrollments %}
+                        <tr>
+                            <td><strong>{{ r.organization_name }}</strong>
+                                {% if r.preferred_start_date %}<br><small class="text-muted">Start: {{ r.preferred_start_date|date:"M d, Y" }}</small>{% endif %}
+                                {% if r.message %}<br><small class="text-muted" title="{{ r.message }}">{{ r.message|truncatechars:60 }}</small>{% endif %}
+                            </td>
+                            <td>{{ r.course.title }}</td>
+                            <td>{{ r.number_of_employees }}</td>
+                            <td class="text-nowrap">RWF {{ r.total_price|floatformat:0 }}<br><small class="text-muted">RWF {{ r.price_per_employee|floatformat:0 }} each</small></td>
+                            <td>{{ r.contact_person }}<br><small><a href="mailto:{{ r.contact_email }}">{{ r.contact_email }}</a>{% if r.contact_phone %}<br>{{ r.contact_phone }}{% endif %}</small></td>
+                            <td class="text-nowrap">{{ r.created_at|date:"M d, Y" }}</td>
+                            <td>
+                                <form method="post" action="{% url 'review_organization_enrollment' r.id %}" class="d-flex gap-1">
+                                    {% csrf_token %}
+                                    <button name="action" value="approve" class="btn btn-sm btn-success">Approve</button>
+                                    <button name="action" value="reject" class="btn btn-sm btn-outline-danger" onclick="return confirm('Reject this request?')">Reject</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endif %}
     <div class="card shadow">
         <div class="card-header bg-white d-flex justify-content-between align-items-center">
             <h5 class="mb-0">Organization Management</h5>
             <div class="btn-group">
-                <!-- <a href="{% url 'create_organization' %}" class="btn btn-sm btn-outline-primary">
-                    <i class="fas fa-plus"></i> Add Organization
-                </a> -->
+                <a href="{% url 'organization_list' %}" class="btn btn-sm btn-outline-primary">
+                    <i class="fas fa-list"></i> All organizations
+                </a>
                 <a href="{% url 'create_organization_with_students' %}" class="btn btn-sm btn-primary">
                     <i class="fas fa-users"></i> Create with Students
                 </a>
@@ -901,7 +906,7 @@
                     </thead>
                     <tbody>
                         {% for org in organizations %}
-                        <tr>
+                        <tr style="cursor:pointer" onclick="if(!event.target.closest('a,button,form'))window.location='{% url 'organization_detail' org.id %}'">
                             <td>
                                 <div>
                                     <strong>{{ org.name }}</strong>
@@ -959,72 +964,9 @@
                                 </span>
                             </td>
                             <td>
-                                <div class="btn-group btn-group-sm" role="group">
-                                    <!-- View Details -->
-                                    <a href="{% url 'organization_detail' org.id %}" 
-                                       class="btn btn-outline-info" 
-                                       title="View Details">
-                                        <i class="fas fa-eye"></i>
-                                    </a>
-                                    
-                                    <!-- Edit Organization -->
-                                    <a href="{% url 'update_organization' org.id %}" 
-                                       class="btn btn-outline-primary" 
-                                       title="Edit Organization">
-                                        <i class="fas fa-edit"></i>
-                                    </a>
-                                    
-                                    <!-- Manage Students -->
-                                    <a href="{% url 'update_organization_with_students' org.id %}" 
-                                       class="btn btn-outline-success" 
-                                       title="Manage Students">
-                                        <i class="fas fa-users"></i>
-                                    </a>
-                                    
-                                    <!-- Set Period -->
-                                    <a href="{% url 'set_organization_period' org.id %}" 
-                                       class="btn btn-outline-warning" 
-                                       title="Set Period">
-                                        <i class="fas fa-calendar"></i>
-                                    </a>
-                                    
-                                    <!-- Toggle Status -->
-                                    <div class="btn-group">
-                                        <button type="button" class="btn btn-outline-secondary dropdown-toggle" 
-                                                data-bs-toggle="dropdown" title="More Actions">
-                                            <i class="fas fa-ellipsis-h"></i>
-                                        </button>
-                                        <ul class="dropdown-menu">
-                                            {% if org.is_active %}
-                                                <li>
-                                                    <form method="post" action="{% url 'toggle_organization_status' org.id %}" class="dropdown-item-form">
-                                                        {% csrf_token %}
-                                                        <button type="submit" class="dropdown-item text-warning" 
-                                                                onclick="return confirm('Deactivate {{ org.name }}?')">
-                                                            <i class="fas fa-pause"></i> Deactivate
-                                                        </button>
-                                                    </form>
-                                                </li>
-                                            {% else %}
-                                                <li>
-                                                    <form method="post" action="{% url 'toggle_organization_status' org.id %}" class="dropdown-item-form">
-                                                        {% csrf_token %}
-                                                        <button type="submit" class="dropdown-item text-success" 
-                                                                onclick="return confirm('Activate {{ org.name }}?')">
-                                                            <i class="fas fa-play"></i> Activate
-                                                        </button>
-                                                    </form>
-                                                </li>
-                                            {% endif %}
-                                            <li><hr class="dropdown-divider"></li>
-                                            <li>
-                                                <a class="dropdown-item text-info" href="{% url 'organization_detail' org.id %}">
-                                                    <i class="fas fa-chart-bar"></i> View Statistics
-                                                </a>
-                                            </li>
-                                        </ul>
-                                    </div>
-                                </div>
+                                <a href="{% url 'organization_detail' org.id %}" class="btn btn-sm btn-primary">
+                                    Open <i class="fas fa-chevron-right"></i>
+                                </a>
                             </td>
                         </tr>
                         {% endfor %}
@@ -1469,10 +1411,27 @@
 
 {% block extra_js %}
 <script>
+document.addEventListener('DOMContentLoaded', function () {
+    var tabs = document.querySelectorAll('#adminTabs [data-bs-toggle="pill"], [data-bs-toggle="pill"][data-bs-target]');
+    function openFromHash() {
+        if (!window.location.hash) return;
+        var btn = document.querySelector('[data-bs-toggle="pill"][data-bs-target="' + window.location.hash + '"]');
+        if (btn && window.bootstrap) bootstrap.Tab.getOrCreateInstance(btn).show();
+    }
+    tabs.forEach(function (btn) {
+        btn.addEventListener('shown.bs.tab', function () {
+            history.replaceState(null, '', btn.getAttribute('data-bs-target'));
+        });
+    });
+    openFromHash();
+    window.addEventListener('hashchange', openFromHash);
+});
+</script>
+<script>
 // Preserve active tab on page reload
 $(document).ready(function() {
     var activeTab = localStorage.getItem('activeAdminTab');
-    if (activeTab) {
+    if (activeTab && !window.location.hash) {
         $('#adminTabs button[data-bs-target="' + activeTab + '"]').tab('show');
     }
     

@@ -29,7 +29,7 @@ python-bidi==0.6.6
 python-decouple==3.8
 PyYAML==6.0.2
 qrcode==7.4.2
-reportlab==3.6.13
+reportlab==4.4.10
 requests==2.32.5
 six==1.17.0
 sqlparse==0.5.3
@@ -42,4 +42,4 @@ uritools==5.0.0
 urllib3==2.5.0
 webencodings==0.5.1
 whitenoise==6.11.0
-xhtml2pdf==0.2.11
+xhtml2pdf==0.2.17

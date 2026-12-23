@@ -1,17 +1,15 @@
 {% extends 'base.html' %}
 {% load crispy_forms_tags %}
 
-{% block title %}Update Profile - E-Learning Platform{% endblock %}
+{% block title %}My profile · LearningSpot{% endblock %}
 
 {% block content %}
-<div class="row mb-4">
-    <div class="col-12">
-        <h1>Update Your Profile</h1>
-        <p class="lead">Update your teacher information and settings</p>
-        <div class="alert alert-info">
-            <p class="mb-0">You can update any field individually. Leave fields blank to keep their current values.</p>
-        </div>
+<div class="ls-ph">
+    <div>
+        <h1>My profile</h1>
+        <p>Update your details and password. Fields you leave blank keep their current values.</p>
     </div>
+    <div class="ls-ph__actions"><a href="{% url 'teacher_dashboard' %}" class="btn btn-outline-secondary">Dashboard</a></div>
 </div>
 
 <div class="row">

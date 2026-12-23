@@ -1,0 +1,53 @@
+{# The student's assistant. Free chat is switched on by settings.AI_ASSISTANT_URL; until then it offers quick help. #}
+<section class="ls-ai" data-assistant data-endpoint="{{ assistant_endpoint }}" aria-label="LearningSpot AI Assistant">
+    <header class="ls-ai__head">
+        <span class="ls-ai__spark"><i class="bi bi-stars"></i></span>
+        <div class="flex-grow-1">
+            <strong>LearningSpot AI Assistant</strong>
+            {% if not assistant_endpoint %}<span class="ls-ai__soon">Coming soon</span>{% endif %}
+        </div>
+        {% if drawer %}<button type="button" class="ls-ai__close" data-bs-dismiss="offcanvas" aria-label="Close assistant"><i class="bi bi-chevron-double-right"></i></button>{% endif %}
+    </header>
+
+    <div class="ls-ai__thread" data-assistant-thread aria-live="polite">
+        <div class="ls-ai__date">{{ portal_today|date:"d/m/Y" }}</div>
+        <div class="ls-ai__msg ls-ai__msg--bot">
+            <strong>Hi {{ user.first_name|default:user.username }}! Can I help you?</strong>
+            <p>{% if assistant_endpoint %}Ask me about your lessons, a hard topic or how to use LearningSpot.{% else %}Soon I'll explain lessons, answer your questions and help you practise. For now, here are answers to what students ask most:{% endif %}</p>
+            <div class="ls-ai__chips">
+                <button type="button" data-assistant-ask="grades">Where do I see my grades?</button>
+                <button type="button" data-assistant-ask="classes">When is my next class?</button>
+                <button type="button" data-assistant-ask="pay">How do I pay my monthly fee?</button>
+                <button type="button" data-assistant-ask="recommend">Recommend a course</button>
+            </div>
+        </div>
+    </div>
+
+    <form class="ls-ai__compose" data-assistant-form>
+        <textarea name="message" rows="2" placeholder="{% if assistant_endpoint %}Ask whatever you want to know…{% else %}Free chat with the AI is coming soon…{% endif %}" {% if not assistant_endpoint %}disabled{% endif %} aria-label="Message the assistant"></textarea>
+        <div class="d-flex align-items-center justify-content-between">
+            <small class="ls-ai__hint">{% if assistant_endpoint %}Answers may be imperfect: check with your teacher.{% else %}Tap a question above for quick help.{% endif %}</small>
+            <button type="submit" class="ls-ai__send" {% if not assistant_endpoint %}disabled{% endif %} aria-label="Send"><i class="bi bi-send-fill"></i></button>
+        </div>
+    </form>
+
+    {# Quick-help answers #}
+    <template data-answer="grades">
+        <p>Open a course under <strong>My courses</strong> in the menu, then <strong>Assignments</strong> or <strong>Quizzes</strong>. Grades and your teacher's feedback appear there once your work is marked.</p>
+        {% if portal_courses %}<a href="{% url 'student_course_dashboard' portal_courses.0.slug %}">Open {{ portal_courses.0.title }} <i class="bi bi-arrow-right"></i></a>{% endif %}
+    </template>
+    <template data-answer="classes">
+        <p>Your teacher schedules your classes. Each one is listed in <strong>My classes</strong> with its date, time and meeting link.</p>
+        <a href="{% url 'view_events' %}">See my classes <i class="bi bi-arrow-right"></i></a>
+    </template>
+    <template data-answer="pay">
+        <p>Go to <strong>Payments</strong>, pick the month you're paying for and upload your proof of payment. Our team confirms it, usually within a day.</p>
+        <a href="{% url 'subscriptions:dashboard' %}">Open payments <i class="bi bi-arrow-right"></i></a>
+    </template>
+    <template data-answer="recommend">
+        {% if portal_suggestions %}<p>Here are courses you haven't started yet:</p>
+        <ul>{% for c in portal_suggestions %}<li><a href="{% url 'course_detail' c.slug %}">{{ c.title }}</a>{% if c.is_self_paced %} · self-paced{% endif %}{% if c.is_free %} · free{% endif %}</li>{% endfor %}</ul>
+        {% else %}<p>You're already enrolled in all our current courses. New ones are announced in the newsletter.</p>{% endif %}
+        <a href="{% url 'course_list' %}">Browse all courses <i class="bi bi-arrow-right"></i></a>
+    </template>
+</section>

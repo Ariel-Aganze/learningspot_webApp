@@ -1,0 +1,59 @@
+{% load static %}
+{% url 'teacher_dashboard' as u_dash %}{% url 'view_events' as u_events %}{% url 'create_event' as u_new_event %}{% url 'material_list' as u_mat %}{% url 'assignment_list' as u_asg %}{% url 'quiz_list' as u_quiz %}{% url 'teacher_update_profile' as u_profile %}
+<aside class="ls-side ls-side--teacher" id="lsSide" aria-label="Teacher navigation">
+    <div class="ls-side__top">
+        <a class="ls-side__brand" href="{{ u_dash }}" aria-label="LearningSpot teacher portal">
+            <img src="{% static 'images/site/logo-mark.png' %}" alt="">
+            <span>Learning<b>Spot</b></span>
+        </a>
+        <span class="ls-side__role ls-side__role--teacher">Teacher</span>
+        <button class="ls-side__close d-lg-none" type="button" data-portal-close aria-label="Close menu"><i class="bi bi-x-lg"></i></button>
+    </div>
+
+    <nav class="ls-side__scroll">
+        <div class="ls-side__label">General</div>
+        <ul class="ls-side__nav">
+            <li><a href="{{ u_dash }}" class="{% if request.path == u_dash %}active{% endif %}"><i class="bi bi-house-door"></i> Dashboard</a></li>
+            <li><a href="{{ u_dash }}#students"><i class="bi bi-people"></i> My students</a></li>
+            <li><a href="{{ u_events }}" class="{% if request.path == u_events or request.path|slice:':14' == '/events/event/' and request.path != u_new_event %}active{% endif %}"><i class="bi bi-calendar-week"></i> My classes</a></li>
+            <li><a href="{{ u_new_event }}" class="{% if request.path == u_new_event %}active{% endif %}"><i class="bi bi-calendar-plus"></i> Schedule a class</a></li>
+        </ul>
+
+        <div class="ls-side__label">Teaching</div>
+        <ul class="ls-side__nav">
+            <li><a href="{{ u_mat }}" class="{% if request.path|slice:':19' == '/courses/materials/' %}active{% endif %}"><i class="bi bi-folder2-open"></i> Materials</a></li>
+            <li><a href="{{ u_asg }}" class="{% if request.path == u_asg or request.path|slice:':21' == '/courses/submissions/' %}active{% endif %}"><i class="bi bi-journal-text"></i> Assignments</a></li>
+            <li><a href="{{ u_quiz }}" class="{% if request.path|slice:':9' == '/quizzes/' %}active{% endif %}"><i class="bi bi-ui-checks"></i> Quizzes</a></li>
+        </ul>
+
+        <div class="ls-side__label">My courses</div>
+        <ul class="ls-side__nav ls-side__courses">
+            {% for c in portal_courses %}
+            {% url 'teacher_course_management' c.slug as u_course %}
+            <li><a href="{{ u_course }}" class="{% if request.path == u_course %}active{% endif %}" title="{{ c.title }}"><i class="bi bi-journal-richtext"></i> <span class="text-truncate">{{ c.title }}</span></a></li>
+            {% empty %}
+            <li class="ls-side__empty">No courses yet. Our team assigns students to you per course.</li>
+            {% endfor %}
+        </ul>
+
+        <div class="ls-side__label">Account</div>
+        <ul class="ls-side__nav">
+            <li><a href="{{ u_profile }}" class="{% if request.path == u_profile %}active{% endif %}"><i class="bi bi-person-circle"></i> My profile</a></li>
+            <li><a href="{% url 'home' %}"><i class="bi bi-globe2"></i> Go to website</a></li>
+        </ul>
+    </nav>
+
+    <div class="ls-side__bottom">
+        <div class="ls-side__user">
+            <span class="ls-avatar">{{ user.first_name|default:user.username|slice:":1"|upper }}{{ user.last_name|slice:":1"|upper }}</span>
+            <div class="flex-grow-1 min-w-0">
+                <strong class="d-block text-truncate">{{ user.get_full_name|default:user.username }}</strong>
+                <small class="d-block text-truncate">{{ user.email|default:"Teacher" }}</small>
+            </div>
+            <form method="post" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button type="submit" class="ls-side__logout" title="Log out" aria-label="Log out"><i class="bi bi-box-arrow-right"></i></button>
+            </form>
+        </div>
+    </div>
+</aside>

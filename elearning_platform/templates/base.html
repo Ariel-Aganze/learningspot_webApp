@@ -1,523 +1,276 @@
+{% load human_check %}
 {% load static %}
 {% load subscription_filters %}
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Learning Spot{% endblock %}</title>
-    <!-- Simple Favicon -->
-    <link rel="icon" type="image/png" href="{% static 'images/g_logo.png' %}">
-    <!-- Bootstrap CSS -->
+    <title>{% block title %}LearningSpot{% endblock %}</title>
+    <meta name="description" content="{% block meta_description %}LearningSpot: English, digital and professional skills for Rwanda. Self-paced courses, expert teachers and training programs for organizations.{% endblock %}">
+    <meta name="theme-color" content="#15122b">
+    {% block meta %}{% endblock %}
+    <link rel="icon" type="image/png" href="{% static 'images/site/logo-mark.png' %}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
-    <!-- Bootstrap Icons -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
-    <!-- Custom CSS -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="{% static 'css/style.css' %}">
-    <style>
-    :root {
-        --primary-color: #47e205;
-        --secondary-color: #2e206d;
-    }
-    
-    .btn-primary {
-        background-color: var(--primary-color);
-        border-color: var(--primary-color);
-    }
-    
-    .btn-primary:hover {
-        background-color: #3ac004;
-        border-color: #3ac004;
-    }
-    
-    .btn-secondary {
-        background-color: var(--secondary-color);
-        border-color: var(--secondary-color);
-    }
-    
-    .text-primary {
-        color: var(--primary-color) !important;
-    }
-    
-    .text-secondary {
-        color: var(--secondary-color) !important;
-    }
-    
-    .navbar {
-        background-color: white;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-    }
-    
-    .navbar-brand {
-        color: var(--primary-color);
-        font-weight: bold;
-        padding: 0.5rem 0;
-    }
-    
-    .navbar-brand img {
-        height: 75px;
-        width: auto;
-        transition: transform 0.3s ease;
-    }
-    
-    .navbar-brand:hover img {
-        transform: scale(1.05);
-    }
-    
-    .nav-link {
-        color: #333;
-    }
-    
-    .nav-link:hover {
-        color: var(--primary-color);
-    }
-    
-    .dropdown-menu .dropdown-item:active {
-        background-color: var(--primary-color);
-    }
-    
-    /* Footer Styles */
-    .footer {
-        background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
-        color: #333;
-        margin-top: 60px;
-        border-top: 3px solid var(--primary-color);
-    }
-    
-    .footer-upper {
-        padding: 40px 0 20px 0;
-    }
-    
-    .footer-lower {
-        background-color: white; /* White background */
-        padding: 20px 0;
-        border-top: 1px solid rgba(0, 0, 0, 0.1);
-        color: var(--primary-color); /* Green text */
-    }
-    
-    .footer-section h5 {
-        color: var(--secondary-color) !important;
-        margin-bottom: 20px;
-        font-weight: 600;
-    }
-    
-    .footer-link {
-        color: #6c757d;
-        text-decoration: none;
-        transition: color 0.3s ease;
-        font-size: 0.9rem;
-    }
-    
-    .footer-link:hover {
-        color: var(--primary-color);
-        text-decoration: none;
-    }
-    
-    .contact-info li {
-        color: #6c757d;
-        font-size: 0.9rem;
-    }
-    
-    .social-link {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 35px;
-        height: 35px;
-        background-color: var(--primary-color);
-        color: white;
-        border-radius: 50%;
-        text-decoration: none;
-        transition: all 0.3s ease;
-        font-size: 1rem;
-    }
-    
-    .social-link:hover {
-        background-color: var(--secondary-color);
-        color: white;
-        transform: translateY(-2px);
-        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
-    }
-    
-    .footer-logo {
-        color: var(--primary-color); /* Green text */
-    }
-    
-    .footer-logo img {
-        height: 70px;
-        width: auto;
-        filter: none; /* Keep original green logo */
-    }
-    
-    .footer-copyright {
-        color: var(--primary-color); /* Green copyright */
-        font-size: 0.9rem;
-    }
-    
-    /* Responsive footer */
-    @media (max-width: 768px) {
-        .footer-upper {
-            padding: 30px 0 15px 0;
-        }
-        
-        .footer-section {
-            text-align: center;
-            margin-bottom: 30px;
-        }
-        
-        .footer-lower {
-            text-align: center;
-        }
-        
-        .footer-logo {
-            justify-content: center;
-            margin-bottom: 15px;
-        }
-        
-        .navbar-brand img {
-            height: 35px;
-        }
-    }
-    
-    /* Smooth scrolling */
-    html {
-        scroll-behavior: smooth;
-    }
-    
-    /* Offset for fixed navbar */
-    section, div[id] {
-        scroll-margin-top: 80px;
-    }
-    
-    /* Active nav link styling for sections */
-    .navbar-nav .nav-link.section-active {
-        color: var(--primary-color) !important;
-        font-weight: 600;
-    }
-</style>
-
+    <link rel="stylesheet" href="{% static 'css/site.css' %}">
+    {% if user.is_authenticated %}
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" referrerpolicy="no-referrer">
+    <link rel="stylesheet" href="{% static 'css/portal.css' %}">
+    {% endif %}
     {% block extra_css %}{% endblock %}
 </head>
-<body>
-    <!-- Navigation -->
-    <nav class="navbar navbar-expand-lg navbar-light sticky-top">
-        <div class="container">
-            <a class="navbar-brand" href="{% url 'home' %}">
-                <img src="{% static 'images/g_logo.png' %}" alt="LearningSpot" class="d-inline-block align-text-top">
-            </a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav me-auto">
-                    <li class="nav-item">
-                        <a class="nav-link {% if request.path == '/' %}active{% endif %}" href="{% url 'home' %}">Home</a>
-                    </li>
-                    <!-- Home page sections - only show when on home page -->
-                    {% if request.path == '/' %}
-                        <li class="nav-item">
-                            <a class="nav-link" href="#about">About Us</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="#how-it-works">How It Works</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="#testimonials">Testimonials</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="#contact">Contact</a>
-                        </li>
-                    {% endif %}
-                    <li class="nav-item">
-                        <a class="nav-link {% if '/courses/' in request.path %}active{% endif %}" href="{% url 'course_list' %}">Courses</a>
-                    </li>
-                    
-                    {% if user.is_authenticated %}
-                        {% if user.is_staff or user.is_superuser %}
-                            <li class="nav-item dropdown">
-                                <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
-                                    Administration
-                                </a>
-                                <ul class="dropdown-menu">
-                                    <li><a class="dropdown-item" href="{% url 'admin_dashboard' %}">Dashboard</a></li>
-                                    <li><a class="dropdown-item" href="{% url 'course_create' %}">Add Course</a></li>
-                                    <li><a class="dropdown-item" href="{% url 'quiz_list' %}">Manage Quizzes</a></li>
-                                    <li><a class="dropdown-item" href="{% url 'create_teacher' %}">Add Teacher</a></li>
-                                    <li><hr class="dropdown-divider"></li>
-                                    <li><a class="dropdown-item" href="{% url 'media_management' %}">
-                                        <i class="bi bi-hdd-stack me-2"></i>Media Management
-                                    </a></li>
-                                </ul>
-                            </li>
-
-                            <li class="nav-item dropdown">
-                                <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
-                                    Subscriptions
-                                    {% if admin_pending_payments > 0 %}
-                                        <span class="badge bg-warning">{{ admin_pending_payments }}</span>
-                                    {% endif %}
-                                </a>
-                                <ul class="dropdown-menu">
-                                    <li><a class="dropdown-item" href="{% url 'subscriptions:admin_dashboard' %}">Dashboard</a></li>
-                                    <li><a class="dropdown-item" href="{% url 'subscriptions:verification_queue' %}">
-                                        Payment Queue
-                                        {% if admin_pending_payments > 0 %}
-                                            <span class="badge bg-warning">{{ admin_pending_payments }}</span>
-                                        {% endif %}
-                                    </a></li>
-                                    <li><a class="dropdown-item" href="{% url 'subscriptions:subscription_management' %}">Manage Subscriptions</a></li>
-                                    <li><a class="dropdown-item" href="{% url 'subscriptions:settings' %}">Settings</a></li>
-                                </ul>
-                            </li>
-
-                        {% elif user.user_type == 'teacher' %}
-                            <li class="nav-item">
-                                <a class="nav-link {% if '/events/' in request.path %}active{% endif %}" href="{% url 'view_events' %}">Events</a>
-                            </li>
-                        {% else %}
-                            <li class="nav-item">
-                                <a class="nav-link {% if '/events/' in request.path %}active{% endif %}" href="{% url 'view_events' %}">My Classes</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link {% if '/timesheets/' in request.path %}active{% endif %}" href="{% url 'view_timesheets' %}">Timesheets</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link" href="{% url 'subscriptions:dashboard' %}">
-                                    My Subscriptions
-                                    {% get_overdue_count_for_user user as overdue_count %}
-                                    {% if overdue_count > 0 %}
-                                        <span class="badge bg-danger">{{ overdue_count }}</span>
-                                    {% endif %}
-                                </a>
-                            </li>
-                        {% endif %}
-                    {% endif %}
-                </ul>
-                
-                <ul class="navbar-nav ms-auto">
-                    {% if user.is_authenticated %}
-                        <li class="nav-item dropdown">
-                            <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
-                                <i class="bi bi-person-circle me-1"></i> {{ user.get_full_name|default:user.username }}
-                            </a>
-                            <ul class="dropdown-menu dropdown-menu-end">
-                                {% if user.is_staff or user.is_superuser %}
-                                    <li><a class="dropdown-item" href="{% url 'admin_dashboard' %}">Admin Dashboard</a></li>
-                                {% elif user.user_type == 'teacher' %}
-                                    <li><a class="dropdown-item" href="{% url 'teacher_dashboard' %}">Teacher Dashboard</a></li>
-                                {% else %}
-                                    <li><a class="dropdown-item" href="{% url 'student_dashboard' %}">My Dashboard</a></li>
-                                {% endif %}
-                                <li><hr class="dropdown-divider"></li>
-                                <li>
-                                    <form method="post" action="{% url 'logout' %}" style="display: inline;">
-                                        {% csrf_token %}
-                                        <button type="submit" class="btn btn-link nav-link" style="background: none; border: none; padding: 0;">Logout</button>
-                                    </form>
-                                </li>
-                            </ul>
-                        </li>
-                    {% else %}
-                        <li class="nav-item">
-                            <a class="nav-link {% if request.path == '/accounts/login/' %}active{% endif %}" href="{% url 'login' %}">Login</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link {% if request.path == '/accounts/signup/' %}active{% endif %}" href="{% url 'signup' %}">Register</a>
-                        </li>
-                    {% endif %}
-                </ul>
-            </div>
-        </div>
-    </nav>
-
-    <!-- Messages -->
-    {% if messages %}
-        <div class="container mt-3">
-            {% for message in messages %}
-                <div class="alert alert-{{ message.tags }} alert-dismissible fade show">
-                    {{ message }}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+<body class="{% if portal %}ls-portal {% endif %}{% block body_class %}{% endblock %}">
+    {% url 'home' as home_url %}
+    {% if portal %}
+    <div class="ls-app" id="lsApp">
+        {% if portal_role == 'admin' %}{% include 'portal/sidebar_admin.html' %}{% elif portal_role == 'teacher' %}{% include 'portal/sidebar_teacher.html' %}{% else %}{% include 'portal/sidebar.html' %}{% endif %}
+        <div class="ls-app__backdrop" data-portal-close></div>
+        <div class="ls-app__main">
+            <header class="ls-topbar">
+                <button class="ls-topbar__menu d-lg-none" type="button" data-portal-open aria-label="Open menu"><i class="bi bi-list"></i></button>
+                <div class="ls-topbar__title">
+                    {% block portal_heading %}
+                    <a href="{% if portal_role == 'admin' %}{% url 'admin_dashboard' %}{% elif portal_role == 'teacher' %}{% url 'teacher_dashboard' %}{% else %}{% url 'student_dashboard' %}{% endif %}" class="ls-topbar__crumb"><i class="bi bi-arrow-left"></i> Dashboard</a>
+                    {% endblock %}
                 </div>
-            {% endfor %}
+                <div class="ls-topbar__actions">
+                    <a href="{{ home_url }}" class="ls-topbar__home" title="Go to the website"><i class="bi bi-house"></i><span class="d-none d-xl-inline"> Home</span></a>
+                    <span class="ls-topbar__date d-none d-md-inline-flex"><i class="bi bi-calendar3"></i> Today is {{ portal_today|date:"l, M j" }}</span>
+                    <div class="dropdown">
+                        <button class="btn btn-ls-dark ls-topbar__bell" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="bi bi-bell"></i><span class="d-none d-sm-inline"> Notifications</span>
+                            {% if portal_alerts %}<span class="ls-dot">{{ portal_alerts|length }}</span>{% endif %}
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-end ls-alerts">
+                            <div class="ls-alerts__head">Notifications</div>
+                            {% for a in portal_alerts %}
+                                <a class="ls-alert ls-alert--{{ a.tone }}" href="{{ a.url }}"><i class="bi {{ a.icon }}"></i><span>{{ a.text }}</span></a>
+                            {% empty %}
+                                <div class="ls-alerts__empty"><i class="bi bi-check2-circle"></i> You're all caught up.</div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </header>
+    {% else %}
+    <header class="ls-header {% block header_class %}{% endblock %}" id="lsHeader">
+        <nav class="navbar navbar-expand-lg" aria-label="Main navigation">
+            <div class="container">
+                <a class="ls-brand" href="{{ home_url }}" aria-label="LearningSpot home">
+                    <img src="{% static 'images/site/logo-mark.png' %}" alt="">
+                    <span>Learning<b>Spot</b></span>
+                </a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#lsNav" aria-controls="lsNav" aria-expanded="false" aria-label="Open menu">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse" id="lsNav">
+                    <ul class="navbar-nav ls-nav mx-lg-auto">
+                        <li class="nav-item"><a class="nav-link {% if request.path == home_url %}active{% endif %}" href="{{ home_url }}" data-section="top">Home</a></li>
+                        <li class="nav-item"><a class="nav-link" href="{{ home_url }}#about" data-section="about">About</a></li>
+                        <li class="nav-item"><a class="nav-link {% if request.path|slice:':9' == '/courses/' and '/for-organizations/' not in request.path %}active{% endif %}" href="{% url 'course_list' %}">Courses</a></li>
+                        <li class="nav-item"><a class="nav-link {% if '/for-organizations/' in request.path %}active{% endif %}" href="{% url 'organization_programs' %}">For Organizations</a></li>
+                        <li class="nav-item"><a class="nav-link {% if request.path|slice:':10' == '/partners/' %}active{% endif %}" href="{% url 'partners:list' %}">Partners</a></li>
+                        <li class="nav-item"><a class="nav-link {% if request.path|slice:':6' == '/news/' %}active{% endif %}" href="{% url 'news:list' %}">News</a></li>
+                        <li class="nav-item"><a class="nav-link" href="{{ home_url }}#contact" data-section="contact">Contact</a></li>
+                    </ul>
+                    <div class="ls-actions d-flex align-items-center gap-2">
+                        {% if user.is_authenticated %}
+                            {% if user.is_staff or user.is_superuser %}{% url 'admin_dashboard' as dash_url %}
+                            {% elif user.user_type == 'teacher' %}{% url 'teacher_dashboard' as dash_url %}
+                            {% else %}{% url 'student_dashboard' as dash_url %}{% endif %}
+                            <a href="{{ dash_url }}" class="btn btn-ls-dark btn-sm px-3"><i class="bi bi-grid-1x2 me-1"></i> Dashboard</a>
+                            <div class="dropdown">
+                                <button class="btn p-0 border-0" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu">
+                                    <span class="ls-avatar">{{ user.first_name|default:user.username|slice:":1"|upper }}{{ user.last_name|slice:":1"|upper }}
+                                        {% if user.is_staff or user.is_superuser %}{% with total=admin_alert_total|default:0|add:admin_pending_payments|default:0 %}{% if total %}<span class="ls-dot">{{ total }}</span>{% endif %}{% endwith %}{% endif %}
+                                    </span>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end ls-account-menu">
+                                    <li class="px-3 pt-2 pb-1"><strong class="d-block text-truncate">{{ user.get_full_name|default:user.username }}</strong><small class="text-muted text-truncate d-block">{{ user.email }}</small></li>
+                                    <li><hr class="dropdown-divider"></li>
+                                    {% if user.is_staff or user.is_superuser %}
+                                        <li><a class="dropdown-item" href="{% url 'admin_dashboard' %}"><i class="bi bi-speedometer2"></i> Admin dashboard</a></li>
+                                        {% if admin_alert_pending_enrollments %}<li><a class="dropdown-item" href="{% url 'admin_dashboard' %}#pending"><i class="bi bi-inbox"></i> New enrollments to review <span class="badge rounded-pill bg-danger">{{ admin_alert_pending_enrollments }}</span></a></li>{% endif %}
+                                        {% if admin_alert_org_requests %}<li><a class="dropdown-item" href="{% url 'admin_dashboard' %}#organizations"><i class="bi bi-building"></i> Organization requests <span class="badge rounded-pill bg-danger">{{ admin_alert_org_requests }}</span></a></li>{% endif %}
+                                        {% if admin_alert_new_students %}<li><a class="dropdown-item" href="{% url 'admin_dashboard' %}#students"><i class="bi bi-person-plus"></i> New students this week <span class="badge rounded-pill bg-primary">{{ admin_alert_new_students }}</span></a></li>{% endif %}
+                                        <li><h6 class="dropdown-header">Manage</h6></li>
+                                        <li><a class="dropdown-item" href="{% url 'organization_list' %}"><i class="bi bi-buildings"></i> Organizations</a></li>
+                                        <li><a class="dropdown-item" href="{% url 'course_create' %}"><i class="bi bi-plus-square"></i> Add course</a></li>
+                                        <li><a class="dropdown-item" href="{% url 'quiz_list' %}"><i class="bi bi-ui-checks"></i> Quizzes</a></li>
+                                        <li><a class="dropdown-item" href="{% url 'create_teacher' %}"><i class="bi bi-person-video3"></i> Add teacher</a></li>
+                                        <li><a class="dropdown-item" href="{% url 'media_management' %}"><i class="bi bi-hdd-stack"></i> Media management</a></li>
+                                        <li><h6 class="dropdown-header">Website</h6></li>
+                                        <li><a class="dropdown-item" href="{% url 'news:manage' %}"><i class="bi bi-newspaper"></i> News articles</a></li>
+                                        <li><a class="dropdown-item" href="{% url 'partners:manage' %}"><i class="bi bi-people"></i> Partners</a></li>
+                                        <li><a class="dropdown-item" href="{% url 'newsletter:manage' %}"><i class="bi bi-envelope-paper"></i> Newsletter</a></li>
+                                        <li><h6 class="dropdown-header">Subscriptions</h6></li>
+                                        <li><a class="dropdown-item" href="{% url 'subscriptions:admin_dashboard' %}"><i class="bi bi-credit-card"></i> Subscriptions dashboard</a></li>
+                                        <li><a class="dropdown-item" href="{% url 'subscriptions:verification_queue' %}"><i class="bi bi-hourglass-split"></i> Payment queue {% if admin_pending_payments > 0 %}<span class="badge rounded-pill bg-warning text-dark">{{ admin_pending_payments }}</span>{% endif %}</a></li>
+                                        <li><a class="dropdown-item" href="{% url 'subscriptions:subscription_management' %}"><i class="bi bi-list-check"></i> Manage subscriptions</a></li>
+                                        <li><a class="dropdown-item" href="{% url 'subscriptions:settings' %}"><i class="bi bi-gear"></i> Subscription settings</a></li>
+                                    {% elif user.user_type == 'teacher' %}
+                                        <li><a class="dropdown-item" href="{% url 'teacher_dashboard' %}"><i class="bi bi-speedometer2"></i> Teacher dashboard</a></li>
+                                        <li><a class="dropdown-item" href="{% url 'view_events' %}"><i class="bi bi-calendar-event"></i> Events</a></li>
+                                    {% else %}
+                                        <li><a class="dropdown-item" href="{% url 'student_dashboard' %}"><i class="bi bi-speedometer2"></i> My dashboard</a></li>
+                                        <li><a class="dropdown-item" href="{% url 'view_events' %}"><i class="bi bi-calendar-event"></i> My classes</a></li>
+                                        <li><a class="dropdown-item" href="{% url 'view_timesheets' %}"><i class="bi bi-clock-history"></i> Timesheets</a></li>
+                                        <li><a class="dropdown-item" href="{% url 'subscriptions:dashboard' %}"><i class="bi bi-credit-card"></i> My subscriptions
+                                            {% get_overdue_count_for_user user as overdue_count %}{% if overdue_count > 0 %}<span class="badge rounded-pill bg-danger">{{ overdue_count }}</span>{% endif %}</a></li>
+                                    {% endif %}
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li>
+                                        <form method="post" action="{% url 'logout' %}">
+                                            {% csrf_token %}
+                                            <button type="submit" class="dropdown-item"><i class="bi bi-box-arrow-right"></i> Log out</button>
+                                        </form>
+                                    </li>
+                                </ul>
+                            </div>
+                        {% else %}
+                            <a class="ls-login" href="{% url 'login' %}">Log in</a>
+                            <a class="btn btn-ls-dark px-3" href="{% url 'signup' %}">Get started</a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </nav>
+    </header>
+    {% endif %}
+
+    {% if messages %}
+        <div class="ls-messages {% block messages_class %}{% endblock %}">
+            <div class="{% if portal %}ls-app__pad pt-3{% else %}container pt-3{% endif %}">
+                {% for message in messages %}
+                    <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                {% endfor %}
+            </div>
         </div>
     {% endif %}
 
-    <!-- Main Content -->
-    <main class="container mt-4">
+    {% block page_head %}{% endblock %}
+    {% block main %}
+    <main class="{% if portal %}ls-app__content{% else %}container ls-main{% endif %}">
         {% block content %}{% endblock %}
     </main>
+    {% endblock %}
 
-    <!-- Footer -->
-    <footer class="footer">
-        <div class="footer-upper">
-            <div class="container">
-                <div class="row">
-                    <!-- Company Section -->
-                    <div class="col-lg-3 col-md-6 mb-4">
-                        <div class="footer-section">
-                            <h5 class="text-primary fw-bold mb-3">Company</h5>
-                            <ul class="list-unstyled">
-                                <li class="mb-2"><a href="{% url 'home' %}" class="footer-link">Home</a></li>
-                                <li class="mb-2"><a href="{% url 'home' %}#about" class="footer-link">About LearningSpot</a></li>
-                                <li class="mb-2"><a href="{% url 'home' %}#how-it-works" class="footer-link">How It Works</a></li>
-                                <li class="mb-2"><a href="{% url 'course_list' %}" class="footer-link">Courses</a></li>
-                                <li class="mb-2"><a href="{% url 'home' %}#testimonials" class="footer-link">Testimonials</a></li>
-                            </ul>
-                        </div>
-                    </div>
-                    
-                    <!-- Support Section -->
-                    <div class="col-lg-3 col-md-6 mb-4">
-                        <div class="footer-section">
-                            <h5 class="text-primary fw-bold mb-3">Support</h5>
-                            <ul class="list-unstyled">
-                                <li class="mb-2"><a href="{% url 'home' %}#contact" class="footer-link">Contact Us</a></li>
-                                {% if not user.is_authenticated %}
-                                    <li class="mb-2"><a href="{% url 'signup' %}" class="footer-link">Get Started</a></li>
-                                    <li class="mb-2"><a href="{% url 'login' %}" class="footer-link">Login</a></li>
-                                {% else %}
-                                    {% if user.is_staff or user.is_superuser %}
-                                        <li class="mb-2"><a href="{% url 'admin_dashboard' %}" class="footer-link">Admin Dashboard</a></li>
-                                    {% elif user.user_type == 'teacher' %}
-                                        <li class="mb-2"><a href="{% url 'teacher_dashboard' %}" class="footer-link">Teacher Dashboard</a></li>
-                                    {% else %}
-                                        <li class="mb-2"><a href="{% url 'student_dashboard' %}" class="footer-link">My Dashboard</a></li>
-                                    {% endif %}
-                                {% endif %}
-                            </ul>
-                        </div>
-                    </div>
-                    
-                    <!-- Learning Section -->
-                    <div class="col-lg-3 col-md-6 mb-4">
-                        <div class="footer-section">
-                            <h5 class="text-primary fw-bold mb-3">Learning</h5>
-                            <ul class="list-unstyled">
-                                <li class="mb-2"><a href="{% url 'course_list' %}" class="footer-link">Available Courses</a></li>
-                                <li class="mb-2"><a href="{% url 'course_list' %}" class="footer-link">Placement Tests</a></li>
-                            </ul>
-                        </div>
-                    </div>
-                    
-                    <!-- Contact Section -->
-                    <div class="col-lg-3 col-md-6 mb-4">
-                        <div class="footer-section">
-                            <h5 class="text-primary fw-bold mb-3">Contact</h5>
-                            <ul class="list-unstyled contact-info">
-                                <li class="mb-3 d-flex align-items-center">
-                                    <i class="bi bi-telephone-fill text-primary me-2"></i>
-                                    <span>+250 796 954 367</span>
-                                </li>
-                                <li class="mb-3 d-flex align-items-center">
-                                    <i class="bi bi-envelope-fill text-primary me-2"></i>
-                                    <span>learningspotltd@gmail.com</span>
-                                </li>
-                                <li class="mb-3 d-flex align-items-center">
-                                    <i class="bi bi-geo-alt-fill text-primary me-2"></i>
-                                    <span>Kigali, Rwanda</span>
-                                </li>
-                            </ul>
-                            <div class="social-media mt-3">
-                                <h6 class="mb-2">Follow Us</h6>
-                                <div class="d-flex gap-2">
-                                    <a target="_blank" href="https://www.facebook.com/profile.php?id=61572888276321" class="social-link">
-                                        <i class="bi bi-facebook"></i>
-                                    </a>
-                                    <a target="_blank" href="https://x.com/learningspotlt" class="social-link">
-                                        <i class="bi bi-twitter"></i>
-                                    </a>
-                                    <a target="_blank" href="https://www.instagram.com/learningspotltd/" class="social-link">
-                                        <i class="bi bi-instagram"></i>
-                                    </a>
-                                    <a target="_blank" href="https://www.linkedin.com/company/learningspot/" class="social-link">
-                                        <i class="bi bi-linkedin"></i>
-                                    </a>
-                                    <a target="_blank" href="https://www.youtube.com/@LearningSpot-ltd" class="social-link">
-                                        <i class="bi bi-youtube"></i>
-                                    </a>
+    {% if portal %}
+        </div><!-- /.ls-app__main -->
+    </div><!-- /.ls-app -->
+    {% if portal_role == 'student' and not assistant_inline %}{% include 'portal/assistant_drawer.html' %}{% endif %}
+    {% else %}
+    {% block newsletter %}
+    <section class="ls-newsletter-band" id="newsletter" aria-labelledby="newsletterTitle">
+        <div class="container">
+            <div class="row g-3 align-items-stretch">
+                <div class="col-lg-9">
+                    <div class="ls-newsletter h-100">
+                        <div class="ls-newsletter__img"><img src="{% static 'images/site/learner-headset.jpg' %}" alt="A learner in headphones following an online lesson" loading="lazy"></div>
+                        <div class="pe-lg-4">
+                            <h2 id="newsletterTitle">Keep growing with us</h2>
+                            <p class="ls-lead mb-4">New courses, programs for organizations, events and offers from LearningSpot, straight to your inbox. Unsubscribe anytime.</p>
+                            <form method="post" action="{% url 'newsletter:subscribe' %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                <div class="d-flex flex-column flex-sm-row gap-2">
+                                    <input type="email" name="email" class="form-control" placeholder="Enter your email address" required
+                                           aria-label="Email address for updates" value="{% if user.is_authenticated %}{{ user.email }}{% endif %}">
+                                    <button type="submit" class="btn btn-ls-dark text-nowrap px-4">Subscribe</button>
                                 </div>
-                            </div>
+                                {% human_check compact=True %}
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-3 d-none d-lg-block">
+                    <div class="ls-newsletter__side h-100">
+                        <img src="{% static 'images/site/students-laptops.jpg' %}" alt="Students learning together on laptops" loading="lazy" style="object-position: 60% center;">
+                        <div class="ls-newsletter__caption">
+                            <strong class="d-block">Learn anywhere</strong>
+                            <small class="opacity-75">On your phone or laptop, at your own pace.</small>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
-        
-        <div class="footer-lower">
-            <div class="container">
-                <div class="row align-items-center">
-                    <div class="col-md-6">
-                        <div class="footer-logo d-flex align-items-center">
-                            <img src="{% static 'images/g_logo.png' %}" alt="Learning Spot" class="me-2">
-                        </div>
+    </section>
+    {% endblock %}
+
+    <footer class="ls-footer">
+        <div class="container">
+            <div class="row g-5">
+                <div class="col-lg-5">
+                    <a href="{{ home_url }}" class="ls-footer__logo d-inline-block mb-4"><img src="{% static 'images/site/logo-full.png' %}" alt="LearningSpot: realize your potential"></a>
+                    <p class="mb-4">English fluency, digital and professional skills for Rwanda's workforce. Self-paced courses, expert teachers and tailored training programs for organizations.</p>
+                    <div class="ls-footer__contact mb-4">
+                        <a href="tel:+250796954367">+250 796 954 367</a>
+                        <a href="mailto:learningspotltd@gmail.com">learningspotltd@gmail.com</a>
+                        <span>Kigali, Rwanda · Mon–Fri, 8AM–6PM</span>
                     </div>
-                    <div class="col-md-6 text-md-end">
-                        <div class="footer-copyright">
-                            &copy; {% now "Y" %} LearningSpot. All rights reserved.
-                        </div>
+                    <div class="ls-socials">
+                        <a target="_blank" rel="noopener" href="https://www.facebook.com/profile.php?id=61572888276321" aria-label="Facebook"><i class="bi bi-facebook"></i></a>
+                        <a target="_blank" rel="noopener" href="https://x.com/learningspotlt" aria-label="X (Twitter)"><i class="bi bi-twitter-x"></i></a>
+                        <a target="_blank" rel="noopener" href="https://www.instagram.com/learningspotltd/" aria-label="Instagram"><i class="bi bi-instagram"></i></a>
+                        <a target="_blank" rel="noopener" href="https://www.linkedin.com/company/learningspot/" aria-label="LinkedIn"><i class="bi bi-linkedin"></i></a>
+                        <a target="_blank" rel="noopener" href="https://www.youtube.com/@LearningSpot-ltd" aria-label="YouTube"><i class="bi bi-youtube"></i></a>
                     </div>
                 </div>
+                <div class="col-6 col-md-4 col-lg-2 offset-lg-1">
+                    <h4>Learn</h4>
+                    <ul>
+                        <li><a href="{% url 'course_list' %}">All courses</a></li>
+                        <li><a href="{{ home_url }}#courses">Featured courses</a></li>
+                        <li><a href="{{ home_url }}#how-it-works">How it works</a></li>
+                        <li><a href="{{ home_url }}#faq">FAQ</a></li>
+                    </ul>
+                </div>
+                <div class="col-6 col-md-4 col-lg-2">
+                    <h4>Company</h4>
+                    <ul>
+                        <li><a href="{{ home_url }}#about">About us</a></li>
+                        <li><a href="{% url 'organization_programs' %}">For organizations</a></li>
+                        <li><a href="{% url 'partners:list' %}">Partners</a></li>
+                        <li><a href="{% url 'news:list' %}">News &amp; updates</a></li>
+                        <li><a href="{{ home_url }}#contact">Contact</a></li>
+                    </ul>
+                </div>
+                <div class="col-6 col-md-4 col-lg-2">
+                    <h4>Account</h4>
+                    <ul>
+                        {% if user.is_authenticated %}
+                            <li><a href="{{ dash_url }}">My dashboard</a></li>
+                        {% else %}
+                            <li><a href="{% url 'signup' %}">Create an account</a></li>
+                            <li><a href="{% url 'login' %}">Log in</a></li>
+                            <li><a href="{% url 'forgot_password' %}">Forgot password</a></li>
+                        {% endif %}
+                        <li><a href="{% url 'newsletter:subscribe' %}">Newsletter</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="ls-footer__bottom">
+                <span>&copy; {% now "Y" %} LearningSpot Ltd. All rights reserved.</span>
+                <span>Made in Kigali. Empowering Rwanda's workforce.</span>
             </div>
         </div>
     </footer>
+    {% endif %}
 
-    <!-- Scripts -->
     <script src="https://code.jquery.com/jquery-3.6.4.min.js"></script>
-    <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
-    <!-- Custom JS -->
     <script src="{% static 'js/main.js' %}"></script>
-    
+    <script src="{% static 'js/site.js' %}"></script>
+    {% if portal %}<script src="{% static 'js/portal.js' %}"></script>{% endif %}
     {% block extra_js %}{% endblock %}
-    <!-- Smooth scrolling JavaScript for home page sections -->
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    // Only run on home page
-    if (window.location.pathname === '/') {
-        // Smooth scrolling for anchor links
-        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
-            anchor.addEventListener('click', function (e) {
-                e.preventDefault();
-                const target = document.querySelector(this.getAttribute('href'));
-                if (target) {
-                    const offsetTop = target.offsetTop - 80; // Account for fixed navbar
-                    window.scrollTo({
-                        top: offsetTop,
-                        behavior: 'smooth'
-                    });
-                }
-            });
-        });
-        
-        // Highlight active section in navigation
-        const sections = document.querySelectorAll('div[id]');
-        const navLinks = document.querySelectorAll('.navbar-nav a[href^="#"]');
-        
-        function updateActiveNav() {
-            let current = '';
-            sections.forEach(section => {
-                const sectionTop = section.offsetTop - 100;
-                const sectionHeight = section.offsetHeight;
-                if (window.pageYOffset >= sectionTop && window.pageYOffset < sectionTop + sectionHeight) {
-                    current = section.getAttribute('id');
-                }
-            });
-            
-            navLinks.forEach(link => {
-                link.classList.remove('section-active');
-                if (link.getAttribute('href') === '#' + current) {
-                    link.classList.add('section-active');
-                }
-            });
-        }
-        
-        // Update active nav on scroll
-        window.addEventListener('scroll', updateActiveNav);
-        updateActiveNav(); // Initial call
-    }
-});
-</script>
 
 {% if user.is_authenticated %}
 <!-- Session Security Script -->
@@ -759,15 +512,5 @@ document.addEventListener('DOMContentLoaded', function() {
 </script>
 {% endif %}
 
-<!-- Session Warning Display (if server-side warning is active) -->
-{% if request.session_warning.show_warning %}
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    if (window.sessionSecurity) {
-        window.sessionSecurity.showWarning({{ request.session_warning.time_remaining }} * 1000);
-    }
-});
-</script>
-{% endif %}
 </body>
 </html>

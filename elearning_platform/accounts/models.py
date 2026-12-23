@@ -54,6 +54,10 @@ class Organization(models.Model):
     
     # New fields for enhanced functionality
     number_of_students = models.PositiveIntegerField(default=0, help_text="Total number of students in this organization")
+    price_per_student = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True,
+        help_text="Default training price for each student (RWF). A student can have their own price."
+    )
     
     class Meta:
         verbose_name = "Organization"
@@ -71,6 +75,11 @@ class Organization(models.Model):
         today = timezone.now().date()
         return self.start_date <= today <= self.end_date
     
+    def amount_due(self, students=None):
+        """Total training price for the organization's students."""
+        students = self.students.all() if students is None else students
+        return sum((s.effective_training_price or 0) for s in students)
+
     def get_active_students_count(self):
         """Get count of active students in this organization"""
         return self.students.filter(is_active=True).count()
@@ -96,14 +105,6 @@ class StudentProfile(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='student_profile')
     student_id = models.CharField(max_length=50, null=True, blank=True)  
     proficiency_level = models.CharField(max_length=20, choices=PROFICIENCY_LEVELS, null=True, blank=True)
-    assigned_teacher = models.ForeignKey(
-        settings.AUTH_USER_MODEL, 
-        on_delete=models.SET_NULL, 
-        null=True, 
-        blank=True, 
-        related_name='assigned_students',
-        limit_choices_to={'user_type': 'teacher'}
-    )
     organization = models.ForeignKey(
         'Organization',  # Use string reference to avoid import issues
         on_delete=models.SET_NULL, 
@@ -116,6 +117,14 @@ class StudentProfile(models.Model):
     has_free_access = models.BooleanField(default=False, help_text="Student has free access to placement test and assigned courses")
     enrollment_date = models.DateTimeField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
+
+    # Organization students: own training period / price. Empty = use the organization's.
+    training_start_date = models.DateField(null=True, blank=True)
+    training_end_date = models.DateField(null=True, blank=True)
+    training_price = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True,
+        help_text="Training price for this student (RWF). Empty = the organization's price per student."
+    )
     
     class Meta:
         verbose_name = "Student Profile"
@@ -132,6 +141,35 @@ class StudentProfile(models.Model):
     
     def __str__(self):
         return f"{self.user.get_full_name()} ({self.student_id or 'No ID'})"
+
+    @property
+    def has_own_training_period(self):
+        return bool(self.training_start_date and self.training_end_date)
+
+    @property
+    def training_period(self):
+        """(start, end) that applies to this student: their own, else the organization's."""
+        if self.has_own_training_period:
+            return self.training_start_date, self.training_end_date
+        if self.organization and self.organization.start_date and self.organization.end_date:
+            return self.organization.start_date, self.organization.end_date
+        return None, None
+
+    @property
+    def has_active_training(self):
+        """True when the student's organization training period covers today."""
+        if not self.organization:
+            return False
+        start, end = self.training_period
+        if not start or not end:
+            return False
+        return start <= timezone.now().date() <= end
+
+    @property
+    def effective_training_price(self):
+        if self.training_price is not None:
+            return self.training_price
+        return self.organization.price_per_student if self.organization else None
     
     def generate_student_id(self):
         """Generate a unique student ID"""
@@ -167,7 +205,7 @@ class StudentProfile(models.Model):
             self.student_id = self.generate_student_id()
         
         # PRESERVE LOGIC: If student belongs to an active organization, grant free access (skip placement test)
-        if self.organization and self.organization.is_subscription_active:
+        if self.organization and self.has_active_training:
             self.has_free_access = True
             # IMPORTANT: Set proficiency level to skip placement test requirement
             if not self.proficiency_level:
@@ -178,7 +216,7 @@ class StudentProfile(models.Model):
     def requires_placement_test(self):
         """Check if student needs to take placement test"""
         # PRESERVE LOGIC: Organization students skip placement test
-        if self.organization and self.organization.is_subscription_active:
+        if self.organization and self.has_active_training:
             return False
         # Regular students need placement test if they don't have proficiency level
         return not self.proficiency_level
@@ -186,7 +224,7 @@ class StudentProfile(models.Model):
     def can_access_course(self, course):
         """Check if student can access a specific course"""
         # PRESERVE LOGIC: Organization students have direct access
-        if self.organization and self.organization.is_subscription_active:
+        if self.organization and self.has_active_training:
             # Check if course is assigned to them
             return self.assigned_courses.filter(course=course, is_active=True).exists()
         
@@ -211,7 +249,8 @@ class PaymentProof(models.Model):
     
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='payment_proofs')
     course = models.ForeignKey('courses.Course', on_delete=models.CASCADE)
-    proof_image = models.ImageField(upload_to='payment_proofs/')
+    # Empty for registrations that didn't require a fee.
+    proof_image = models.ImageField(upload_to='payment_proofs/', blank=True)
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='pending')
     submitted_at = models.DateTimeField(auto_now_add=True)
     processed_at = models.DateTimeField(blank=True, null=True)
@@ -278,7 +317,7 @@ class CourseApproval(models.Model):
         # PRESERVE LOGIC: Organization students automatically get approval without placement test
         if hasattr(self.student, 'student_profile') and hasattr(self.student.student_profile, 'organization') and self.student.student_profile.organization:
             self.is_organization_student = True
-            if self.student.student_profile.organization.is_subscription_active:
+            if self.student.student_profile.has_active_training:
                 self.is_placement_test_paid = True  # They skip placement test entirely
                 if self.payment_amount is None:
                     self.payment_amount = 0.00
@@ -304,6 +343,37 @@ class TeacherCourse(models.Model):
         
     def __str__(self):
         return f"{self.teacher.get_full_name()} - {self.course.title}"
+
+
+class TeacherAssignment(models.Model):
+    """Which teacher teaches a student in a given course.
+
+    A student can have a different teacher in each course. A row without a
+    course is a general link (students who had a teacher before courses were
+    tracked per course).
+    """
+    student = models.ForeignKey(User, on_delete=models.CASCADE, related_name='teacher_assignments',
+                                limit_choices_to={'user_type': 'student'})
+    course = models.ForeignKey('courses.Course', on_delete=models.CASCADE, null=True, blank=True,
+                               related_name='teacher_assignments')
+    teacher = models.ForeignKey(User, on_delete=models.CASCADE, related_name='teaching_assignments',
+                                limit_choices_to={'user_type': 'teacher'})
+    assigned_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name='teacher_assignments_made')
+    assigned_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['course__title']
+        constraints = [
+            models.UniqueConstraint(fields=['student', 'course'], condition=models.Q(course__isnull=False),
+                                    name='one_teacher_per_student_course'),
+            models.UniqueConstraint(fields=['student'], condition=models.Q(course__isnull=True),
+                                    name='one_general_teacher_per_student'),
+        ]
+
+    def __str__(self):
+        where = self.course.title if self.course_id else 'general'
+        return f"{self.student} – {where}: {self.teacher}"
 
 
 class StudentCourseAssignment(models.Model):
@@ -359,3 +429,98 @@ class StudentCourseAssignment(models.Model):
             }
         )
         return approval
+
+class OrganizationEnrollment(models.Model):
+    """An organization enrolling a number of employees in an organization program.
+
+    Created from the public "For Organizations" request form (organization
+    may not exist yet) or by an admin. Approval links/creates the Organization.
+    """
+    STATUS_CHOICES = (
+        ('pending', 'Pending review'),
+        ('approved', 'Approved'),
+        ('rejected', 'Rejected'),
+    )
+
+    course = models.ForeignKey(
+        'courses.Course', on_delete=models.PROTECT, related_name='organization_enrollments',
+        limit_choices_to={'is_organization_program': True},
+    )
+    organization = models.ForeignKey(
+        Organization, on_delete=models.CASCADE, null=True, blank=True,
+        related_name='program_enrollments',
+    )
+    number_of_employees = models.PositiveIntegerField(help_text="How many employees will be trained")
+    price_per_employee = models.DecimalField(
+        max_digits=10, decimal_places=2,
+        help_text="Price per employee when the enrollment was made (RWF)",
+    )
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='pending')
+
+    # Details from the request form (used to create the organization)
+    organization_name = models.CharField(max_length=255)
+    contact_person = models.CharField(max_length=255)
+    contact_email = models.EmailField()
+    contact_phone = models.CharField(max_length=50, blank=True)
+    preferred_start_date = models.DateField(null=True, blank=True)
+    message = models.TextField(blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='organization_enrollments_reviewed',
+    )
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = "Organization Program Enrollment"
+
+    def __str__(self):
+        name = self.organization.name if self.organization else self.organization_name
+        return f"{name} - {self.course.title} ({self.number_of_employees} employees)"
+
+    @property
+    def total_price(self):
+        return self.price_per_employee * self.number_of_employees
+
+    @property
+    def seats_used(self):
+        """Employees of the organization currently assigned to the program."""
+        if not self.organization_id:
+            return 0
+        return StudentCourseAssignment.objects.filter(
+            organization_id=self.organization_id, course_id=self.course_id, is_active=True
+        ).count()
+
+    @property
+    def seats_left(self):
+        return self.number_of_employees - self.seats_used
+
+    def approve(self, reviewer):
+        """Approve and link to the organization, creating it if it's new."""
+        if not self.organization_id:
+            org = Organization.objects.filter(name__iexact=self.organization_name.strip()).first()
+            if org is None:
+                org = Organization.objects.create(
+                    name=self.organization_name.strip(),
+                    contact_person=self.contact_person,
+                    contact_email=self.contact_email,
+                    contact_phone=self.contact_phone,
+                    start_date=self.preferred_start_date or timezone.now().date(),
+                )
+            self.organization = org
+        org = self.organization
+        if not org.start_date:
+            org.start_date = self.preferred_start_date or timezone.now().date()
+            org.save(update_fields=['start_date'])
+        self.status = 'approved'
+        self.reviewed_at = timezone.now()
+        self.reviewed_by = reviewer
+        self.save()
+
+    def reject(self, reviewer):
+        self.status = 'rejected'
+        self.reviewed_at = timezone.now()
+        self.reviewed_by = reviewer
+        self.save()

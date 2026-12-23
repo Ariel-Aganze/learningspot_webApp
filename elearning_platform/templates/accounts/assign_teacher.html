@@ -1,23 +1,49 @@
 {% extends 'base.html' %}
-{% load crispy_forms_tags %}
-
-{% block title %}Assign Teacher - E-Learning Platform{% endblock %}
-
+{% block title %}Assign teachers · {{ student.get_full_name|default:student.username }}{% endblock %}
 {% block content %}
 <div class="row justify-content-center">
-    <div class="col-md-6">
-        <div class="card shadow">
+    <div class="col-lg-8">
+        <div class="card shadow-sm">
             <div class="card-header bg-white">
-                <h2 class="text-center mb-0">Assign Teacher</h2>
+                <h2 class="h4 mb-1">Teachers for {{ student.get_full_name|default:student.username }}</h2>
+                <div class="text-muted small">{{ student.email }} · choose a teacher for each course. A student can have a different teacher in each course.</div>
             </div>
             <div class="card-body">
-                <p class="mb-3">Assigning teacher for student: <strong>{{ student.get_full_name|default:student.username }}</strong></p>
                 <form method="post">
                     {% csrf_token %}
-                    {{ form|crispy }}
-                    <div class="text-center mt-4">
-                        <button type="submit" class="btn btn-primary">Assign Teacher</button>
-                        <a href="{% url 'admin_dashboard' %}" class="btn btn-outline-secondary">Cancel</a>
+                    {% if rows %}
+                    <table class="table align-middle">
+                        <thead><tr><th>Course</th><th style="width:45%">Teacher</th></tr></thead>
+                        <tbody>
+                        {% for row in rows %}
+                        <tr>
+                            <td><strong>{{ row.course.title }}</strong>
+                                {% if row.course.is_self_paced %}<span class="badge bg-light text-dark border">Self-paced</span>{% endif %}
+                                {% if not row.teacher %}<div class="small text-warning">No teacher yet</div>{% endif %}</td>
+                            <td>
+                                <select name="{{ row.field }}" class="form-select" aria-label="Teacher for {{ row.course.title }}">
+                                    <option value="">— No teacher —</option>
+                                    {% for t in teachers %}<option value="{{ t.id }}" {% if row.teacher and row.teacher.id == t.id %}selected{% endif %}>{{ t.get_full_name|default:t.username }}</option>{% endfor %}
+                                </select>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                    {% endif %}
+                    {% if show_general %}
+                    <div class="border rounded p-3 mb-3 bg-light">
+                        <label class="form-label fw-semibold" for="teacher_general">General teacher{% if rows %} (from before teachers were set per course){% endif %}</label>
+                        <select name="teacher_general" id="teacher_general" class="form-select">
+                            <option value="">— No teacher —</option>
+                            {% for t in teachers %}<option value="{{ t.id }}" {% if general and general.teacher.id == t.id %}selected{% endif %}>{{ t.get_full_name|default:t.username }}</option>{% endfor %}
+                        </select>
+                        <div class="form-text">{% if rows %}Clear it once the course teachers above are set.{% else %}This student isn't in any course yet. Courses appear here once they enroll or are assigned one.{% endif %}</div>
+                    </div>
+                    {% endif %}
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">Save teachers</button>
+                        <a href="{% url 'admin_dashboard' %}" class="btn btn-outline-secondary">Back</a>
                     </div>
                 </form>
             </div>

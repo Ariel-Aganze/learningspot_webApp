@@ -3,6 +3,8 @@ from . import views
 
 urlpatterns = [
     path('', views.course_list, name='course_list'),
+    path('for-organizations/', views.organization_programs, name='organization_programs'),
+    path('for-organizations/<int:course_id>/enroll/', views.organization_program_enroll, name='organization_program_enroll'),
     
     # Admin routes - these must come BEFORE the detail view pattern
     path('admin/list/', views.admin_course_list, name='admin_course_list'),
@@ -12,6 +14,15 @@ urlpatterns = [
     path('level/create/<int:course_id>/', views.course_level_create, name='course_level_create'),
     path('level/update/<int:level_id>/', views.course_level_update, name='course_level_update'),
     path('toggle-status/<int:course_id>/', views.toggle_course_status, name='toggle_course_status'),
+
+    # Self-paced courses: curriculum (admins) and lessons (students)
+    path('curriculum/<int:course_id>/', views.course_curriculum, name='course_curriculum'),
+    path('curriculum/<int:course_id>/students/', views.course_students, name='course_students'),
+    path('curriculum/<int:course_id>/lessons/new/', views.lesson_edit, name='lesson_add'),
+    path('curriculum/<int:course_id>/lessons/<int:lesson_id>/', views.lesson_edit, name='lesson_edit'),
+    path('learn/<slug:slug>/', views.course_learn, name='course_learn'),
+    path('learn/<slug:slug>/lesson/<int:lesson_id>/', views.lesson_view, name='lesson_view'),
+    path('learn/<slug:slug>/lesson/<int:lesson_id>/complete/', views.lesson_complete, name='lesson_complete'),
 
     # Course materials management
     path('materials/', views.material_list, name='material_list'),

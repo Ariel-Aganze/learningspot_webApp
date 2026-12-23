@@ -1,347 +1,243 @@
 {% extends 'base.html' %}
 
-{% block title %}Student Dashboard - E-Learning Platform{% endblock %}
+{% block title %}Dashboard · LearningSpot{% endblock %}
+
+{% block portal_heading %}
+<h1 class="ls-topbar__h1">Welcome back, {{ request.user.first_name|default:request.user.username }}.</h1>
+<p class="ls-topbar__sub">
+    {% if classes_this_week or assignments_due %}You have
+        {% if classes_this_week %}<a href="{% url 'view_events' %}">{{ classes_this_week }} class{{ classes_this_week|pluralize:"es" }}</a> this week{% endif %}{% if classes_this_week and assignments_due %} and {% endif %}{% if assignments_due %}<a href="#up-next">{{ assignments_due }} assignment{{ assignments_due|pluralize }}</a> due{% endif %}. Keep up the good work!
+    {% elif all_courses %}Pick up where you left off. Keep up the good work!
+    {% else %}Let's find your first course.{% endif %}
+</p>
+{% endblock %}
 
 {% block content %}
-<div class="row mb-4">
-    <div class="col-12">
-        <h1>Student Dashboard</h1>
-        <p class="lead">Welcome back, {{ request.user.first_name|default:request.user.username }}!</p>
-    </div>
-</div>
+<div class="ls-dash">
+    <div class="ls-dash__main">
 
-{% if has_pending_placement_test %}
-    <div class="alert alert-info">
-        <h5 class="alert-heading"><i class="bi bi-info-circle"></i> Placement Tests Available</h5>
-        <p>You have placement tests available for courses you've enrolled in. 
-        <a href="#placement-tests" class="alert-link">Take them now</a> to determine your proficiency level and start your learning journey!</p>
-    </div>
-{% endif %}
-
-<div class="row">
-    <!-- Profile Information -->
-    <div class="col-md-6 mb-4">
-        <div class="card shadow h-100">
-            <div class="card-header bg-white" style="display: flex; justify-content: space-between; align-items: center;">
-                <h5 class="mb-0">My Profile</h5>
-                <a href="{% url 'update_profile' %}" class="btn btn-sm btn-outline-primary" style="margin-left: auto;">Edit Profile</a>
-            </div>
-            <div class="card-body">
-                {% if student_profile.student_id %}
-                    <p><strong>Student ID:</strong> <span class="badge bg-primary">{{ student_profile.student_id }}</span></p>
-                {% endif %}
-                <p><strong>Username:</strong> {{ request.user.username }}</p>
-                <p><strong>Email:</strong> {{ request.user.email }}</p>
-                <p><strong>Name:</strong> {{ request.user.get_full_name|default:"Not provided" }}</p>
-                <p><strong>Phone:</strong> {{ request.user.phone_number|default:"Not provided" }}</p>
-                
-                {% if student_profile.proficiency_level %}
-                    <p><strong>Proficiency Level:</strong> 
-                        <span class="badge bg-primary">{{ student_profile.proficiency_level|title }}</span>
-                    </p>
-                {% else %}
-                    <p><strong>Proficiency Level:</strong> 
-                        <span class="badge bg-secondary">Not determined yet</span>
-                    </p>
-                {% endif %}
-                
-                {% if student_profile.assigned_teacher %}
-                    <p><strong>Assigned Teacher:</strong> {{ student_profile.assigned_teacher.get_full_name }}</p>
-                {% else %}
-                    <p><strong>Assigned Teacher:</strong> Not assigned yet</p>
-                {% endif %}
-                
-                <!-- Organization Info for Organization Students -->
-                {% if student_profile.organization %}
-                    <div class="mt-3 p-3 bg-light rounded">
-                        <h6 class="mb-2"><i class="fas fa-building"></i> Organization Student</h6>
-                        <p class="mb-1"><strong>Organization:</strong> {{ student_profile.organization.name }}</p>
-                        {% if student_profile.has_free_access %}
-                            <span class="badge bg-success">Free Access Granted</span>
-                        {% endif %}
-                    </div>
-                {% endif %}
-            </div>
+        {% if ending_soon_periods %}
+        <div class="ls-callout ls-callout--danger mb-3"><i class="bi bi-exclamation-triangle-fill"></i>
+            <div><strong>Course access ending soon.</strong>
+                {% for period in ending_soon_periods %}{{ period.course.title }}: ends {{ period.end_date|date:"F j, Y" }}{% if not forloop.last %}; {% endif %}{% endfor %}.
+                Contact your teacher or our team if you need more time.</div>
         </div>
-    </div>
-    
-    <!-- Quick Stats -->
-    <div class="col-md-6 mb-4">
-        <div class="card shadow h-100">
-            <div class="card-header bg-white">
-                <h5 class="mb-0">Quick Stats</h5>
-            </div>
-            <div class="card-body">
-                <div class="row text-center">
-                    <div class="col-4">
-                        <h3 class="text-primary">{{ total_courses }}</h3>
-                        <small class="text-muted">Total Courses</small>
-                    </div>
-                    <div class="col-4">
-                        <h3 class="text-success">{{ active_courses }}</h3>
-                        <small class="text-muted">Active Courses</small>
-                    </div>
-                    <div class="col-4">
-                        <h3 class="text-info">{{ completed_courses }}</h3>
-                        <small class="text-muted">Completed</small>
-                    </div>
+        {% endif %}
+        {% if has_pending_placement_test %}
+        <div class="ls-callout ls-callout--info mb-3"><i class="bi bi-clipboard-check"></i>
+            <div><strong>Placement test available.</strong> Take it to find your level and start learning. <a href="#placement-tests">See tests</a></div>
+        </div>
+        {% endif %}
+
+        <!-- Stats -->
+        <div class="ls-kpis">
+            <div class="ls-kpi"><span>Courses</span><strong>{{ total_courses }}</strong></div>
+            <div class="ls-kpi"><span>Active</span><strong>{{ active_courses }}</strong></div>
+            <div class="ls-kpi"><span>Completed</span><strong>{{ completed_courses }}</strong></div>
+            <div class="ls-kpi"><span>Average grade</span><strong>{% if avg_grade is not None %}{{ avg_grade }}%{% else %}–{% endif %}</strong></div>
+        </div>
+
+        <!-- Courses -->
+        <div class="ls-dash__head">
+            <h2>My courses</h2>
+            {% if not student_profile.organization %}<a href="{% url 'course_list' %}">Browse courses</a>{% endif %}
+        </div>
+        {% if all_courses %}
+        <div class="ls-cards">
+            {% for course_data in all_courses %}{% with c=course_data.course %}
+            <article class="ls-ccard">
+                <div class="ls-ccard__top">
+                    <span class="ls-ccard__icon ls-ccard__icon--{% cycle 'a' 'b' 'c' %}"><i class="bi {% if c.is_self_paced %}bi-play-btn{% elif course_data.access_type == 'organization' %}bi-buildings{% else %}bi-person-video3{% endif %}"></i></span>
+                    <span class="ls-ccard__tag">{% if c.is_self_paced %}Self-paced{% elif course_data.access_type == 'organization' %}Organization{% else %}With a teacher{% endif %}</span>
                 </div>
-            </div>
-        </div>
-    </div>
-</div>
+                <h3>{{ c.title }}</h3>
+                <p>{% if course_data.teacher %}Teacher: {{ course_data.teacher.get_full_name|default:course_data.teacher.username }}{% elif c.is_self_paced and course_data.lessons %}{{ course_data.lessons.total }} lesson{{ course_data.lessons.total|pluralize }} · own pace{% else %}{{ c.description|truncatechars:60 }}{% endif %}</p>
 
-{% if ending_soon_periods %}
-<div class="row mb-4">
-    <div class="col-12">
-        <div class="alert alert-danger">
-            <h4 class="alert-heading"><i class="bi bi-exclamation-triangle-fill"></i> Course Access Ending Soon!</h4>
-            <p>The following courses are ending soon:</p>
-            <ul>
-                {% for period in ending_soon_periods %}
-                    <li><strong>{{ period.course.title }}:</strong> Your access will end on {{ period.end_date|date:"F j, Y" }} ({{ period.days_remaining }} days remaining)</li>
-                {% endfor %}
-            </ul>
-            <p class="mb-0">Please contact your instructor or administrator if you need an extension.</p>
-        </div>
-    </div>
-</div>
-{% endif %}
-
-<!-- My Courses Section -->
-<div class="row mb-4">
-    <div class="col-md-12">
-        <div class="card shadow">
-            <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                <h5 class="mb-0">My Courses</h5>
-                {% if not student_profile.organization %}
-                    <a href="{% url 'course_list' %}" class="btn btn-sm btn-outline-primary">Browse More Courses</a>
+                {% if course_data.can_access %}
+                    <div class="ls-ccard__progress"><span>Progress</span><span>{{ course_data.percent }}%</span></div>
+                    <div class="ls-progress"><div style="width: {{ course_data.percent }}%"></div></div>
                 {% endif %}
-            </div>
-            <div class="card-body">
-                {% if all_courses %}
-                    <div class="table-responsive">
-                        <table class="table table-hover">
-                            <thead>
-                                <tr>
-                                    <th>Course</th>
-                                    <th>Access Type</th>
-                                    <th>Status</th>
-                                    <th>Access Period</th>
-                                    <th>Completion Status</th>
-                                    <th>Action</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for course_data in all_courses %}
-                                    <tr>
-                                        <td>
-                                            <div>
-                                                <strong>{{ course_data.course.title }}</strong>
-                                                {% if course_data.course.placement_test_price %}
-                                                    <br><small class="text-muted">Registration fee required</small>
-                                                {% endif %}
-                                            </div>
-                                        </td>
-                                        <td>
-                                            {% if course_data.access_type == 'organization' %}
-                                                <span class="badge bg-info">
-                                                    <i class="fas fa-building"></i> Organization
-                                                </span>
-                                            {% else %}
-                                                <span class="badge bg-primary">
-                                                    <i class="fas fa-credit-card"></i> Payment
-                                                </span>
-                                            {% endif %}
-                                        </td>
-                                        <td>
-                                            {% if course_data.access_type == 'organization' %}
-                                                {% if course_data.assignment and course_data.assignment.is_active %}
-                                                    <span class="badge bg-success">Active</span>
-                                                {% else %}
-                                                    <span class="badge bg-warning">Inactive</span>
-                                                {% endif %}
-                                            {% else %}
-                                                {% if course_data.payment.status == 'pending' %}
-                                                    <span class="badge bg-warning">Pending</span>
-                                                {% elif course_data.payment.status == 'approved' %}
-                                                    <span class="badge bg-success">Approved</span>
-                                                {% else %}
-                                                    <span class="badge bg-danger">Rejected</span>
-                                                {% endif %}
-                                            {% endif %}
-                                        </td>
-                                        <td>
-                                            {% if course_data.access_type == 'organization' %}
-                                                {% if course_data.assignment %}
-                                                    <small class="text-muted">Assigned: {{ course_data.assignment.assigned_date|date:"M d, Y" }}</small>
-                                                {% else %}
-                                                    <span class="text-muted">No assignment</span>
-                                                {% endif %}
-                                            {% else %}
-                                                {% if course_data.payment.status == 'approved' %}
-                                                    {% if course_data.course_period %}
-                                                        {{ course_data.course_period.start_date|date:"M d, Y" }} to {{ course_data.course_period.end_date|date:"M d, Y" }}
-                                                        {% if course_data.course_period.is_expired %}
-                                                            <span class="badge bg-danger">Expired</span>
-                                                        {% elif course_data.course_period.is_ending_soon %}
-                                                            <span class="badge bg-warning">{{ course_data.course_period.days_remaining }} days left</span>
-                                                        {% else %}
-                                                            <span class="badge bg-success">{{ course_data.course_period.days_remaining }} days left</span>
-                                                        {% endif %}
-                                                    {% else %}
-                                                        <span class="text-muted">Unlimited</span>
-                                                    {% endif %}
-                                                {% else %}
-                                                    <span class="text-muted">-</span>
-                                                {% endif %}
-                                            {% endif %}
-                                        </td>
-                                        <td>
-                                            {% if course_data.can_access %}
-                                                {% if course_data.progress %}
-                                                    {% if course_data.progress.status == 'completed' %}
-                                                        <span class="badge bg-success">Completed</span>
-                                                    {% else %}
-                                                        <span class="badge bg-primary">In Progress</span>
-                                                    {% endif %}
-                                                {% else %}
-                                                    <span class="badge bg-secondary">Not Started</span>
-                                                {% endif %}
-                                            {% else %}
-                                                <span class="text-muted">-</span>
-                                            {% endif %}
-                                        </td>
-                                        <td>
-                                            {% if course_data.can_access %}
-                                                {% if not student_profile.proficiency_level and course_data.has_placement_test %}
-                                                    <a href="{% url 'take_placement_test' course_data.course.id %}" class="btn btn-sm btn-warning">
-                                                        <i class="fas fa-clipboard-check"></i> Take Placement Test
-                                                    </a>
-                                                {% elif course_data.access_expired %}
-                                                    <span class="text-muted">Access expired</span>
-                                                {% else %}
-                                                    <a href="{% url 'student_course_dashboard' course_data.course.slug %}" class="btn btn-sm btn-primary">
-                                                        <i class="fas fa-play"></i> Go to Course
-                                                    </a>
-                                                {% endif %}
-                                            {% elif course_data.access_type == 'payment' %}
-                                                {% if course_data.payment.status == 'rejected' %}
-                                                    <a href="{% url 'course_payment' course_data.course.id %}" class="btn btn-sm btn-outline-primary">
-                                                        <i class="fas fa-redo"></i> Resubmit Payment
-                                                    </a>
-                                                {% elif course_data.payment.status == 'pending' %}
-                                                    <span class="text-muted">Awaiting approval</span>
-                                                {% else %}
-                                                    <a href="{% url 'course_enroll' course_data.course.id %}" class="btn btn-sm btn-outline-primary">
-                                                        <i class="fas fa-plus"></i> Enroll
-                                                    </a>
-                                                {% endif %}
-                                            {% else %}
-                                                <span class="text-muted">No access</span>
-                                            {% endif %}
-                                        </td>
-                                    </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                {% else %}
-                    <div class="text-center py-5">
-                        <i class="fas fa-graduation-cap fa-3x text-muted mb-3"></i>
-                        <h5>No Courses Yet</h5>
-                        {% if student_profile.organization %}
-                            <p>Your organization hasn't assigned any courses to you yet. Please contact your administrator.</p>
+
+                <div class="ls-ccard__foot">
+                    {% if course_data.can_access %}
+                        {% if not student_profile.proficiency_level and course_data.has_placement_test %}
+                            <a href="{% url 'take_placement_test' c.id %}" class="btn btn-sm btn-primary">Take placement test</a>
+                        {% elif course_data.access_expired %}
+                            <span class="ls-pill ls-pill--danger">Access expired</span>
                         {% else %}
-                            <p>You haven't enrolled in any courses yet.</p>
-                            <a href="{% url 'course_list' %}" class="btn btn-primary">
-                                <i class="fas fa-search"></i> Browse Courses
-                            </a>
+                            <a href="{% url 'student_course_dashboard' c.slug %}" class="btn btn-sm btn-ls-dark">{% if course_data.percent %}Continue{% else %}Go to course{% endif %}</a>
+                            {% if course_data.progress.status == 'completed' or course_data.lessons.finished %}<span class="ls-pill ls-pill--green">Completed</span>
+                            {% elif course_data.course_period %}<span class="ls-pill {% if course_data.course_period.is_ending_soon %}ls-pill--warn{% endif %}">Until {{ course_data.course_period.end_date|date:"M d" }}</span>{% endif %}
                         {% endif %}
-                    </div>
-                {% endif %}
-            </div>
-        </div>
-    </div>
-</div>
-
-{% if has_pending_placement_test %}
-<div class="row" id="placement-tests">
-    <div class="col-md-12 mb-4">
-        <div class="card shadow">
-            <div class="card-header bg-white">
-                <h5 class="mb-0"><i class="fas fa-clipboard-check"></i> Pending Placement Tests</h5>
-            </div>
-            <div class="card-body">
-                <p>Complete these placement tests to determine your proficiency level and customize your learning experience.</p>
-                <div class="table-responsive">
-                    <table class="table">
-                        <thead>
-                            <tr>
-                                <th>Course</th>
-                                <th>Description</th>
-                                <th>Time Limit</th>
-                                <th>Action</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for course_data in all_courses %}
-                                {% if course_data.can_access and course_data.has_placement_test and not student_profile.proficiency_level %}
-                                    <tr>
-                                        <td>{{ course_data.course.title }}</td>
-                                        <td>{{ course_data.placement_test.description|default:"Determine your proficiency level for this course" }}</td>
-                                        <td>{{ course_data.placement_test.time_limit|default:"30" }} minutes</td>
-                                        <td>
-                                            <a href="{% url 'take_placement_test' course_data.course.id %}" class="btn btn-sm btn-primary">
-                                                <i class="fas fa-play"></i> Take Test
-                                            </a>
-                                        </td>
-                                    </tr>
-                                {% endif %}
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-{% endif %}
-
-<!-- Upcoming Classes -->
-<div class="row">
-    <div class="col-md-12 mb-4">
-        <div class="card shadow">
-            <div class="card-header bg-white">
-                <h5 class="mb-0"><i class="fas fa-calendar-alt"></i> Upcoming Classes</h5>
-            </div>
-            <div class="card-body">
-                <div id="events">
-                    {% if upcoming_events %}
-                        <div class="list-group">
-                            {% for event in upcoming_events %}
-                                <div class="list-group-item">
-                                    <div class="d-flex w-100 justify-content-between">
-                                        <h6 class="mb-1">{{ event.title }}</h6>
-                                        <small>{{ event.start_datetime|date:"M d, Y H:i" }}</small>
-                                    </div>
-                                    <p class="mb-1">{{ event.description|default:"No description available" }}</p>
-                                    <small>Duration: {{ event.duration }} minutes</small>
-                                </div>
-                            {% endfor %}
-                        </div>
+                    {% elif course_data.access_type == 'payment' %}
+                        {% if course_data.payment.status == 'rejected' %}
+                            <a href="{% url 'course_payment' c.id %}" class="btn btn-sm btn-primary">Resubmit payment</a>
+                            <span class="ls-pill ls-pill--danger">Not accepted</span>
+                        {% elif course_data.payment.status == 'pending' %}
+                            <span class="ls-pill ls-pill--warn"><i class="bi bi-hourglass-split"></i> Awaiting approval</span>
+                        {% elif course_data.access_expired %}
+                            <a href="{% url 'course_detail' c.slug %}" class="btn btn-sm btn-primary">Renew</a>
+                            <span class="ls-pill ls-pill--danger">Access expired</span>
+                        {% else %}
+                            <a href="{% url 'course_enroll' c.id %}" class="btn btn-sm btn-primary">Enroll</a>
+                        {% endif %}
                     {% else %}
-                        <div class="text-center py-4">
-                            <i class="fas fa-calendar fa-2x text-muted mb-3"></i>
-                            <p>No upcoming classes at the moment.</p>
-                            {% if student_profile.assigned_teacher %}
-                                <small class="text-muted">Your teacher {{ student_profile.assigned_teacher.get_full_name }} will schedule classes for you.</small>
-                            {% endif %}
-                        </div>
+                        <span class="ls-pill">No access</span>
                     {% endif %}
                 </div>
+            </article>
+            {% endwith %}{% endfor %}
+        </div>
+        {% else %}
+        <div class="ls-panel ls-empty">
+            <i class="bi bi-mortarboard"></i>
+            <h3>No courses yet</h3>
+            {% if student_profile.organization %}
+                <p>Your organization hasn't assigned any courses to you yet. Please contact your administrator.</p>
+            {% else %}
+                <p>You haven't enrolled in any courses yet.</p>
+                <a href="{% url 'course_list' %}" class="btn btn-primary">Browse courses</a>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <div class="row g-3 mt-1">
+            <!-- Schedule -->
+            <div class="col-xxl-6">
+                <section class="ls-panel h-100" data-week>
+                    <div class="ls-panel__head"><h2>Schedule</h2><a href="{% url 'view_events' %}">All classes</a></div>
+                    <div class="ls-week">
+                        <div class="ls-week__month">{{ week_label }}</div>
+                        <div class="ls-week__days">
+                            {% for d in week %}
+                            <button type="button" class="ls-week__day {% if d.is_today %}is-today{% endif %}" data-day="{{ d.date|date:'Y-m-d' }}" aria-label="{{ d.date|date:'l j F' }}{% if d.count %}, {{ d.count }} class{{ d.count|pluralize:'es' }}{% endif %}">
+                                <span>{{ d.date|date:"D" }}</span><strong>{{ d.date|date:"j" }}</strong>{% if d.count %}<i></i>{% endif %}
+                            </button>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% if coming_events %}
+                    <div class="ls-chips-row"><button type="button" class="is-active" data-day="all">Upcoming</button></div>
+                    <ul class="ls-agenda">
+                        {% for event in coming_events %}
+                        <li data-day="{{ event.start_datetime|date:'Y-m-d' }}" class="{% if forloop.first %}is-next{% endif %}">
+                            <small>{% if event.teacher %}With {{ event.teacher.get_full_name|default:event.teacher.username }}{% else %}Class{% endif %}</small>
+                            <strong>{{ event.title }}</strong>
+                            <span>{% if event.start_datetime|date:'Y-m-d' == portal_today|date:'Y-m-d' %}Today{% else %}{{ event.start_datetime|date:"l, M j" }}{% endif %}, {{ event.start_datetime|time:"H:i" }} – {{ event.end_datetime|time:"H:i" }}</span>
+                            {% if event.meeting_link and forloop.first %}<a href="{{ event.meeting_link }}" target="_blank" rel="noopener" class="btn btn-sm btn-primary mt-2"><i class="bi bi-camera-video me-1"></i> Join class</a>{% endif %}
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    <p class="ls-agenda__none d-none">No classes on this day.</p>
+                    {% else %}
+                    <div class="ls-empty ls-empty--sm">
+                        <i class="bi bi-calendar4-week"></i>
+                        <p>No upcoming classes at the moment.{% if student_profile.user.teacher_assignments.exists %} Your teacher will schedule classes for you.{% endif %}</p>
+                    </div>
+                    {% endif %}
+                </section>
+            </div>
+
+            <!-- Up next -->
+            <div class="col-xxl-6">
+                <section class="ls-panel h-100" id="up-next">
+                    <div class="ls-panel__head"><h2>Up next</h2></div>
+                    {% if todo %}
+                    <ul class="ls-list">
+                        {% for item in todo %}
+                        <li>
+                            <span class="ls-list__icon ls-list__icon--{{ item.tone }}"><i class="bi {{ item.icon }}"></i></span>
+                            <div class="ls-list__body"><strong>{{ item.title }}</strong><small>{{ item.meta }}</small></div>
+                            <div class="ls-list__side"><small>{{ item.when }}</small><a href="{{ item.url }}">{{ item.action }}</a></div>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}
+                    <div class="ls-empty ls-empty--sm"><i class="bi bi-check2-circle"></i><p>Nothing due right now. Well done!</p></div>
+                    {% endif %}
+
+                    {% if recent_activity %}
+                    <div class="ls-panel__sub">Recent activity</div>
+                    <ul class="ls-list ls-list--compact">
+                        {% for item in recent_activity %}
+                        <li>
+                            <span class="ls-list__icon"><i class="bi {{ item.icon }}"></i></span>
+                            <div class="ls-list__body"><strong>{{ item.title }}</strong><small>{{ item.meta }}</small></div>
+                            <div class="ls-list__side"><small>{{ item.at|timesince }} ago</small><a href="{{ item.url }}">{{ item.label }}</a></div>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% endif %}
+                </section>
+            </div>
+
+            <!-- Progress -->
+            <div class="col-xxl-6">
+                <section class="ls-panel h-100">
+                    <div class="ls-panel__head"><h2>Progress review</h2></div>
+                    {% if all_courses %}
+                    <div class="ls-bars">
+                        {% for course_data in all_courses %}
+                        <div class="ls-bars__row">
+                            <span title="{{ course_data.course.title }}">{{ course_data.course.title }}</span>
+                            <div class="ls-bars__track"><div style="width: {{ course_data.percent }}%"></div></div>
+                            <b>{{ course_data.percent }}%</b>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                    <div class="ls-quote-box">
+                        {% if avg_grade is not None %}Your average grade is <strong>{{ avg_grade }}%</strong> over {{ graded_count }} marked assignment{{ graded_count|pluralize }}. {% if avg_grade >= 70 %}Your hard work is paying off. Keep growing!{% else %}Keep practising: ask your teacher where to focus.{% endif %}
+                        {% else %}Complete lessons and assignments to see your progress grow here. Small steps every day add up.{% endif %}
+                    </div>
+                </section>
+            </div>
+
+            <!-- Profile -->
+            <div class="col-xxl-6">
+                <section class="ls-panel h-100">
+                    <div class="ls-panel__head"><h2>My profile</h2><a href="{% url 'update_profile' %}">Edit</a></div>
+                    <dl class="ls-facts-list">
+                        {% if student_profile.student_id %}<div><dt>Student ID</dt><dd><span class="ls-pill ls-pill--dark">{{ student_profile.student_id }}</span></dd></div>{% endif %}
+                        <div><dt>Name</dt><dd>{{ request.user.get_full_name|default:"Not provided" }}</dd></div>
+                        <div><dt>Email</dt><dd>{{ request.user.email|default:"Not provided" }}</dd></div>
+                        <div><dt>Phone</dt><dd>{{ request.user.phone_number|default:"Not provided" }}</dd></div>
+                        <div><dt>Level</dt><dd>{% if student_profile.proficiency_level %}<span class="ls-pill ls-pill--green">{{ student_profile.proficiency_level|title }}</span>{% else %}Not determined yet{% endif %}</dd></div>
+                        {% with rows=student_profile.user.teacher_assignments.all %}
+                        <div><dt>{% if rows|length > 1 %}Teachers{% else %}Teacher{% endif %}</dt><dd>
+                            {% for row in rows %}<span class="d-block">{% if row.course %}<span class="ls-muted">{{ row.course.title }}:</span> {% endif %}{{ row.teacher.get_full_name|default:row.teacher.username }}</span>{% empty %}Not assigned yet{% endfor %}
+                        </dd></div>
+                        {% endwith %}
+                        {% if student_profile.organization %}
+                        <div><dt>Organization</dt><dd>{{ student_profile.organization.name }}{% if student_profile.has_free_access %} <span class="ls-pill ls-pill--green">Free access</span>{% endif %}</dd></div>
+                        {% endif %}
+                    </dl>
+                </section>
             </div>
         </div>
+
+        {% if has_pending_placement_test %}
+        <section class="ls-panel mt-3" id="placement-tests">
+            <div class="ls-panel__head"><h2>Placement tests</h2></div>
+            <p class="ls-muted small">Complete these tests to find your level and personalise your learning.</p>
+            <ul class="ls-list">
+                {% for course_data in all_courses %}
+                {% if course_data.can_access and course_data.has_placement_test and not student_profile.proficiency_level %}
+                <li>
+                    <span class="ls-list__icon ls-list__icon--warn"><i class="bi bi-clipboard-check"></i></span>
+                    <div class="ls-list__body"><strong>{{ course_data.course.title }}</strong><small>{{ course_data.placement_test.description|default:"Determine your proficiency level for this course" }} · {{ course_data.placement_test.time_limit|default:"30" }} minutes</small></div>
+                    <div class="ls-list__side"><a href="{% url 'take_placement_test' course_data.course.id %}" class="btn btn-sm btn-primary">Take test</a></div>
+                </li>
+                {% endif %}
+                {% endfor %}
+            </ul>
+        </section>
+        {% endif %}
     </div>
+
+    <!-- AI assistant -->
+    <aside class="ls-dash__side" id="assistant">
+        {% include 'portal/assistant.html' %}
+    </aside>
 </div>
 {% endblock %}

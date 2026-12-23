@@ -1,0 +1,77 @@
+{% load static %}
+{% url 'admin_dashboard' as u_dash %}
+<aside class="ls-side ls-side--admin" id="lsSide" aria-label="Admin navigation">
+    <div class="ls-side__top">
+        <a class="ls-side__brand" href="{{ u_dash }}" aria-label="LearningSpot admin">
+            <img src="{% static 'images/site/logo-mark.png' %}" alt="">
+            <span>Learning<b>Spot</b></span>
+        </a>
+        <span class="ls-side__role">Admin</span>
+        <button class="ls-side__close d-lg-none" type="button" data-portal-close aria-label="Close menu"><i class="bi bi-x-lg"></i></button>
+    </div>
+
+    <nav class="ls-side__scroll">
+        <div class="ls-side__label">General</div>
+        <ul class="ls-side__nav">
+            <li><a href="{{ u_dash }}#overview" data-tab-link="overview" class="{% if request.path == u_dash %}active{% endif %}"><i class="bi bi-grid-1x2"></i> Overview</a></li>
+            <li><a href="{{ u_dash }}#pending" data-tab-link="pending"><i class="bi bi-inbox"></i> Enrollments to review{% if admin_alert_pending_enrollments %}<span class="ls-side__count">{{ admin_alert_pending_enrollments }}</span>{% endif %}</a></li>
+        </ul>
+
+        <div class="ls-side__label">People</div>
+        <ul class="ls-side__nav">
+            <li><a href="{{ u_dash }}#students" data-tab-link="students"><i class="bi bi-mortarboard"></i> Students</a></li>
+            <li><a href="{{ u_dash }}#teachers" data-tab-link="teachers"><i class="bi bi-person-video3"></i> Teachers</a></li>
+            {% url 'organization_list' as u_orgs %}
+            <li><a href="{{ u_orgs }}" class="{% if request.path|slice:':24' == '/accounts/organizations/' %}active{% endif %}"><i class="bi bi-buildings"></i> Organizations{% if admin_alert_org_requests %}<span class="ls-side__count">{{ admin_alert_org_requests }}</span>{% endif %}</a></li>
+            {% url 'user_management' as u_users %}
+            <li><a href="{{ u_users }}" class="{% if request.path == u_users %}active{% endif %}"><i class="bi bi-people"></i> All users</a></li>
+        </ul>
+
+        <div class="ls-side__label">Learning</div>
+        <ul class="ls-side__nav">
+            <li><a href="{{ u_dash }}#courses" data-tab-link="courses"><i class="bi bi-journal-richtext"></i> Courses</a></li>
+            {% url 'quiz_list' as u_quiz %}
+            <li><a href="{{ u_quiz }}" class="{% if request.path == u_quiz %}active{% endif %}"><i class="bi bi-ui-checks"></i> Quizzes</a></li>
+            <li><a href="{{ u_dash }}#assignments" data-tab-link="assignments"><i class="bi bi-journal-text"></i> Assignments</a></li>
+            <li><a href="{{ u_dash }}#materials" data-tab-link="materials"><i class="bi bi-folder2-open"></i> Materials</a></li>
+            {% url 'media_management' as u_media %}
+            <li><a href="{{ u_media }}" class="{% if request.path == u_media %}active{% endif %}"><i class="bi bi-hdd-stack"></i> Media</a></li>
+        </ul>
+
+        <div class="ls-side__label">Payments</div>
+        <ul class="ls-side__nav">
+            {% url 'subscriptions:verification_queue' as u_queue %}
+            <li><a href="{{ u_queue }}" class="{% if request.path == u_queue %}active{% endif %}"><i class="bi bi-hourglass-split"></i> Payment queue{% if admin_pending_payments %}<span class="ls-side__count ls-side__count--warn">{{ admin_pending_payments }}</span>{% endif %}</a></li>
+            {% url 'subscriptions:admin_dashboard' as u_subs %}
+            <li><a href="{{ u_subs }}" class="{% if request.path == u_subs %}active{% endif %}"><i class="bi bi-credit-card"></i> Subscriptions</a></li>
+            {% url 'subscriptions:subscription_management' as u_subm %}
+            <li><a href="{{ u_subm }}" class="{% if request.path == u_subm %}active{% endif %}"><i class="bi bi-list-check"></i> Manage subscriptions</a></li>
+            {% url 'subscriptions:settings' as u_subset %}
+            <li><a href="{{ u_subset }}" class="{% if request.path == u_subset %}active{% endif %}"><i class="bi bi-sliders"></i> Pricing settings</a></li>
+            <li><a href="{{ u_dash }}#payment-settings" data-tab-link="payment-settings"><i class="bi bi-phone"></i> Payment instructions</a></li>
+        </ul>
+
+        <div class="ls-side__label">Website</div>
+        <ul class="ls-side__nav">
+            {% url 'news:manage' as u_news %}{% url 'partners:manage' as u_partners %}{% url 'newsletter:manage' as u_nl %}
+            <li><a href="{{ u_news }}" class="{% if request.path|slice:':13' == '/news/manage/' %}active{% endif %}"><i class="bi bi-newspaper"></i> News articles</a></li>
+            <li><a href="{{ u_partners }}" class="{% if request.path|slice:':17' == '/partners/manage/' %}active{% endif %}"><i class="bi bi-people"></i> Partners</a></li>
+            <li><a href="{{ u_nl }}" class="{% if request.path|slice:':19' == '/newsletter/manage/' %}active{% endif %}"><i class="bi bi-envelope-paper"></i> Newsletter</a></li>
+            <li><a href="{% url 'home' %}"><i class="bi bi-globe2"></i> Go to website</a></li>
+        </ul>
+    </nav>
+
+    <div class="ls-side__bottom">
+        <div class="ls-side__user">
+            <span class="ls-avatar">{{ user.first_name|default:user.username|slice:":1"|upper }}{{ user.last_name|slice:":1"|upper }}</span>
+            <div class="flex-grow-1 min-w-0">
+                <strong class="d-block text-truncate">{{ user.get_full_name|default:user.username }}</strong>
+                <small class="d-block text-truncate">{{ user.email|default:"Administrator" }}</small>
+            </div>
+            <form method="post" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button type="submit" class="ls-side__logout" title="Log out" aria-label="Log out"><i class="bi bi-box-arrow-right"></i></button>
+            </form>
+        </div>
+    </div>
+</aside>

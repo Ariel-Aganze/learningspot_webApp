@@ -1,0 +1,11 @@
+{% autoescape off %}{% if is_test %}[Test email — only you received this.]
+
+{% endif %}{{ newsletter.subject }}
+
+{{ newsletter.body }}
+
+--
+You are receiving this because you subscribed to LearningSpot updates.
+LearningSpot Ltd · Kigali, Rwanda{% if unsubscribe_url %}
+Unsubscribe: {{ unsubscribe_url }}{% endif %}
+{% endautoescape %}

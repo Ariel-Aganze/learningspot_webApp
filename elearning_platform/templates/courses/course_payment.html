@@ -1,114 +1,63 @@
 {% extends 'base.html' %}
 {% load crispy_forms_tags %}
 
-{% block title %}Payment - {{ course.title }} - E-Learning Platform{% endblock %}
+{% block title %}Payment · {{ course.title }} · LearningSpot{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center">
-    <div class="col-md-8">
-        <div class="card shadow">
-            <div class="card-header bg-white">
-                <h2 class="text-center mb-0">Payment for Registration Fee</h2>
-            </div>
-            <div class="card-body">
-                <!-- Payment Instructions - Permanent Section -->
-                <div class="card bg-white text-black mb-4">
-                    <div class="card-header">
-                        <h5 class="mb-0">
-                            <i class="fas fa-mobile-alt"></i> {{ payment_settings.payment_title|default:"Payment Instructions" }}
-                        </h5>
-                    </div>
-                    <div class="card-body">
-                        <p class="mb-3">
-                            To proceed with the placement test for <strong>{{ course.title }}</strong>, 
-                            please complete the payment of <strong>RWF{{ course.placement_test_price }}</strong> 
-                            using MTN Mobile Money:
-                        </p>
-                        
-                        <div class="row">
-                            <div class="col-md-6">
-                                <div class="bg-white bg-opacity-10 rounded p-3 mb-3">
-                                    <h6 class="text-warning mb-2">
-                                        <i class="fas fa-phone"></i> MTN Mobile Money Details
-                                    </h6>
-                                    <p class="mb-1">
-                                        <strong>Code/Number:</strong> {{ payment_settings.mtn_momo_code|default:"*182*8*1#" }}
-                                    </p>
-                                    <p class="mb-1">
-                                        <strong>Account Name:</strong> {{ payment_settings.mtn_momo_name|default:"E-Learning Platform" }}
-                                    </p>
-                                    <p class="mb-0">
-                                        <strong>Amount:</strong> RWF{{ course.placement_test_price }}
-                                    </p>
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <div class="bg-white bg-opacity-10 rounded p-3 mb-3">
-                                    <h6 class="text-warning mb-2">
-                                        <i class="fas fa-info-circle"></i> Payment Reference
-                                    </h6>
-                                    <p class="mb-2">
-                                        Use this format for your payment reference:
-                                    </p>
-                                    <p class="mb-0 text-warning">
-                                        <strong>{{ payment_settings.reference_format|default:"Your full name + Course title" }}</strong>
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <div class="alert alert-warning mt-3 mb-0">
-                            <i class="fas fa-exclamation-triangle"></i>
-                            <strong>Important:</strong> After making the payment, upload a screenshot or photo of the transaction receipt below.
-                        </div>
-                    </div>
-                </div>
-                
-                <!-- Payment Proof Upload Form -->
-                <div class="card">
-                    <div class="card-header bg-light">
-                        <h5 class="mb-0">
-                            <i class="fas fa-upload"></i> Upload Payment Proof
-                        </h5>
-                    </div>
-                    <div class="card-body">
-                        <form method="post" enctype="multipart/form-data">
-                            {% csrf_token %}
-                            
-                            <div class="alert alert-info">
-                                <h6 class="alert-heading">Upload Instructions:</h6>
-                                <ul class="mb-0">
-                                    <li>Take a clear screenshot or photo of your MTN Mobile Money transaction receipt</li>
-                                    <li>Make sure the transaction details (amount, reference, date) are clearly visible</li>
-                                    <li>Supported formats: JPG, PNG, PDF</li>
-                                    <li>Maximum file size: 5MB</li>
-                                </ul>
-                            </div>
-                            
-                            {{ form|crispy }}
-                            
-                            <div class="text-center mt-4">
-                                <button type="submit" class="btn btn-success btn-lg">
-                                    <i class="fas fa-upload"></i> Submit Payment Proof
-                                </button>
-                                <a href="{% url 'course_detail' course.slug %}" class="btn btn-outline-secondary btn-lg">
-                                    <i class="fas fa-arrow-left"></i> Back to Course
-                                </a>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-                
-                <!-- Help Section -->
-                <div class="card bg-light mt-4">
-                    <div class="card-body text-center">
-                        <h6 class="mb-2">Need Help with Payment?</h6>
-                        <p class="text-muted mb-2">If you encounter any issues with the payment process, please contact our support team.</p>
-                        <small class="text-muted">Your payment will be reviewed and approved within 24 hours.</small>
-                    </div>
-                </div>
-            </div>
-        </div>
+<div class="ls-ph">
+    <div>
+        <div class="ls-ph__crumb"><a href="{% url 'course_detail' course.slug %}">{{ course.title }}</a> / Payment</div>
+        <h1>{% if course.is_self_paced %}Pay for the course{% else %}Pay the registration fee{% endif %}</h1>
+        <p>Pay with MTN Mobile Money, then upload your proof of payment. Our team confirms it, usually within 24 hours.</p>
     </div>
+</div>
+
+<div class="ls-two">
+<div class="d-grid gap-3">
+    <section class="ls-panel">
+        <div class="ls-panel__head"><h2>1. {{ payment_settings.payment_title|default:"Pay with MTN Mobile Money" }}</h2></div>
+        <div class="ls-paybox">
+            <div><small>Code / number</small><strong>{{ payment_settings.mtn_momo_code|default:"*182*8*1#" }}</strong></div>
+            <div><small>Account name</small><strong>{{ payment_settings.mtn_momo_name|default:"E-Learning Platform" }}</strong></div>
+            <div><small>Amount</small><strong>RWF {{ course.placement_test_price|floatformat:0 }}</strong></div>
+            <div><small>Reference</small><strong>{{ payment_settings.reference_format|default:"Your full name + Course title" }}</strong></div>
+        </div>
+        <div class="ls-callout ls-callout--warn mt-3 mb-0"><i class="bi bi-exclamation-triangle"></i><span><strong>Important:</strong> after paying, take a screenshot or photo of the transaction receipt. You'll upload it below.</span></div>
+    </section>
+
+    <section class="ls-panel">
+        <div class="ls-panel__head"><h2>2. Upload your proof of payment</h2></div>
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            <ul class="ls-checks mb-3">
+                <li><i class="bi bi-check2"></i> A clear screenshot or photo of the MTN MoMo receipt</li>
+                <li><i class="bi bi-check2"></i> Amount, reference and date clearly visible</li>
+                <li><i class="bi bi-check2"></i> JPG, PNG or PDF, up to 5 MB</li>
+            </ul>
+            {{ form|crispy }}
+            <div class="d-flex flex-wrap gap-2 mt-3">
+                <button type="submit" class="btn btn-primary btn-lg px-4"><i class="bi bi-upload me-1"></i> Submit payment proof</button>
+                <a href="{% url 'course_detail' course.slug %}" class="btn btn-outline-secondary btn-lg">Back to course</a>
+            </div>
+        </form>
+    </section>
+</div>
+
+<aside class="ls-two__side">
+    <section class="ls-panel">
+        <small class="ls-muted d-block">You're paying for</small>
+        <strong class="d-block fs-5 text-dark">{{ course.title }}</strong>
+        <div class="ls-enroll__price mt-2">RWF {{ course.placement_test_price|floatformat:0 }}</div>
+        <p class="ls-muted small mb-0">{% if course.is_self_paced %}One-time payment.{% else %}Registration fee, paid once.{% if course.charge_monthly_fee %} The monthly fee is paid separately under Payments.{% endif %}{% endif %}</p>
+    </section>
+    <section class="ls-panel">
+        <div class="ls-panel__head"><h2>Need help?</h2></div>
+        <p class="ls-muted small">If something goes wrong with the payment, contact our team and we'll sort it out.</p>
+        <ul class="ls-links">
+            <li><a href="tel:+250796954367"><i class="bi bi-telephone"></i> +250 796 954 367</a></li>
+            <li><a href="mailto:learningspotltd@gmail.com"><i class="bi bi-envelope"></i> learningspotltd@gmail.com</a></li>
+        </ul>
+    </section>
+</aside>
 </div>
 {% endblock %}
