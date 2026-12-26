@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Add a certificate · LearningSpot{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/certificates.css' %}">{% endblock %}
+{% block content %}
+<div class="ls-narrow">
+<div class="ls-ph">
+    <div>
+        <h1>Add a certificate</h1>
+        <p>For a student the system didn't pick up, or a course without automatic certificates. You'll see a preview before anything is sent.</p>
+    </div>
+</div>
+<form method="post" class="ls-panel">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+    {% for field in form %}
+    <div class="mb-3">
+        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+    </div>
+    {% endfor %}
+    <div class="ls-form-actions">
+        <a href="{% url 'certificates:manage' %}" class="btn btn-outline-secondary">Cancel</a>
+        <button class="btn btn-primary">Prepare certificate</button>
+    </div>
+</form>
+</div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/certificates.js' %}"></script>{% endblock %}

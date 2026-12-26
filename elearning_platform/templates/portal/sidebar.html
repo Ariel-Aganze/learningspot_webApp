@@ -16,6 +16,7 @@
             <li><button type="button" data-assistant-open><i class="bi bi-stars"></i> AI Assistant <span class="ls-side__soon">Soon</span></button></li>
             <li><a href="{{ u_events }}" class="{% if request.path == u_events %}active{% endif %}"><i class="bi bi-calendar-week"></i> My classes</a></li>
             {% url 'student_quiz_list' as u_quiz %}<li><a href="{{ u_quiz }}" class="{% if request.path == u_quiz %}active{% endif %}"><i class="bi bi-patch-question"></i> Quizzes</a></li>
+            {% url 'certificates:mine' as u_certs %}<li><a href="{{ u_certs }}" class="{% if request.path|slice:':14' == '/certificates/' %}active{% endif %}"><i class="bi bi-award"></i> Certificates</a></li>
             <li><a href="{{ u_times }}" class="{% if request.path == u_times %}active{% endif %}"><i class="bi bi-clock-history"></i> Timesheets</a></li>
             <li><a href="{{ u_subs }}" class="{% if request.path|slice:':15' == '/subscriptions/' %}active{% endif %}"><i class="bi bi-credit-card"></i> Payments
                 {% get_overdue_count_for_user user as overdue_count %}{% if overdue_count > 0 %}<span class="ls-side__count">{{ overdue_count }}</span>{% endif %}</a></li>

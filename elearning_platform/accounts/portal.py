@@ -15,9 +15,10 @@ PUBLIC_URL_NAMES = {
     'forgot_password', 'password_reset_done', 'password_reset_confirm',
     'password_reset_complete',
 }
-PUBLIC_NAMESPACES = {'news', 'partners', 'newsletter'}
+PUBLIC_NAMESPACES = {'news', 'partners', 'newsletter', 'certificates'}
 PUBLIC_NAMESPACE_PAGES = {('news', 'list'), ('news', 'detail'), ('partners', 'list'),
-                          ('newsletter', 'subscribe'), ('newsletter', 'unsubscribe')}
+                          ('newsletter', 'subscribe'), ('newsletter', 'unsubscribe'),
+                          ('certificates', 'verify'), ('certificates', 'verify_code')}
 
 
 def portal_role(user):
@@ -79,6 +80,11 @@ def admin_portal_alerts():
     if grace:
         alerts.append({'icon': 'bi-hourglass-split', 'tone': 'warn', 'url': reverse('subscriptions:subscription_management'),
                        'text': f"{grace} subscription{'s' if grace > 1 else ''} in grace period"})
+    from certificates.models import Certificate
+    ready = Certificate.objects.filter(status=Certificate.PENDING).count()
+    if ready:
+        alerts.append({'icon': 'bi-award', 'tone': 'warn', 'url': reverse('certificates:manage'),
+                       'text': f"{ready} certificate{'s' if ready > 1 else ''} ready to issue"})
     return alerts
 
 
@@ -145,6 +151,13 @@ def portal_alerts(user):
         alerts.append({'icon': 'bi-hourglass-bottom', 'tone': 'warn',
                        'text': f"{access.course.title}: {access.days_left} day{'s' if access.days_left != 1 else ''} left to finish",
                        'url': reverse('course_learn', args=[access.course.slug])})
+
+    from certificates.models import Certificate
+    for cert in Certificate.objects.filter(student=user, status=Certificate.ISSUED,
+                                           issued_at__gte=timezone.now() - timedelta(days=14))[:3]:
+        alerts.append({'icon': 'bi-award', 'tone': 'info',
+                       'text': f"Your certificate for {cert.course_title} is ready to download",
+                       'url': reverse('certificates:view', args=[cert.pk])})
     return alerts
 
 

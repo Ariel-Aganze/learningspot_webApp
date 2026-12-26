@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Verify a certificate · LearningSpot{% endblock %}
+{% block meta %}<meta name="robots" content="noindex">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/certificates.css' %}">{% endblock %}
+{% block content %}
+<section class="ls-verify">
+    <div class="ls-verify__head">
+        <span class="ls-verify__badge"><i class="bi bi-shield-check"></i></span>
+        <h1>Verify a certificate</h1>
+        <p>Enter the certificate number printed at the bottom left of a LearningSpot certificate, or scan its QR code.</p>
+    </div>
+    <form method="get" action="{% url 'certificates:verify' %}" class="ls-verify__form">
+        <input type="text" name="code" value="{{ code }}" class="form-control form-control-lg" placeholder="LS-XXXX-XXXX" aria-label="Certificate number" autocomplete="off" spellcheck="false" required>
+        <button class="btn btn-primary btn-lg">Check</button>
+    </form>
+
+    {% if cert %}
+        {% if cert.is_issued %}
+        <div class="ls-verify__result is-valid">
+            <div class="ls-verify__status"><i class="bi bi-patch-check-fill"></i> Valid certificate</div>
+            <dl>
+                <div><dt>Awarded to</dt><dd class="ls-verify__name">{{ cert.student_name }}</dd></div>
+                <div><dt>For completing</dt><dd>{{ cert.course_title }}{% if cert.level %} · {{ cert.level }}{% endif %}</dd></div>
+                <div><dt>Completed on</dt><dd>{{ cert.completed_on|date:"F j, Y" }}</dd></div>
+                <div><dt>Issued on</dt><dd>{{ cert.issued_at|date:"F j, Y" }}</dd></div>
+                <div><dt>Signed by</dt><dd>{% if cert.teacher_name %}{{ cert.teacher_name }}, {{ cert.teacher_title }}<br>{% endif %}{{ cert.signer_name }}, {{ cert.signer_title }}</dd></div>
+                <div><dt>Number</dt><dd>{{ cert.code }}</dd></div>
+            </dl>
+            <p class="ls-verify__hint">Make sure the details above match the certificate you were shown. If the name or course differ, the copy you have was changed.</p>
+        </div>
+        {% else %}
+        <div class="ls-verify__result is-revoked">
+            <div class="ls-verify__status"><i class="bi bi-x-octagon-fill"></i> This certificate is no longer valid</div>
+            <p class="mb-0">Certificate {{ cert.code }} was issued to {{ cert.student_name }} for {{ cert.course_title }}, but LearningSpot revoked it on {{ cert.revoked_at|date:"F j, Y" }}.</p>
+        </div>
+        {% endif %}
+    {% elif searched %}
+        <div class="ls-verify__result is-unknown">
+            <div class="ls-verify__status"><i class="bi bi-question-octagon-fill"></i> No certificate found</div>
+            <p class="mb-0">We have no issued certificate with the number <strong>{{ code }}</strong>. Check the number and try again. If it's correct, the certificate is not genuine.</p>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/certificates.js' %}"></script>{% endblock %}

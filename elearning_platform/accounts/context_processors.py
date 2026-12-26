@@ -13,6 +13,7 @@ def admin_alerts(request):
         return {}
 
     from accounts.models import OrganizationEnrollment, PaymentProof, User
+    from certificates.models import Certificate
 
     week_ago = timezone.now() - timedelta(days=7)
     pending = PaymentProof.objects.filter(status="pending").count()
@@ -22,5 +23,6 @@ def admin_alerts(request):
         "admin_alert_pending_enrollments": pending,
         "admin_alert_new_students": new_students,
         "admin_alert_org_requests": org_requests,
+        "admin_alert_certificates": Certificate.objects.filter(status=Certificate.PENDING).count(),
         "admin_alert_total": pending + org_requests,
     }

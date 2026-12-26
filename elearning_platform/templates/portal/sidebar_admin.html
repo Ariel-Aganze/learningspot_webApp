@@ -36,6 +36,7 @@
             <li><a href="{{ u_dash }}#materials" data-tab-link="materials"><i class="bi bi-folder2-open"></i> Materials</a></li>
             {% url 'media_management' as u_media %}
             <li><a href="{{ u_media }}" class="{% if request.path == u_media %}active{% endif %}"><i class="bi bi-hdd-stack"></i> Media</a></li>
+            <li><a href="{% url 'certificates:manage' %}" class="{% if request.path|slice:':14' == '/certificates/' %}active{% endif %}"><i class="bi bi-award"></i> Certificates{% if admin_alert_certificates %}<span class="ls-side__count">{{ admin_alert_certificates }}</span>{% endif %}</a></li>
         </ul>
 
         <div class="ls-side__label">Payments</div>

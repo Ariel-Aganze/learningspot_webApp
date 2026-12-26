@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Certificate rules · LearningSpot{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/certificates.css' %}">{% endblock %}
+{% block content %}
+<div class="ls-ph">
+    <div>
+        <h1>Courses &amp; rules</h1>
+        <p>Choose which courses give a certificate and when it's prepared. You always check and issue each one yourself.</p>
+    </div>
+    <div class="ls-ph__actions"><a href="{% url 'certificates:manage' %}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Certificates</a></div>
+</div>
+
+<div class="ls-two">
+<div>
+    <ul class="ls-items">
+        {% for row in rows %}
+        <li class="ls-item">
+            <span class="ls-item__icon {% if row.program.enabled %}ls-item__icon--green{% endif %}"><i class="bi {% if row.course.is_self_paced %}bi-play-btn{% else %}bi-journal-richtext{% endif %}"></i></span>
+            <div class="ls-item__body">
+                <p class="ls-item__title">{{ row.course.title }}
+                    {% if row.program.enabled %}<span class="ls-pill ls-pill--green">Certificates on</span>{% else %}<span class="ls-pill">Off</span>{% endif %}
+                    {% if not row.course.is_active %}<span class="ls-pill">Inactive course</span>{% endif %}</p>
+                <div class="ls-item__meta"><span>{% if row.course.is_self_paced %}Self-paced{% else %}Live classes{% endif %}</span><span>{{ row.issued }} issued</span></div>
+            </div>
+            <form method="post" class="ls-item__side ls-rule-form">
+                {% csrf_token %}
+                <input type="hidden" name="course" value="{{ row.course.id }}">
+                {{ row.form.rule }}
+                <div class="form-check form-switch m-0" title="Certificates for this course">
+                    <input class="form-check-input" type="checkbox" role="switch" name="enabled" id="en{{ row.course.id }}" {% if row.program.enabled %}checked{% endif %} aria-label="Certificates on for {{ row.course.title }}">
+                </div>
+                <button class="btn btn-sm btn-ls-dark">Save</button>
+            </form>
+        </li>
+        {% empty %}
+        <li class="ls-panel ls-empty"><i class="bi bi-journal"></i><h3>No courses yet</h3></li>
+        {% endfor %}
+    </ul>
+</div>
+<aside class="ls-two__side">
+    <section class="ls-panel">
+        <div class="ls-panel__head"><h2>How it works</h2></div>
+        <ol class="ls-steps">
+            <li><strong>Finishes all course work:</strong> for self-paced courses, every lesson done in time. For other courses, every assignment graded and every quiz taken.</li>
+            <li><strong>Study period ends:</strong> when the student's course period (start and end dates) is over.</li>
+            <li><strong>Only by hand:</strong> nothing is prepared automatically. Use <em>Add a certificate</em>.</li>
+        </ol>
+        <p class="small text-muted mb-0">Prepared certificates wait in <em>Ready to issue</em>. Nothing reaches the student until you issue it.</p>
+    </section>
+    <section class="ls-panel">
+        <div class="ls-panel__head"><h2>What it looks like</h2></div>
+        <div class="ls-cert ls-cert--sm" data-protect><img src="{% url 'certificates:sample_image' %}" alt="Sample certificate" draggable="false" loading="lazy"></div>
+    </section>
+</aside>
+</div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/certificates.js' %}"></script>{% endblock %}

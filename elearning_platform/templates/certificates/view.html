@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Certificate · {{ cert.course_title }} · LearningSpot{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/certificates.css' %}">{% endblock %}
+{% block content %}
+<div class="ls-ph">
+    <div>
+        <h1>{{ cert.course_title }}</h1>
+        <p>{% if cert.is_issued %}Issued {{ cert.issued_at|date:"F j, Y" }} · No. {{ cert.code }}{% elif cert.is_pending %}Waiting for approval by our team{% else %}This certificate was revoked{% endif %}</p>
+    </div>
+    <div class="ls-ph__actions">
+        <a href="{% url 'certificates:mine' %}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> My certificates</a>
+        {% if cert.is_issued %}<a href="{% url 'certificates:download' cert.pk %}" class="btn btn-primary"><i class="bi bi-download"></i> Download PDF</a>{% endif %}
+    </div>
+</div>
+
+<div class="ls-two ls-two--wide">
+<div>
+    <div class="ls-cert" data-protect><img src="{% url 'certificates:preview_image' cert.pk %}" alt="Your certificate for {{ cert.course_title }}" draggable="false"></div>
+</div>
+<aside class="ls-two__side">
+    {% if cert.is_issued %}
+    <section class="ls-panel">
+        <div class="ls-panel__head"><h2>Share it</h2></div>
+        <p class="small text-muted">Employers and schools can check your certificate is genuine with this link, or by scanning the QR code on it.</p>
+        <div class="input-group input-group-sm mb-2">
+            <input type="text" class="form-control" value="{{ verify_url }}" readonly id="verifyLink" aria-label="Verification link">
+            <button class="btn btn-ls-dark" type="button" data-copy="#verifyLink"><i class="bi bi-clipboard"></i> Copy</button>
+        </div>
+        <a href="https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name={{ cert.course_title|urlencode }}&organizationName=LearningSpot&issueYear={{ cert.issued_at|date:'Y' }}&issueMonth={{ cert.issued_at|date:'n' }}&certId={{ cert.code|urlencode }}&certUrl={{ verify_url|urlencode }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary w-100"><i class="bi bi-linkedin"></i> Add to LinkedIn</a>
+    </section>
+    {% elif cert.is_pending %}
+    <section class="ls-panel">
+        <div class="ls-panel__head"><h2>Almost there</h2></div>
+        <p class="small mb-2">You've completed the course. Our team checks every certificate before issuing it, and you'll get an email when yours is ready.</p>
+        <p class="small text-muted mb-0">Is your name spelled right? If not, tell us before it's issued and we'll correct it.</p>
+    </section>
+    {% else %}
+    <section class="ls-panel"><p class="small mb-0">This certificate is no longer valid. Contact us if you think this is a mistake.</p></section>
+    {% endif %}
+</aside>
+</div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/certificates.js' %}"></script>{% endblock %}

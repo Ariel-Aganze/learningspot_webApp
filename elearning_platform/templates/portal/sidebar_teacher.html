@@ -39,6 +39,7 @@
         <div class="ls-side__label">Account</div>
         <ul class="ls-side__nav">
             <li><a href="{{ u_profile }}" class="{% if request.path == u_profile %}active{% endif %}"><i class="bi bi-person-circle"></i> My profile</a></li>
+            {% url 'certificates:signature' as u_sig %}<li><a href="{{ u_sig }}" class="{% if request.path == u_sig %}active{% endif %}"><i class="bi bi-pen"></i> My signature</a></li>
             <li><a href="{% url 'home' %}"><i class="bi bi-globe2"></i> Go to website</a></li>
         </ul>
     </nav>

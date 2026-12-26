@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}My signature · LearningSpot{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/certificates.css' %}">{% endblock %}
+{% block content %}
+<div class="ls-ph">
+    <div>
+        <h1>My signature</h1>
+        <p>Your signature is added to the certificates you sign. We remove the paper background automatically.</p>
+    </div>
+</div>
+
+<div class="ls-two">
+<div>
+    <form method="post" enctype="multipart/form-data" class="ls-panel" id="signatureForm">
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+
+        <div class="ls-tabs" role="tablist">
+            <button type="button" class="nav-link active" data-bs-toggle="tab" data-bs-target="#sigUpload" role="tab"><i class="bi bi-image"></i> Upload a photo</button>
+            <button type="button" class="nav-link" data-bs-toggle="tab" data-bs-target="#sigDraw" role="tab"><i class="bi bi-pencil"></i> Draw it</button>
+        </div>
+        <div class="tab-content">
+            <div class="tab-pane fade show active" id="sigUpload" role="tabpanel">
+                <label class="form-label" for="{{ form.image.id_for_label }}">{{ form.image.label }}</label>
+                <input type="file" name="image" id="{{ form.image.id_for_label }}" class="form-control" accept="image/png,image/jpeg">
+                <div class="form-text">Sign in dark ink on plain white paper, then take a clear photo from above. PNG or JPG, up to 5 MB.</div>
+                {% for e in form.image.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="tab-pane fade" id="sigDraw" role="tabpanel">
+                <p class="form-label">Sign in the box with your mouse, finger or stylus.</p>
+                <div class="ls-sigpad"><canvas id="sigCanvas" width="900" height="300" aria-label="Signature drawing area"></canvas><span class="ls-sigpad__line"></span></div>
+                <button type="button" class="btn btn-sm btn-outline-secondary mt-2" id="sigClear"><i class="bi bi-eraser"></i> Clear</button>
+            </div>
+        </div>
+        {{ form.drawn }}
+
+        <div class="mt-4 mb-3">
+            <label class="form-label" for="{{ form.title.id_for_label }}">{{ form.title.label }}</label>
+            {{ form.title }}
+            <div class="form-text">Leave empty to use "{{ role_default }}".</div>
+        </div>
+        <div class="ls-form-actions">
+            <button class="btn btn-primary">{% if current %}Save changes{% else %}Save my signature{% endif %}</button>
+        </div>
+    </form>
+</div>
+
+<aside class="ls-two__side">
+    <section class="ls-panel">
+        <div class="ls-panel__head"><h2>Current signature</h2></div>
+        {% if current %}
+        <div class="ls-sig-preview"><img src="{% url 'certificates:signature_image' %}?v={{ current.updated_at|date:'U' }}" alt="Your signature" draggable="false"></div>
+        <p class="text-center mb-1 fw-semibold">{{ user.get_full_name|default:user.username }}</p>
+        <p class="text-center small text-muted">{{ current.title|default:role_default }}</p>
+        <form method="post" action="{% url 'certificates:signature_delete' %}" onsubmit="return confirm('Remove your signature? Certificates already issued keep it.')" class="text-center">
+            {% csrf_token %}<button class="btn btn-sm btn-outline-danger">Remove</button>
+        </form>
+        {% else %}
+        <div class="ls-empty ls-empty--sm"><i class="bi bi-pen"></i><p>No signature yet.</p></div>
+        {% endif %}
+    </section>
+    <section class="ls-panel">
+        <div class="ls-panel__head"><h2>Good to know</h2></div>
+        <ul class="ls-steps small">
+            <li>Only you and the admins issuing certificates can see your signature.</li>
+            <li>Changing it later doesn't change certificates that were already issued.</li>
+            <li>The name under it comes from your profile: <strong>{{ user.get_full_name|default:user.username }}</strong>.</li>
+        </ul>
+    </section>
+</aside>
+</div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/certificates.js' %}"></script>{% endblock %}

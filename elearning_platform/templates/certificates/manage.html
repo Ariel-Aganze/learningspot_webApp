@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Certificates · LearningSpot{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/certificates.css' %}">{% endblock %}
+{% block content %}
+<div class="ls-ph">
+    <div>
+        <h1>Certificates</h1>
+        <p>Students who complete a course get a certificate ready here. Check it, then issue it with one click.</p>
+    </div>
+    <div class="ls-ph__actions">
+        <a href="{% url 'certificates:signature' %}" class="btn btn-outline-secondary"><i class="bi bi-pen"></i> My signature</a>
+        <a href="{% url 'certificates:programs' %}" class="btn btn-outline-secondary"><i class="bi bi-sliders"></i> Courses &amp; rules</a>
+        <a href="{% url 'certificates:create' %}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Add a certificate</a>
+    </div>
+</div>
+
+{% if not my_signature %}
+<div class="ls-callout ls-callout--warn">
+    <i class="bi bi-pen"></i>
+    <div><strong>Add your signature first.</strong> Certificates are signed by the teacher and by an admin. You need a signature before you can issue one.</div>
+    <a href="{% url 'certificates:signature' %}" class="btn btn-sm btn-ls-dark">Add my signature</a>
+</div>
+{% endif %}
+{% if not programs_on %}
+<div class="ls-callout">
+    <i class="bi bi-lightbulb"></i>
+    <div><strong>No course gives certificates automatically yet.</strong> Choose which courses do, and when, in <a href="{% url 'certificates:programs' %}">Courses &amp; rules</a>. You can still add certificates by hand.</div>
+</div>
+{% endif %}
+
+<div class="ls-section-bar">
+    <div class="ls-tabs mb-0">
+        <a href="?tab=pending" class="{% if tab == 'pending' %}active{% endif %}"><i class="bi bi-hourglass-split"></i> Ready to issue <span class="ls-count">{{ count_pending }}</span></a>
+        <a href="?tab=issued" class="{% if tab == 'issued' %}active{% endif %}"><i class="bi bi-patch-check"></i> Issued <span class="ls-count">{{ count_issued }}</span></a>
+        <a href="?tab=closed" class="{% if tab == 'closed' %}active{% endif %}"><i class="bi bi-x-octagon"></i> Revoked &amp; dismissed <span class="ls-count">{{ count_closed }}</span></a>
+    </div>
+    <form method="get" class="ls-search">
+        <input type="hidden" name="tab" value="{{ tab }}">
+        <i class="bi bi-search"></i><input type="search" name="q" value="{{ query }}" class="form-control form-control-sm" placeholder="Name, course or number" aria-label="Search certificates">
+    </form>
+</div>
+
+{% if rows %}
+<ul class="ls-items">
+    {% for row in rows %}{% with c=row.cert %}
+    <li class="ls-item {% if c.is_pending %}is-new{% endif %}">
+        <span class="ls-item__icon {% if c.is_issued %}ls-item__icon--green{% elif c.is_pending %}ls-item__icon--purple{% else %}ls-item__icon--danger{% endif %}"><i class="bi {% if c.is_issued %}bi-patch-check{% elif c.is_pending %}bi-award{% else %}bi-x-octagon{% endif %}"></i></span>
+        <div class="ls-item__body">
+            <p class="ls-item__title">{{ c.student_name }}
+                {% if c.is_pending %}<span class="ls-pill ls-pill--warn">Ready to issue</span>{% elif c.is_issued %}<span class="ls-pill ls-pill--green">Issued</span>{% elif c.is_revoked %}<span class="ls-pill ls-pill--danger">Revoked</span>{% else %}<span class="ls-pill">Dismissed</span>{% endif %}
+                {% if c.source == 'manual' %}<span class="ls-pill">Added by hand</span>{% endif %}
+            </p>
+            <div class="ls-item__meta">
+                <span><i class="bi bi-journal-richtext"></i> {{ c.course_title }}</span>
+                <span><i class="bi bi-flag"></i> Completed {{ c.completed_on|date:"M d, Y" }}</span>
+                {% if c.is_issued %}<span><i class="bi bi-hash"></i> {{ c.code }}</span><span>Issued {{ c.issued_at|date:"M d, Y" }}</span>{% endif %}
+                {% if c.is_pending %}<span><i class="bi bi-person-video3"></i> {% if c.teacher %}{{ c.teacher.get_full_name|default:c.teacher.username }}{% else %}No teacher{% endif %}</span>{% endif %}
+                {% for m in row.missing %}<span class="text-danger"><i class="bi bi-exclamation-triangle"></i> Missing {{ m }}</span>{% endfor %}
+            </div>
+        </div>
+        <div class="ls-item__side">
+            {% if c.is_pending %}<a href="{% url 'certificates:detail' c.pk %}" class="btn btn-sm btn-ls-dark">Review &amp; issue</a>
+            {% else %}<a href="{% url 'certificates:detail' c.pk %}" class="btn btn-sm btn-outline-secondary">Open</a>{% endif %}
+            {% if c.is_issued %}<a href="{% url 'certificates:download' c.pk %}" class="btn btn-sm btn-outline-secondary" title="Download PDF"><i class="bi bi-download"></i></a>{% endif %}
+        </div>
+    </li>
+    {% endwith %}{% endfor %}
+</ul>
+{% else %}
+<div class="ls-panel ls-empty">
+    <i class="bi bi-award"></i>
+    {% if query %}<h3>No certificates match "{{ query }}"</h3><p><a href="?tab={{ tab }}">Clear the search</a></p>
+    {% elif tab == 'pending' %}<h3>Nothing to issue right now</h3><p>When a student completes a course that gives certificates, it will appear here.</p>
+    {% elif tab == 'issued' %}<h3>No certificates issued yet</h3><p>Issued certificates are listed here with their numbers.</p>
+    {% else %}<h3>Nothing here</h3><p>Revoked and dismissed certificates are kept here for your records.</p>{% endif %}
+</div>
+{% endif %}
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/certificates.js' %}"></script>{% endblock %}

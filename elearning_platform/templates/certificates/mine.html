@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}My certificates · LearningSpot{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/certificates.css' %}">{% endblock %}
+{% block content %}
+<div class="ls-ph">
+    <div>
+        <h1>My certificates</h1>
+        <p>Certificates you've earned at LearningSpot. Download them or share the link so anyone can check they're genuine.</p>
+    </div>
+</div>
+
+{% if issued %}
+<div class="ls-cert-grid">
+    {% for c in issued %}
+    <article class="ls-cert-card">
+        <a href="{% url 'certificates:view' c.pk %}" class="ls-cert ls-cert--sm" data-protect><img src="{% url 'certificates:preview_image' c.pk %}" alt="Certificate for {{ c.course_title }}" draggable="false" loading="lazy"></a>
+        <div class="ls-cert-card__body">
+            <h3>{{ c.course_title }}</h3>
+            <p><span class="ls-pill ls-pill--green"><i class="bi bi-patch-check-fill"></i> Issued {{ c.issued_at|date:"M d, Y" }}</span> <span class="text-muted small">No. {{ c.code }}</span></p>
+            <div class="d-flex gap-2 flex-wrap">
+                <a href="{% url 'certificates:download' c.pk %}" class="btn btn-sm btn-primary"><i class="bi bi-download"></i> Download PDF</a>
+                <a href="{% url 'certificates:view' c.pk %}" class="btn btn-sm btn-outline-secondary">View &amp; share</a>
+            </div>
+        </div>
+    </article>
+    {% endfor %}
+</div>
+{% endif %}
+
+{% if pending %}
+<h2 class="ls-h2">Being prepared</h2>
+<div class="ls-cert-grid">
+    {% for c in pending %}
+    <article class="ls-cert-card">
+        <a href="{% url 'certificates:view' c.pk %}" class="ls-cert ls-cert--sm" data-protect><img src="{% url 'certificates:preview_image' c.pk %}" alt="Preview of your certificate for {{ c.course_title }}" draggable="false" loading="lazy"></a>
+        <div class="ls-cert-card__body">
+            <h3>{{ c.course_title }}</h3>
+            <p><span class="ls-pill ls-pill--warn"><i class="bi bi-hourglass-split"></i> Waiting for approval</span></p>
+            <p class="small text-muted mb-0">Congratulations on finishing! Our team checks every certificate before it's issued. You'll get an email when it's ready to download.</p>
+        </div>
+    </article>
+    {% endfor %}
+</div>
+{% endif %}
+
+{% if earnable %}
+<h2 class="ls-h2">Certificates you can earn</h2>
+<ul class="ls-items">
+    {% for e in earnable %}
+    <li class="ls-item">
+        <span class="ls-item__icon ls-item__icon--purple"><i class="bi bi-award"></i></span>
+        <div class="ls-item__body">
+            <p class="ls-item__title">{{ e.course.title }}</p>
+            <div class="ls-item__meta"><span>{% if e.program.rule == 'work' %}{% if e.course.is_self_paced %}Finish every lesson{% else %}Complete all assignments and quizzes{% endif %} to earn it{% elif e.program.rule == 'period' %}Earned at the end of your study period{% else %}Awarded by our team when you complete the course{% endif %}</span></div>
+        </div>
+        <div class="ls-item__side"><a href="{% url 'course_detail' e.course.slug %}" class="btn btn-sm btn-outline-secondary">Go to course</a></div>
+    </li>
+    {% endfor %}
+</ul>
+{% endif %}
+
+{% if revoked %}
+<h2 class="ls-h2">No longer valid</h2>
+<ul class="ls-items">
+    {% for c in revoked %}
+    <li class="ls-item"><span class="ls-item__icon ls-item__icon--danger"><i class="bi bi-x-octagon"></i></span>
+        <div class="ls-item__body"><p class="ls-item__title">{{ c.course_title }} <span class="ls-pill ls-pill--danger">Revoked</span></p>
+            <div class="ls-item__meta"><span>No. {{ c.code }}</span><span>Contact us if you think this is a mistake.</span></div></div></li>
+    {% endfor %}
+</ul>
+{% endif %}
+
+{% if not issued and not pending and not earnable and not revoked %}
+<div class="ls-panel ls-empty">
+    <i class="bi bi-award"></i>
+    <h3>No certificates yet</h3>
+    <p>Complete a course to earn your first certificate.</p>
+    <a href="{% url 'course_list' %}" class="btn btn-sm btn-primary mt-2">Explore courses</a>
+</div>
+{% endif %}
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/certificates.js' %}"></script>{% endblock %}
