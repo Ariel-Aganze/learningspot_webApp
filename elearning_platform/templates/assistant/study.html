@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Study helper · LearningSpot{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/assistant.css' %}">{% endblock %}
+{% block content %}
+<div class="ls-ph">
+    <div>
+        <h1>Study helper</h1>
+        <p>Get a hard topic explained another way, practise with quick questions, plan your week and find extra videos, exercises and readings.</p>
+    </div>
+    <button type="button" class="btn btn-outline-secondary" data-assistant-open><i class="bi bi-chat-dots"></i> Chat with the assistant</button>
+</div>
+{% include 'assistant/_toolbox.html' %}
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/assistant.js' %}"></script>{% endblock %}

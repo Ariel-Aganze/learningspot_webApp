@@ -1,0 +1,39 @@
+{# Website chatbot: floating button on public pages, for visitors and students. #}
+<div class="ls-chat" data-ai-chat data-endpoint="{% url 'assistant:chat' %}">
+    <button type="button" class="ls-chat__fab" data-ai-chat-toggle aria-expanded="false" aria-controls="lsChatPanel">
+        <i class="bi bi-stars"></i><span>Ask LearningSpot</span>
+    </button>
+    <section class="ls-chat__panel" id="lsChatPanel" role="dialog" aria-label="LearningSpot assistant" hidden>
+        <header class="ls-chat__head">
+            <span class="ls-chat__spark"><i class="bi bi-stars"></i></span>
+            <div class="flex-grow-1">
+                <strong>LearningSpot assistant</strong>
+                <small>{% if user.is_authenticated %}Courses, your progress and payments{% else %}Courses, prices, enrolling and programs for organizations{% endif %}</small>
+            </div>
+            <button type="button" class="ls-chat__close" data-ai-chat-toggle aria-label="Close the assistant"><i class="bi bi-x-lg"></i></button>
+        </header>
+        <div class="ls-chat__thread" data-ai-thread aria-live="polite">
+            <div class="ls-chat__msg ls-chat__msg--bot">
+                <p><strong>Hi{% if user.is_authenticated and user.first_name %} {{ user.first_name }}{% endif %}! 👋</strong> {% if user.is_authenticated %}Ask me about your courses, what to do next, payments or any topic you're studying.{% else %}I can help you choose a course, explain prices and how to enroll, or plan training for your team.{% endif %}</p>
+                <div class="ls-chat__chips">
+                    {% if user.is_authenticated %}
+                    <button type="button" data-ai-suggest>What should I do next?</button>
+                    <button type="button" data-ai-suggest>When is my next payment due?</button>
+                    <button type="button" data-ai-suggest>Recommend a course for me</button>
+                    {% else %}
+                    <button type="button" data-ai-suggest>Which course is right for me?</button>
+                    <button type="button" data-ai-suggest>How much do the courses cost?</button>
+                    <button type="button" data-ai-suggest>How do I enroll?</button>
+                    <button type="button" data-ai-suggest>Training for my organization</button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        <form class="ls-chat__compose" data-ai-chat-form>
+            {% csrf_token %}
+            <textarea name="message" rows="1" maxlength="1000" placeholder="Type your question…" aria-label="Your question"></textarea>
+            <button type="submit" class="ls-chat__send" aria-label="Send"><i class="bi bi-send-fill"></i></button>
+        </form>
+        <p class="ls-chat__foot">AI answers can be wrong. Need a person? <a href="tel:+250796954367">+250 796 954 367</a></p>
+    </section>
+</div>

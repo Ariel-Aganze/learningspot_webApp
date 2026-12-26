@@ -88,6 +88,7 @@ INSTALLED_APPS = [
     "partners",
     "news",
     "certificates",
+    "assistant",
 ]
 
 
@@ -143,6 +144,7 @@ TEMPLATES = [
                 "subscriptions.context_processors.subscription_context",
                 "accounts.context_processors.admin_alerts",
                 "accounts.portal.student_portal",
+                "assistant.context_processors.assistant",
             ],
         },
     },
@@ -237,6 +239,27 @@ SITE_NAME = config(
     "SITE_NAME",
     default="LearningSpot",
 )
+
+
+# =============================================================================
+# AI ASSISTANT (Google Gemini)
+# =============================================================================
+# Get a key at https://aistudio.google.com. Without a key the assistant only
+# offers its quick-help answers and the AI tools are hidden.
+GEMINI_API_KEY = config("GEMINI_API_KEY", default="")
+GEMINI_MODEL = config("GEMINI_MODEL", default="gemini-3.1-flash-lite")
+AI_ASSISTANT_ENABLED = config("AI_ASSISTANT_ENABLED", default=True, cast=bool)
+
+# Daily request limits, so one person can't use up the free Gemini quota.
+# Keep AI_DAILY_LIMIT a little under the model's free requests-per-day.
+AI_LIMITS = {
+    "visitor": config("AI_LIMIT_VISITOR", default=15, cast=int),       # per visitor (IP) per day
+    "student": config("AI_LIMIT_STUDENT", default=40, cast=int),       # per student per day
+    "staff": config("AI_LIMIT_STAFF", default=100, cast=int),          # per teacher/admin per day
+    "visitors_total": config("AI_LIMIT_VISITORS_TOTAL", default=300, cast=int),  # all visitors together
+    "total": config("AI_DAILY_LIMIT", default=900, cast=int),          # everyone together
+    "per_minute": config("AI_LIMIT_PER_MINUTE", default=12, cast=int), # everyone together
+}
 
 
 # =============================================================================

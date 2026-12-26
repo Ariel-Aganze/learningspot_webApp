@@ -62,8 +62,8 @@
             });
         });
 
-        // Free chat, once an AI service is configured (settings.AI_ASSISTANT_URL).
-        // The service receives {message, history} and answers {reply}.
+        // Free chat, once the Gemini key is set (assistant app).
+        // The endpoint receives {message, history} and answers {reply, html} or {error}.
         if (form && endpoint) {
             var field = form.querySelector('textarea');
             field.addEventListener('keydown', function (e) {
@@ -81,12 +81,19 @@
                     headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf() },
                     credentials: 'same-origin',
                     body: JSON.stringify({ message: text, history: history })
-                }).then(function (r) { return r.ok ? r.json() : Promise.reject(r); })
-                  .then(function (data) {
-                      pending.textContent = data.reply || '';
-                      history.push({ role: 'user', content: text }, { role: 'assistant', content: data.reply || '' });
+                }).then(function (r) {
+                      return r.json().catch(function () { return {}; }).then(function (data) {
+                          if (!r.ok || data.error) throw new Error(data.error || '');
+                          return data;
+                      });
                   })
-                  .catch(function () { pending.textContent = 'Sorry, the assistant is not available right now. Please try again later.'; })
+                  .then(function (data) {
+                      // `html` is escaped and cleaned on the server.
+                      if (data.html) pending.innerHTML = data.html; else pending.textContent = data.reply || '';
+                      history.push({ role: 'user', content: text }, { role: 'assistant', content: data.reply || '' });
+                      history = history.slice(-10);
+                  })
+                  .catch(function (err) { pending.textContent = (err && err.message) || 'Sorry, the assistant is not available right now. Please try again later.'; })
                   .finally(function () { thread.scrollTop = thread.scrollHeight; });
             });
         } else if (form) {

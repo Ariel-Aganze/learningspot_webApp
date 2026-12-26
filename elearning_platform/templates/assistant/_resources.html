@@ -1,0 +1,18 @@
+{% if items %}
+<p class="ls-ai-res__intro">Each link opens a search with good results for that idea. Choose free, trusted sources.</p>
+<ul class="ls-ai-res">
+    {% for r in items %}
+    <li>
+        <span class="ls-ai-res__icon ls-ai-res__icon--{{ r.kind }}"><i class="bi {{ r.icon }}"></i></span>
+        <div>
+            <span class="ls-ai-res__kind">{{ r.label }}</span>
+            <strong>{{ r.title }}</strong>
+            {% if r.why %}<p>{{ r.why }}</p>{% endif %}
+        </div>
+        <a href="{{ r.url }}" target="_blank" rel="noopener nofollow" class="btn btn-sm btn-outline-secondary">Find it <i class="bi bi-box-arrow-up-right"></i></a>
+    </li>
+    {% endfor %}
+</ul>
+{% else %}
+<div class="ls-ai-answer"><p>Sorry, no suggestions came back. Please try again.</p></div>
+{% endif %}

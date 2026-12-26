@@ -187,7 +187,8 @@ def student_portal(request):
             'portal_today': timezone.localdate(),
         }
     from .teaching import student_courses
-    from django.conf import settings
+    from django.urls import reverse
+    from assistant.gemini import is_configured as ai_ready
     from courses.models import Course
     courses = list(student_courses(user)[:12])
     suggestions = list(Course.objects.filter(is_active=True, is_organization_program=False)
@@ -196,7 +197,7 @@ def student_portal(request):
         'portal': True,
         'portal_role': 'student',
         'portal_suggestions': suggestions,
-        'assistant_endpoint': getattr(settings, 'AI_ASSISTANT_URL', ''),
+        'assistant_endpoint': reverse('assistant:chat') if ai_ready() else '',
         'portal_url_name': match.url_name if match else '',
         'portal_path': request.path,
         'portal_courses': courses,

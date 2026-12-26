@@ -20,6 +20,7 @@ urlpatterns = [
     path('partners/', include('partners.urls')),
     path('news/', include('news.urls')),
     path('certificates/', include('certificates.urls')),
+    path('assistant/', include('assistant.urls')),
 ]
 
 # User uploads are served through an access-controlled view (login required;

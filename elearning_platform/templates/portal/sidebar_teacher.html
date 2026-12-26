@@ -24,6 +24,7 @@
             <li><a href="{{ u_mat }}" class="{% if request.path|slice:':19' == '/courses/materials/' %}active{% endif %}"><i class="bi bi-folder2-open"></i> Materials</a></li>
             <li><a href="{{ u_asg }}" class="{% if request.path == u_asg or request.path|slice:':21' == '/courses/submissions/' %}active{% endif %}"><i class="bi bi-journal-text"></i> Assignments</a></li>
             <li><a href="{{ u_quiz }}" class="{% if request.path|slice:':9' == '/quizzes/' %}active{% endif %}"><i class="bi bi-ui-checks"></i> Quizzes</a></li>
+            {% if ai_enabled %}{% url 'assistant:teach' as u_ai %}<li><a href="{{ u_ai }}" class="{% if request.path == u_ai %}active{% endif %}"><i class="bi bi-stars"></i> AI teaching tools</a></li>{% endif %}
         </ul>
 
         <div class="ls-side__label">My courses</div>

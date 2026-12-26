@@ -1,0 +1,37 @@
+{# Tabs of AI tools: each form posts to assistant:tool and shows the answer below it. #}
+{% if not ai_ready %}
+<div class="ls-callout"><i class="bi bi-info-circle"></i><div>The AI tools aren't switched on yet. An admin needs to add the Gemini API key.</div></div>
+{% else %}
+<div class="ls-ai-usage"><i class="bi bi-lightning-charge"></i> {{ used_today }} of {{ daily_limit }} AI requests used today</div>
+<nav class="ls-tabs nav" role="tablist">
+    {% for t, form in tools %}
+    <button class="nav-link{% if forloop.first %} active{% endif %}" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#ai-{{ t.name }}" aria-controls="ai-{{ t.name }}" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}">{{ t.title }}</button>
+    {% endfor %}
+</nav>
+<div class="tab-content">
+    {% for t, form in tools %}
+    <section class="tab-pane fade{% if forloop.first %} show active{% endif %}" id="ai-{{ t.name }}" role="tabpanel">
+        <div class="ls-ai-tool">
+            <form class="ls-panel ls-ai-form" method="post" action="{% url 'assistant:tool' t.name %}" data-ai-tool>
+                {% csrf_token %}
+                {% for field in form %}
+                <div class="ls-ai-field{% if field.field.widget.input_type == 'select' or field.field.widget.input_type == 'number' %} ls-ai-field--half{% endif %}">
+                    <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+                    {{ field }}
+                </div>
+                {% endfor %}
+                {% if t.name == 'plan' and not form.fields.course.choices %}
+                <p class="small text-muted mb-0">Enroll in a course first to get a study plan.</p>
+                {% else %}
+                <button type="submit" class="btn btn-primary ls-ai-go"><i class="bi bi-stars"></i> {% if t.name == 'quiz' or t.name == 'practice' %}Make the questions{% elif t.name == 'plan' %}Make my plan{% elif t.name == 'resources' %}Suggest resources{% elif t.name == 'write' %}Write it{% else %}Explain{% endif %}</button>
+                {% endif %}
+            </form>
+            <div class="ls-ai-out" data-ai-result aria-live="polite">
+                <div class="ls-ai-out__empty"><i class="bi bi-stars"></i><p>{{ t.title }}: fill in the form and the answer appears here.</p></div>
+            </div>
+        </div>
+    </section>
+    {% endfor %}
+</div>
+<p class="ls-ai-note"><i class="bi bi-shield-check"></i> AI can make mistakes: check important facts. Don't type personal details (names, phone numbers, grades) into the AI tools.</p>
+{% endif %}

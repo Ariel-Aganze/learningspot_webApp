@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}AI assistant · LearningSpot{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/assistant.css' %}">{% endblock %}
+{% block content %}
+<div class="ls-ph">
+    <div>
+        <h1>AI assistant</h1>
+        <p>The website chatbot, the students' study helper and the teaching tools all use Google Gemini. Here's how much of today's free quota they've used.</p>
+    </div>
+    {% if ai_ready %}<a href="{% url 'assistant:teach' %}" class="btn btn-primary"><i class="bi bi-stars"></i> AI teaching tools</a>{% endif %}
+</div>
+
+{% if not ai_ready %}
+<div class="ls-panel mb-4">
+    <h2 class="h5"><i class="bi bi-plug"></i> Not switched on</h2>
+    <p class="mb-2">Add the Gemini API key to switch the assistant on:</p>
+    <ol class="mb-0">
+        <li>Create a key in Google AI Studio (aistudio.google.com) with the company account.</li>
+        <li>On Render, open the web service → <strong>Environment</strong> and add <code>GEMINI_API_KEY</code>. Locally, add it to the <code>.env</code> file.</li>
+        <li>Redeploy (or restart the local server).</li>
+    </ol>
+</div>
+{% endif %}
+
+<div class="ls-ai-stats">
+    <div class="ls-panel">
+        <span class="ls-ai-stats__label">Requests today</span>
+        <strong>{{ summary.total }} <small>/ {{ summary.total_limit }}</small></strong>
+        <div class="progress" role="progressbar" aria-label="Requests today"><div class="progress-bar" style="width: {% widthratio summary.total summary.total_limit 100 %}%"></div></div>
+    </div>
+    <div class="ls-panel">
+        <span class="ls-ai-stats__label">From website visitors</span>
+        <strong>{{ summary.visitors }} <small>/ {{ summary.visitors_limit }}</small></strong>
+        <div class="progress" role="progressbar" aria-label="Visitor requests today"><div class="progress-bar bg-info" style="width: {% widthratio summary.visitors summary.visitors_limit 100 %}%"></div></div>
+    </div>
+    <div class="ls-panel">
+        <span class="ls-ai-stats__label">People who used it today</span>
+        <strong>{{ summary.people }}</strong>
+        <small class="text-muted">Model: {{ model }}</small>
+    </div>
+</div>
+
+<div class="ls-panel">
+    <h2 class="h6 mb-3">Daily limits</h2>
+    <ul class="ls-ai-limits mb-3">
+        <li><span>Each website visitor</span><strong>{{ limits.visitor }} a day</strong></li>
+        <li><span>Each student</span><strong>{{ limits.student }} a day</strong></li>
+        <li><span>Each teacher or admin</span><strong>{{ limits.staff }} a day</strong></li>
+        <li><span>All visitors together</span><strong>{{ limits.visitors_total }} a day</strong></li>
+        <li><span>Everyone together</span><strong>{{ limits.total }} a day · {{ limits.per_minute }} a minute</strong></li>
+    </ul>
+    <p class="small text-muted mb-0">Counts reset at midnight. Keep "everyone together" a little under the free requests per day shown in Google AI Studio (Usage → Rate limits); you can change each limit with environment variables such as <code>AI_DAILY_LIMIT</code>. When Google's free quota runs out, people see a polite "try again later" message. While on the free tier, Google may use what people type to improve its products, so the assistant never sends students' names, contact details or grades.</p>
+</div>
+{% endblock %}

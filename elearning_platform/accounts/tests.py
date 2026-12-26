@@ -552,11 +552,11 @@ class StudentPortalTests(TestCase):
         self.assertNotIn("LearningSpot AI Assistant", html)
         self.assertNotIn('<footer class="ls-footer">', html)
 
-    @override_settings(AI_ASSISTANT_URL="/ai/chat/")
-    def test_free_chat_turns_on_with_a_service_url(self):
+    @override_settings(GEMINI_API_KEY="test-key")
+    def test_free_chat_turns_on_with_a_gemini_key(self):
         self.client.force_login(self.student)
         html = self.client.get(reverse("student_dashboard")).content.decode()
-        self.assertIn('data-endpoint="/ai/chat/"', html)
+        self.assertIn(f'data-endpoint="{reverse("assistant:chat")}"', html)
         self.assertNotIn("Coming soon", html)
 
 

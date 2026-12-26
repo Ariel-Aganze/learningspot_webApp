@@ -13,7 +13,8 @@
         <div class="ls-side__label">General</div>
         <ul class="ls-side__nav">
             <li><a href="{{ u_dash }}" class="{% if request.path == u_dash %}active{% endif %}"><i class="bi bi-house-door"></i> Dashboard</a></li>
-            <li><button type="button" data-assistant-open><i class="bi bi-stars"></i> AI Assistant <span class="ls-side__soon">Soon</span></button></li>
+            <li><button type="button" data-assistant-open><i class="bi bi-stars"></i> AI Assistant{% if not ai_enabled %} <span class="ls-side__soon">Soon</span>{% endif %}</button></li>
+            {% if ai_enabled %}{% url 'assistant:study' as u_study %}<li><a href="{{ u_study }}" class="{% if request.path == u_study %}active{% endif %}"><i class="bi bi-lightbulb"></i> Study helper</a></li>{% endif %}
             <li><a href="{{ u_events }}" class="{% if request.path == u_events %}active{% endif %}"><i class="bi bi-calendar-week"></i> My classes</a></li>
             {% url 'student_quiz_list' as u_quiz %}<li><a href="{{ u_quiz }}" class="{% if request.path == u_quiz %}active{% endif %}"><i class="bi bi-patch-question"></i> Quizzes</a></li>
             {% url 'certificates:mine' as u_certs %}<li><a href="{{ u_certs }}" class="{% if request.path|slice:':14' == '/certificates/' %}active{% endif %}"><i class="bi bi-award"></i> Certificates</a></li>

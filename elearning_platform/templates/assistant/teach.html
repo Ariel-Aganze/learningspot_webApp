@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}AI teaching tools · LearningSpot{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/assistant.css' %}">{% endblock %}
+{% block content %}
+<div class="ls-ph">
+    <div>
+        <h1>AI teaching tools</h1>
+        <p>Draft quiz questions, find new ways to explain hard topics, write course and assignment text, and collect extra resources for your students. Always review what the AI writes before you use it.</p>
+    </div>
+    {% if portal_role == 'admin' %}<a href="{% url 'assistant:usage' %}" class="btn btn-outline-secondary"><i class="bi bi-speedometer2"></i> AI usage</a>{% endif %}
+</div>
+{% include 'assistant/_toolbox.html' %}
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/assistant.js' %}"></script>{% endblock %}

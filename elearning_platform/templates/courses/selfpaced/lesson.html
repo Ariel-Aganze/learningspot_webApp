@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load news_tags %}
+{% load news_tags static %}
 {% block title %}{{ lesson.title }} · {{ course.title }}{% endblock %}
 {% block extra_css %}
 <style>
@@ -14,6 +14,7 @@
     .outline .list-group-item.active { background: #e7efff; color: #0d6efd; border-color: #dee2e6; font-weight: 600; }
     .outline .locked { color: #adb5bd; }
 </style>
+{% if ai_enabled and user.is_authenticated %}<link rel="stylesheet" href="{% static 'css/assistant.css' %}">{% endif %}
 {% endblock %}
 {% block content %}
 <div class="container-fluid px-lg-4 py-3">
@@ -84,6 +85,23 @@
 
             {% if lesson.body %}<div class="lesson-body mb-4">{{ lesson.body|article_html }}</div>{% endif %}
 
+            {% if ai_enabled and user.is_authenticated %}
+            <div class="ls-ai-lesson mb-4" data-ai-lesson data-endpoint="{% url 'assistant:lesson_help' lesson.id %}">
+                {% csrf_token %}
+                <div class="ls-ai-lesson__head">
+                    <span class="ls-ai-lesson__spark"><i class="bi bi-stars"></i></span>
+                    <div><strong>Need help with this lesson?</strong><small>The AI study helper can go over it again with you.</small></div>
+                </div>
+                <div class="ls-ai-lesson__actions">
+                    <button type="button" data-mode="simpler"><i class="bi bi-chat-square-text"></i> Explain it more simply</button>
+                    <button type="button" data-mode="examples"><i class="bi bi-lightbulb"></i> More examples</button>
+                    <button type="button" data-mode="summary"><i class="bi bi-list-check"></i> Key points</button>
+                    <button type="button" data-mode="practice"><i class="bi bi-patch-question"></i> Quiz me</button>
+                </div>
+                <div class="ls-ai-lesson__out" data-ai-result aria-live="polite"></div>
+            </div>
+            {% endif %}
+
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-top pt-3 mb-5">
                 {% if previous %}<a href="{% url 'lesson_view' course.slug previous.id %}" class="btn btn-outline-secondary"><i class="bi bi-chevron-left"></i> Previous</a>{% else %}<span></span>{% endif %}
                 {% if has_access and user.is_authenticated %}
@@ -129,3 +147,4 @@
     </div>
 </div>
 {% endblock %}
+{% block extra_js %}{% if ai_enabled and user.is_authenticated %}<script src="{% static 'js/assistant.js' %}"></script>{% endif %}{% endblock %}

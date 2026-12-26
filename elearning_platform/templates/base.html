@@ -22,6 +22,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" referrerpolicy="no-referrer">
     <link rel="stylesheet" href="{% static 'css/portal.css' %}">
     {% endif %}
+    {% if ai_public_chat and not portal %}<link rel="stylesheet" href="{% static 'css/assistant.css' %}">{% endif %}
     {% block extra_css %}{% endblock %}
 </head>
 <body class="{% if portal %}ls-portal {% endif %}{% block body_class %}{% endblock %}">
@@ -270,6 +271,7 @@
     <script src="{% static 'js/main.js' %}"></script>
     <script src="{% static 'js/site.js' %}"></script>
     {% if portal %}<script src="{% static 'js/portal.js' %}"></script>{% endif %}
+    {% if ai_public_chat and not portal %}{% include 'assistant/_widget.html' %}<script src="{% static 'js/assistant.js' %}"></script>{% endif %}
     {% block extra_js %}{% endblock %}
 
 {% if user.is_authenticated %}

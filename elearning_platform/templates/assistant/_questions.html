@@ -1,0 +1,24 @@
+<div class="ls-ai-quiz{% if teacher %} is-teacher{% endif %}">
+    {% if teacher %}
+    <div class="ls-ai-quiz__bar">
+        <span>{{ questions|length }} question{{ questions|length|pluralize }} · check them before using them in class</span>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-ai-copy><i class="bi bi-clipboard"></i> Copy as text</button>
+        <textarea class="d-none" data-ai-copy-source readonly>{{ as_text }}</textarea>
+    </div>
+    {% else %}
+    <p class="ls-ai-quiz__intro">Pick an answer for each question to see if you're right.</p>
+    {% endif %}
+    <ol class="ls-ai-quiz__list">
+        {% for q in questions %}
+        <li class="ls-ai-q" data-ai-q data-answer="{{ q.answer }}">
+            <p class="ls-ai-q__text">{{ q.question }}</p>
+            <div class="ls-ai-q__choices">
+                {% for o in q.options %}
+                <button type="button" data-choice="{{ o.index }}"{% if teacher %} class="{% if o.index == q.answer %}is-right{% endif %}" disabled{% endif %}><b>{{ o.letter }}</b> {{ o.text }}</button>
+                {% endfor %}
+            </div>
+            {% if q.explanation %}<p class="ls-ai-q__why"{% if not teacher %} hidden{% endif %}><i class="bi bi-info-circle"></i> {{ q.explanation }}</p>{% endif %}
+        </li>
+        {% endfor %}
+    </ol>
+</div>
