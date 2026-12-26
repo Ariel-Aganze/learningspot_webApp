@@ -342,6 +342,33 @@ MEDIA_URL = "/media/"
 
 MEDIA_ROOT = BASE_DIR / "media"
 
+# Cloudflare R2: uploads are kept in a private R2 bucket when these are set
+# (Render's own disk is wiped on every deploy). Without them, files are saved
+# in MEDIA_ROOT. Links always go through /media/ (access rules), which
+# redirects to a signed R2 address valid for R2_LINK_SECONDS.
+R2_ACCOUNT_ID = config("R2_ACCOUNT_ID", default="")
+R2_ACCESS_KEY_ID = config("R2_ACCESS_KEY_ID", default="")
+R2_SECRET_ACCESS_KEY = config("R2_SECRET_ACCESS_KEY", default="")
+R2_BUCKET_NAME = config("R2_BUCKET_NAME", default="")
+R2_ENABLED = all([R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME])
+
+if R2_ENABLED:
+    STORAGES["default"] = {
+        "BACKEND": "elearning_platform.storage.PrivateMediaStorage",
+        "OPTIONS": {
+            "bucket_name": R2_BUCKET_NAME,
+            "endpoint_url": f"https://{R2_ACCOUNT_ID}.r2.cloudflarestorage.com",
+            "access_key": R2_ACCESS_KEY_ID,
+            "secret_key": R2_SECRET_ACCESS_KEY,
+            "region_name": "auto",
+            "signature_version": "s3v4",
+            "default_acl": None,          # R2 has no ACLs; the bucket stays private
+            "querystring_auth": True,
+            "querystring_expire": config("R2_LINK_SECONDS", default=3600, cast=int),
+            "file_overwrite": False,      # never replace a file with the same name
+        },
+    }
+
 
 # =============================================================================
 # DEFAULT PRIMARY KEY

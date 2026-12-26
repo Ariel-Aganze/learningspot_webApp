@@ -15,8 +15,11 @@ media request now goes through ``protected_media``:
 """
 from django.conf import settings
 from django.contrib.auth.views import redirect_to_login
-from django.http import Http404
+from django.core.files.storage import default_storage
+from django.http import Http404, HttpResponseRedirect
 from django.views.static import serve
+
+from .storage import safe_name, uses_cloud_storage
 
 PUBLIC_DIRS = ("partners/", "news/")
 PAYMENT_DIRS = ("payment_proofs/", "monthly_payments/")
@@ -79,26 +82,36 @@ def _lesson_file_allowed(user, path):
     return bool(lesson) and can_open_lesson(user, lesson)
 
 
+def _send(request, path, cache_control, frame_ok=False):
+    """Serve the file from disk, or redirect to a short-lived signed R2 link."""
+    if uses_cloud_storage():
+        name = safe_name(path)
+        if name is None:
+            raise Http404("File not found")
+        response = HttpResponseRedirect(default_storage.signed_url(name))
+        # The signed link expires, so browsers must ask us again next time.
+        response["Cache-Control"] = "private, no-store"
+        return response
+    response = serve(request, path, document_root=settings.MEDIA_ROOT)
+    response["Cache-Control"] = cache_control
+    if frame_ok:
+        response["X-Frame-Options"] = "SAMEORIGIN"
+    return response
+
+
 def protected_media(request, path):
     if path.startswith("lessons/") and ".." not in path:
         if not _lesson_file_allowed(request.user, path):
             if not request.user.is_authenticated:
                 return redirect_to_login(request.get_full_path())
             raise Http404("File not found")
-        response = serve(request, path, document_root=settings.MEDIA_ROOT)
-        response["Cache-Control"] = "private, max-age=3600"
         # PDFs are shown inside the lesson page.
-        response["X-Frame-Options"] = "SAMEORIGIN"
-        return response
+        return _send(request, path, "private, max-age=3600", frame_ok=True)
     if path.startswith(PUBLIC_DIRS) and ".." not in path:
-        response = serve(request, path, document_root=settings.MEDIA_ROOT)
-        response["Cache-Control"] = "public, max-age=86400"
-        return response
+        return _send(request, path, "public, max-age=86400")
     if not request.user.is_authenticated:
         return redirect_to_login(request.get_full_path())
     if not can_access_media(request.user, path):
         # 404 rather than 403 so we don't confirm the file exists.
         raise Http404("File not found")
-    response = serve(request, path, document_root=settings.MEDIA_ROOT)
-    response["Cache-Control"] = "private, max-age=3600"
-    return response
+    return _send(request, path, "private, max-age=3600")

@@ -44,7 +44,9 @@
 <div class="row mb-4">
     <div class="col-md-8">
         <h1><i class="bi bi-hdd-stack me-2"></i>Media Management</h1>
-        <p class="lead">Manage your server's media files and storage space</p>
+        <p class="lead">Uploaded files and the storage space they use</p>
+        {% if cloud_storage %}<p class="mb-0"><span class="badge bg-success"><i class="bi bi-cloud-check"></i> Stored in Cloudflare R2</span> <small class="text-muted">Files are kept safely across redeploys.</small></p>
+        {% else %}<p class="mb-0"><span class="badge bg-warning text-dark"><i class="bi bi-hdd"></i> Stored on the server's disk</span> <small class="text-muted">On Render, these files are lost at each redeploy until Cloudflare R2 is set up.</small></p>{% endif %}
     </div>
     <div class="col-md-4 text-end">
         <a href="{% url 'admin_dashboard' %}" class="btn btn-outline-secondary">Back to Dashboard</a>
