@@ -8,12 +8,37 @@
     <div>
         <div class="ls-ph__crumb"><a href="{% url 'course_detail' course.slug %}">{{ course.title }}</a> / Payment</div>
         <h1>{% if course.is_self_paced %}Pay for the course{% else %}Pay the registration fee{% endif %}</h1>
-        <p>Pay with MTN Mobile Money, then upload your proof of payment. Our team confirms it, usually within 24 hours.</p>
+        {% if online %}<p>Pay securely with Mobile Money or card. You get access as soon as the payment goes through.</p>
+        {% else %}<p>Pay with MTN Mobile Money, then upload your proof of payment. Our team confirms it, usually within 24 hours.</p>{% endif %}
     </div>
 </div>
 
 <div class="ls-two">
 <div class="d-grid gap-3">
+    {% if online %}
+    <section class="ls-panel">
+        <div class="ls-panel__head"><h2>{% if renewal %}Renew your access{% else %}Pay online{% endif %}</h2></div>
+        {% if payment_test_mode %}<div class="ls-callout ls-callout--warn mb-3"><i class="bi bi-cone-striped"></i><span><strong>Test mode:</strong> no real money is taken. Use a Pesapal test card.</span></div>{% endif %}
+        {% if renewal %}<p class="ls-muted">Your time to finish this course ran out. Pay again to get {{ course.access_days }} more days; your progress is kept.</p>{% endif %}
+        <div class="ls-paybox">
+            <div><small>Amount</small><strong>RWF {{ course.placement_test_price|floatformat:0 }}</strong></div>
+            <div><small>Pay with</small><strong>Mobile Money or card</strong></div>
+        </div>
+        <ul class="ls-checks my-3">
+            <li><i class="bi bi-check2"></i> You'll be taken to {{ payment_provider }}'s secure payment page</li>
+            <li><i class="bi bi-check2"></i> For MTN MoMo or Airtel Money, approve the prompt on your phone</li>
+            <li><i class="bi bi-check2"></i> You come back here and get access straight away — no screenshot needed</li>
+        </ul>
+        <form method="post" action="{% url 'payments:pay_course' course.id %}" data-pay-form>
+            {% csrf_token %}
+            <div class="d-flex flex-wrap gap-2">
+                <button type="submit" class="btn btn-primary btn-lg px-4"><i class="bi bi-shield-lock me-1"></i> Pay RWF {{ course.placement_test_price|floatformat:0 }}</button>
+                <a href="{% url 'course_detail' course.slug %}" class="btn btn-outline-secondary btn-lg">Back to course</a>
+            </div>
+        </form>
+        <p class="ls-muted small mt-3 mb-0"><i class="bi bi-lock"></i> Payments are processed by {{ payment_provider }}. LearningSpot never sees your card or PIN.</p>
+    </section>
+    {% else %}
     <section class="ls-panel">
         <div class="ls-panel__head"><h2>1. {{ payment_settings.payment_title|default:"Pay with MTN Mobile Money" }}</h2></div>
         <div class="ls-paybox">
@@ -41,6 +66,7 @@
             </div>
         </form>
     </section>
+    {% endif %}
 </div>
 
 <aside class="ls-two__side">
@@ -60,4 +86,16 @@
     </section>
 </aside>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Stop double payments from a double click.
+document.querySelectorAll('[data-pay-form]').forEach(function (form) {
+    form.addEventListener('submit', function () {
+        var button = form.querySelector('button[type=submit]');
+        if (button) { button.disabled = true; button.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Opening secure payment…'; }
+    });
+});
+</script>
 {% endblock %}

@@ -8,6 +8,17 @@ from django.utils import timezone
 
 from accounts.models import User
 
+# Stock photos for courses without their own image (picked by course id, so a
+# course shows the same photo everywhere).
+COURSE_PHOTOS = [
+    'images/site/learner-notes.jpg',
+    'images/site/learner-laptop.jpg',
+    'images/site/learner-headphones-office.jpg',
+    'images/site/library-study.jpg',
+    'images/site/learner-desk.jpg',
+    'images/site/students-laptops.jpg',
+]
+
 class Course(models.Model):
     title = models.CharField(max_length=200)
     slug = models.SlugField(max_length=200, unique=True, blank=True)
@@ -79,12 +90,25 @@ class Course(models.Model):
                   "finish every lesson. If they finish in time they keep access forever; if not, their access "
                   "ends until they pay again (their progress is kept). Leave empty for unlimited access.",
     )
+    image = models.ImageField(
+        upload_to='courses/', blank=True,
+        verbose_name="Course image",
+        help_text="Shown on the course cards and page. Wide photos work best; it is cropped to 16:10.",
+    )
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     
     def __str__(self):
         return self.title
+
+    @property
+    def photo_url(self):
+        """The course image, or a stock photo when none was uploaded."""
+        if self.image:
+            return self.image.url
+        from django.templatetags.static import static
+        return static(COURSE_PHOTOS[(self.pk or 0) % len(COURSE_PHOTOS)])
     
     @property
     def is_free(self):
@@ -170,11 +194,19 @@ class Course(models.Model):
         # Clean the model first
         self.full_clean()
         
+        previous = Course.objects.filter(pk=self.pk).values('title', 'image').first() if self.pk else None
         # Generate slug if not provided or if title has changed
-        if not self.slug or (self.pk and self.title != Course.objects.get(pk=self.pk).title):
+        if not self.slug or (previous and self.title != previous['title']):
             self.slug = self.generate_unique_slug()
         
         super().save(*args, **kwargs)
+
+        # A replaced or removed image is deleted from storage once the save is committed.
+        old_image = previous['image'] if previous else ''
+        if old_image and old_image != self.image.name:
+            from django.db import transaction
+            storage = self.image.storage
+            transaction.on_commit(lambda: _delete_quietly(storage, old_image))
     
     def get_absolute_url(self):
         return reverse('course_detail', args=[self.slug])
@@ -209,6 +241,14 @@ class Course(models.Model):
                 return True
 
         return False
+
+def _delete_quietly(storage, name):
+    import logging
+    try:
+        storage.delete(name)
+    except Exception:
+        logging.getLogger(__name__).warning("Could not delete old course image %s", name)
+
 
 class CourseLevel(models.Model):
     LEVEL_CHOICES = (

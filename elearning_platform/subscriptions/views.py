@@ -188,7 +188,10 @@ def make_payment(request, subscription_id):
         messages.info(request, 'Payment for this month has already been submitted.')
         return redirect('subscriptions:detail', subscription_id=subscription.id)
     
-    if request.method == 'POST':
+    from payments.gateway import is_configured as online_payments_on
+    online = online_payments_on()
+
+    if request.method == 'POST' and not online:
         form = MonthlyPaymentForm(request.POST, request.FILES, instance=payment)
         if form.is_valid():
             payment = form.save(commit=False)
@@ -213,6 +216,7 @@ def make_payment(request, subscription_id):
         'payment_settings': payment_settings,  # Now includes course-specific or global MTN settings
         'current_month_name': calendar.month_name[current_month.month],
         'current_year': current_month.year,
+        'online': online,
     }
     
     return render(request, 'subscriptions/make_payment.html', context)

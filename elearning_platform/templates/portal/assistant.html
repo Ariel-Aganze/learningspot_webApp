@@ -41,7 +41,7 @@
         <a href="{% url 'view_events' %}">See my classes <i class="bi bi-arrow-right"></i></a>
     </template>
     <template data-answer="pay">
-        <p>Go to <strong>Payments</strong>, pick the month you're paying for and upload your proof of payment. Our team confirms it, usually within a day.</p>
+        {% if online_payments %}<p>Go to <strong>Payments</strong>, open your course and press <strong>Pay</strong>. You can pay with Mobile Money or a card, and your subscription updates as soon as the payment goes through.</p>{% else %}<p>Go to <strong>Payments</strong>, pick the month you're paying for and upload your proof of payment. Our team confirms it, usually within a day.</p>{% endif %}
         <a href="{% url 'subscriptions:dashboard' %}">Open payments <i class="bi bi-arrow-right"></i></a>
     </template>
     <template data-answer="recommend">

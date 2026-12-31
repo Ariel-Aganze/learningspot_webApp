@@ -19,8 +19,9 @@ class CourseForm(forms.ModelForm):
                   'charge_registration_fee', 'placement_test_price',
                   'has_placement_test',
                   'charge_monthly_fee', 'has_levels', 'flat_monthly_price',
-                  'is_self_paced', 'access_days', 'is_active']
+                  'is_self_paced', 'access_days', 'image', 'is_active']
         widgets = {
+            'image': forms.ClearableFileInput(attrs={'class': 'form-control', 'accept': 'image/jpeg,image/png,image/webp'}),
             'title': forms.TextInput(attrs={
                 'class': 'form-control',
                 'placeholder': 'Enter course title',
@@ -77,9 +78,20 @@ class CourseForm(forms.ModelForm):
             'description': 'Provide a detailed description of what the course covers',
             'overview': 'Optional: Add an overview or introduction to the course',
             'placement_test_price': 'One-time fee, paid with proof of payment before starting',
+            'image': '',
             'is_active': 'Uncheck to create the course as draft (not visible to students)'
         }
     
+    def clean_image(self):
+        """Crop and compress a newly uploaded image; keep or clear the current one otherwise."""
+        from django.core.files.uploadedfile import UploadedFile
+        from .images import prepare_course_image
+        image = self.cleaned_data.get('image')
+        if isinstance(image, UploadedFile):
+            title = self.data.get(self.add_prefix('title')) or self.instance.title
+            return prepare_course_image(image, title)
+        return image
+
     def clean_title(self):
         """Validate and clean the title field"""
         title = self.cleaned_data.get('title')

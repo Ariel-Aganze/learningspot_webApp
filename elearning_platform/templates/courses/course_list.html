@@ -33,7 +33,7 @@
         <div class="col-md-6 col-lg-4" data-kind="{% if course.is_self_paced %}self-paced{% else %}teacher{% endif %} {% if course.is_free %}free{% else %}paid{% endif %}" data-title="{{ course.title|lower }} {{ course.description|lower|truncatewords:30 }}">
             <a href="{% url 'course_detail' course.slug %}" class="ls-course {% cycle '' 'ls-course--b' 'ls-course--c' %}">
                 <div class="ls-course__media">
-                    <img src="{% cycle 'images/site/learner-notes.jpg' 'images/site/learner-laptop.jpg' 'images/site/learner-headphones-office.jpg' 'images/site/library-study.jpg' 'images/site/learner-desk.jpg' 'images/site/students-laptops.jpg' as photo silent %}{% static photo %}" alt="" loading="lazy">
+                    <img src="{{ course.photo_url }}" alt="" loading="lazy">
                     {% if course.is_free %}<span class="ls-course__tag ls-course__tag--free">Free</span>
                     {% elif course.is_self_paced %}<span class="ls-course__tag"><i class="bi bi-play-circle me-1"></i>Self-paced</span>
                     {% else %}<span class="ls-course__tag"><i class="bi bi-person-video3 me-1"></i>With a teacher</span>{% endif %}

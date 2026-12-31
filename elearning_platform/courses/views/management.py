@@ -24,7 +24,7 @@ from ._common import (  # noqa: F401
 def course_create(request):
     """Create a new course with proper error handling"""
     if request.method == 'POST':
-        form = CourseForm(request.POST)
+        form = CourseForm(request.POST, request.FILES)
         if form.is_valid():
             try:
                 with transaction.atomic():
@@ -74,7 +74,7 @@ def course_update(request, course_id):
     old_slug = course.slug
     
     if request.method == 'POST':
-        form = CourseForm(request.POST, instance=course)
+        form = CourseForm(request.POST, request.FILES, instance=course)
         if form.is_valid():
             try:
                 with transaction.atomic():

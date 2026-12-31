@@ -14,6 +14,17 @@ from django.utils.html import strip_tags
 
 logger = logging.getLogger(__name__)
 
+PAY_STEP = ("3. Free courses open straight away. If there is a registration fee, the enrollment page shows the "
+            "payment instructions (MTN Mobile Money or bank); the student pays, uploads a screenshot of the proof "
+            "of payment, and the team confirms it, usually within a day.")
+
+
+def _online():
+    """True when students pay online instead of uploading proof."""
+    from payments.gateway import is_configured
+    return is_configured()
+
+
 CONTACT = {
     "phone": "+250 796 954 367",
     "email": "learningspotltd@gmail.com",
@@ -114,15 +125,18 @@ def _build_public_facts():
         "## How to enroll (individuals)",
         "1. Create a free account and log in.",
         "2. Open the course page and click Enroll.",
-        "3. Free courses open straight away. If there is a registration fee, the enrollment page shows the "
-        "payment instructions (MTN Mobile Money or bank); the student pays, uploads a screenshot of the proof "
-        "of payment, and the team confirms it, usually within a day.",
+        PAY_STEP if not _online() else
+        "3. Free courses open straight away. If there is a registration fee, the student pays it online on "
+        "the enrollment page with Mobile Money (MTN MoMo, Airtel Money) or a card, on a secure "
+        "payment page. Access is given automatically as soon as the payment goes through; no screenshot is needed.",
         "4. Only after the registration fee is confirmed (or straight away for courses without one): courses "
         "with levels start with a placement test that sets the level (Beginner, Intermediate or Advanced) and "
         "so the monthly price.",
-        "5. Courses with a monthly fee: each month the student uploads the proof of payment on the Payments "
-        "page (in the student portal). If a payment is late there is a short grace period, then access is "
-        "paused until the payment is confirmed.",
+        ("5. Courses with a monthly fee: each month the student pays online (Mobile Money or card) from the "
+         "Payments page in the student portal; the subscription updates automatically. " if _online() else
+         "5. Courses with a monthly fee: each month the student uploads the proof of payment on the Payments "
+         "page (in the student portal). ") +
+        "If a payment is late there is a short grace period, then access is paused until the payment is made.",
         "Teacher-led: a teacher is assigned, schedules classes (with a meeting link), gives assignments and "
         "quizzes. Self-paced: recorded videos, audio, readings and documents to follow anytime; progress is saved.",
         "",

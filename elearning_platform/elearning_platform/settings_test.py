@@ -29,3 +29,10 @@ STORAGES = {
 
 # Tests never call Gemini: the AI client is mocked where needed.
 GEMINI_API_KEY = ""
+FLUTTERWAVE_SECRET_KEY = ""
+PESAPAL_CONSUMER_KEY = ""
+PESAPAL_CONSUMER_SECRET = ""
+PESAPAL_IPN_ID = ""
+PESAPAL_IPN_URL = ""
+PESAPAL_ENV = "sandbox"
+FLUTTERWAVE_WEBHOOK_HASH = ""

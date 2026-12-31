@@ -89,6 +89,7 @@ INSTALLED_APPS = [
     "news",
     "certificates",
     "assistant",
+    "payments",
 ]
 
 
@@ -145,6 +146,7 @@ TEMPLATES = [
                 "accounts.context_processors.admin_alerts",
                 "accounts.portal.student_portal",
                 "assistant.context_processors.assistant",
+                "payments.context_processors.online_payments",
             ],
         },
     },
@@ -239,6 +241,34 @@ SITE_NAME = config(
     "SITE_NAME",
     default="LearningSpot",
 )
+
+
+# =============================================================================
+# ONLINE PAYMENTS (Pesapal, or Flutterwave)
+# =============================================================================
+# With keys, students pay by Mobile Money or card and get access as soon as
+# the payment is confirmed. Without keys, the old "pay then upload a
+# screenshot" flow is used. Pesapal is used when both are set.
+PAYMENT_CURRENCY = config("PAYMENT_CURRENCY", default="RWF")
+
+# Pesapal (https://developer.pesapal.com). PESAPAL_ENV: "sandbox" for testing
+# (with Pesapal's published test keys), "live" with your business account keys.
+PESAPAL_CONSUMER_KEY = config("PESAPAL_CONSUMER_KEY", default="")
+PESAPAL_CONSUMER_SECRET = config("PESAPAL_CONSUMER_SECRET", default="")
+PESAPAL_ENV = config("PESAPAL_ENV", default="sandbox")
+# Optional: a fixed notification id/URL. By default the site registers
+# https://<your-domain>/payments/webhook/pesapal/ with Pesapal by itself.
+PESAPAL_IPN_ID = config("PESAPAL_IPN_ID", default="")
+PESAPAL_IPN_URL = config("PESAPAL_IPN_URL", default="")
+
+# Flutterwave (alternative)
+FLUTTERWAVE_SECRET_KEY = config("FLUTTERWAVE_SECRET_KEY", default="")
+# The "secret hash" set under Settings > Webhooks in the Flutterwave dashboard.
+FLUTTERWAVE_WEBHOOK_HASH = config("FLUTTERWAVE_WEBHOOK_HASH", default="")
+# Optional: limit the methods shown at checkout, e.g. "mobilemoneyrwanda,card".
+# Empty shows every method enabled on the Flutterwave account.
+FLUTTERWAVE_PAYMENT_OPTIONS = config("FLUTTERWAVE_PAYMENT_OPTIONS", default="")
+FLUTTERWAVE_LOGO_URL = config("FLUTTERWAVE_LOGO_URL", default="")
 
 
 # =============================================================================

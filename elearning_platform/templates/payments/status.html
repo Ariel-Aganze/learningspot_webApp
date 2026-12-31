@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}Confirming your payment · LearningSpot{% endblock %}
+{% block content %}
+<div class="ls-ph">
+    <div>
+        <div class="ls-ph__crumb"><a href="{{ back_url }}">{{ payment.course.title }}</a> / Payment</div>
+        <h1>{% if payment.status == 'pending' %}Confirming your payment…{% else %}Payment not completed{% endif %}</h1>
+    </div>
+</div>
+<section class="ls-panel" style="max-width: 640px;">
+    {% if payment.status == 'pending' %}
+    <div class="d-flex gap-3 align-items-start">
+        <div class="spinner-border text-success flex-shrink-0" role="status"><span class="visually-hidden">Waiting</span></div>
+        <div>
+            <p class="mb-2">We're waiting for {{ payment.provider|title|default:'the payment provider' }} to confirm your payment of <strong>{{ payment.currency }} {{ payment.amount|floatformat:0 }}</strong> for <strong>{{ payment.course.title }}</strong>.</p>
+            <p class="ls-muted small mb-0">If you paid with Mobile Money, make sure you approved the prompt on your phone. This page checks again every few seconds, and you'll get access as soon as it's confirmed. You can also close it — we'll still give you access once the payment arrives.</p>
+        </div>
+    </div>
+    {% else %}
+    <p>Your payment of <strong>{{ payment.currency }} {{ payment.amount|floatformat:0 }}</strong> for <strong>{{ payment.course.title }}</strong> didn't go through, so you haven't been charged or given access.</p>
+    {% endif %}
+    <p class="ls-muted small mt-3 mb-3">Reference: <code>{{ payment.tx_ref }}</code></p>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{{ back_url }}" class="btn btn-outline-secondary">Back</a>
+        {% if payment.status == 'pending' %}<a href="{% url 'payments:status' payment.tx_ref %}" class="btn btn-primary">Check again</a>{% endif %}
+    </div>
+</section>
+{% endblock %}
+{% block extra_js %}
+{% if payment.status == 'pending' %}<script>setTimeout(function () { window.location.reload(); }, 6000);</script>{% endif %}
+{% endblock %}

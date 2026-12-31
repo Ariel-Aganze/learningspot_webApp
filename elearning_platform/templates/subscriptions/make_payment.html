@@ -189,6 +189,19 @@
         <p class="mb-0 opacity-90">{{ subscription.proficiency_level|capfirst }} Level • {{ current_month_name }} {{ current_year }}</p>
     </div>
 
+    {% if online %}
+    <div class="form-section text-center">
+        <h5 class="mb-2">Pay online</h5>
+        <p class="text-muted">Pay with Mobile Money or card on {{ payment_provider }}'s secure page. Your subscription is updated as soon as the payment goes through — no screenshot needed.</p>
+        <form method="post" action="{% url 'payments:pay_monthly' subscription.id %}" data-pay-form>
+            {% csrf_token %}
+            <div class="d-grid">
+                <button type="submit" class="btn btn-pay text-white"><i class="bi bi-shield-lock me-2"></i>Pay RWF {{ subscription.monthly_price|floatformat:0 }}</button>
+            </div>
+        </form>
+        <p class="small text-muted mt-3 mb-0"><i class="bi bi-lock"></i> For MTN MoMo or Airtel Money, approve the prompt on your phone. LearningSpot never sees your card or PIN.</p>
+    </div>
+    {% else %}
     <!-- MTN Mobile Money Instructions -->
     <div class="mtn-payment-section">
         <h5 class="mb-3"><i class="bi bi-phone me-2"></i>MTN Mobile Money Payment</h5>
@@ -312,6 +325,7 @@
             </div>
         </form>
     </div>
+    {% endif %}
 
     <!-- Back Button -->
     <div class="text-center mt-3">
@@ -323,6 +337,14 @@
 {% endblock %}
 
 {% block extra_js %}
+<script>
+document.querySelectorAll('[data-pay-form]').forEach(function (form) {
+    form.addEventListener('submit', function () {
+        var button = form.querySelector('button[type=submit]');
+        if (button) { button.disabled = true; button.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Opening secure payment…'; }
+    });
+});
+</script>
 <script>
 function showFileInfo(input) {
     const fileInfo = document.getElementById('file-info');
@@ -340,7 +362,7 @@ function showFileInfo(input) {
 }
 
 // Form validation
-document.querySelector('form').addEventListener('submit', function(e) {
+document.getElementById('id_payment_proof') && document.getElementById('id_payment_proof').form.addEventListener('submit', function(e) {
     const fileInput = document.getElementById('id_payment_proof');
     const referenceInput = document.getElementById('id_payment_reference');
     

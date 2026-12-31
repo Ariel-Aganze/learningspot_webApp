@@ -6,7 +6,7 @@
 {% block meta %}
 <meta property="og:title" content="{{ course.title }} · LearningSpot">
 <meta property="og:description" content="{{ course.description|truncatewords:30 }}">
-<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% static course_photo %}">
+<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ course.photo_url }}">
 {% endblock %}
 
 {% block main %}
@@ -59,7 +59,7 @@
             <div class="col-lg-4 order-lg-2">
                 <aside class="ls-enroll" aria-label="Enrollment">
                     <div class="ls-enroll__media">
-                        <img src="{% static course_photo %}" alt="" loading="lazy">
+                        <img src="{{ course.photo_url }}" alt="" loading="lazy">
                     </div>
                     <div class="ls-enroll__body">
                         <!-- Price -->
@@ -134,7 +134,7 @@
                                             {% if access.status == 'expired' %}Renew access (RWF {{ course.placement_test_price|floatformat:0 }}){% else %}Enroll in course{% endif %}
                                         </a>
                                         <p class="ls-enroll__note mt-2 mb-0">
-                                            {% if course.is_self_paced %}Pay RWF {{ course.placement_test_price|floatformat:0 }} once{% if course.charge_monthly_fee %}, then the monthly fee,{% else %} for lifetime access{% endif %} to open all lessons.{% else %}You'll upload proof of the RWF {{ course.placement_test_price|floatformat:0 }} registration fee; our team confirms it.{% endif %}
+                                            {% if course.is_self_paced %}Pay RWF {{ course.placement_test_price|floatformat:0 }} once{% if course.charge_monthly_fee %}, then the monthly fee,{% else %} for lifetime access{% endif %} to open all lessons.{% elif online_payments %}Pay the RWF {{ course.placement_test_price|floatformat:0 }} registration fee online with Mobile Money or card; you're registered straight away.{% else %}You'll upload proof of the RWF {{ course.placement_test_price|floatformat:0 }} registration fee; our team confirms it.{% endif %}
                                         </p>
                                     {% else %}
                                         <form method="post" action="{% url 'course_enroll' course.id %}">
@@ -208,7 +208,7 @@
                             <li><strong>Your team learns</strong><span>Teachers are assigned per course and progress is followed by our team.</span></li>
                         {% else %}
                             <li><strong>{% if user.is_authenticated %}Enroll{% else %}Create your free account{% endif %}</strong><span>{% if user.is_authenticated %}Click enroll on this page.{% else %}Sign up in a minute, then enroll in this course.{% endif %}</span></li>
-                            {% if course.charge_registration_fee %}<li><strong>{% if course.is_self_paced %}Pay once{% else %}Pay the registration fee{% endif %}</strong><span>Follow the payment instructions, upload your proof of payment (RWF {{ course.placement_test_price|floatformat:0 }}) and our team confirms it.</span></li>{% endif %}
+                            {% if course.charge_registration_fee %}<li><strong>{% if course.is_self_paced %}Pay once{% else %}Pay the registration fee{% endif %}</strong><span>{% if online_payments %}Pay RWF {{ course.placement_test_price|floatformat:0 }} online with Mobile Money or card. You get access as soon as the payment goes through.{% else %}Follow the payment instructions, upload your proof of payment (RWF {{ course.placement_test_price|floatformat:0 }}) and our team confirms it.{% endif %}</span></li>{% endif %}
                             {% if course.is_self_paced %}
                                 <li><strong>Start the lessons</strong><span>Open the lessons right away and learn at your own pace.</span></li>
                                 {% if has_deadline %}<li><strong>Finish within {{ course.access_days }} days</strong><span>Complete every lesson in time and the course stays yours forever. Otherwise you can renew and continue where you stopped.</span></li>{% endif %}
@@ -305,7 +305,7 @@
                 <div class="col-md-6 col-lg-4">
                     <a href="{% url 'course_detail' other.slug %}" class="ls-course {% cycle '' 'ls-course--b' 'ls-course--c' %}">
                         <div class="ls-course__media">
-                            <img src="{% static other.photo %}" alt="" loading="lazy">
+                            <img src="{{ other.photo_url }}" alt="" loading="lazy">
                             {% if other.is_free %}<span class="ls-course__tag ls-course__tag--free">Free</span>
                             {% elif other.is_self_paced %}<span class="ls-course__tag"><i class="bi bi-play-circle me-1"></i>Self-paced</span>
                             {% else %}<span class="ls-course__tag"><i class="bi bi-person-video3 me-1"></i>With a teacher</span>{% endif %}

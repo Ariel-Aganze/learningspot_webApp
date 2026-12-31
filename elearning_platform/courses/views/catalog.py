@@ -72,13 +72,9 @@ def course_detail(request, slug):
         })
     
     # Presentation: a photo for the course and a few other courses to explore.
-    from elearning_platform.views import COURSE_PHOTOS
-    context['course_photo'] = COURSE_PHOTOS[(course.id or 0) % len(COURSE_PHOTOS)]
-    related = list(Course.objects.filter(is_active=True, is_organization_program=course.is_organization_program)
-                   .exclude(id=course.id).order_by('-created_at')[:3])
-    for other in related:
-        other.photo = COURSE_PHOTOS[other.id % len(COURSE_PHOTOS)]
-    context['related_courses'] = related
+    context['related_courses'] = list(
+        Course.objects.filter(is_active=True, is_organization_program=course.is_organization_program)
+        .exclude(id=course.id).order_by('-created_at')[:3])
     if course.has_levels:
         prices = [level.price for level in levels if level.price]
         context['min_level_price'] = min(prices) if prices else None
@@ -160,6 +156,16 @@ def course_enroll(request, course_id):
     except:
         payment_settings = None
     
+    # Online payments: the student pays on Pesapal/Flutterwave; no screenshot needed.
+    from payments.gateway import is_configured as online_payments_on
+    if online_payments_on():
+        from payments.services import course_payment_purpose
+        return render(request, 'courses/course_payment.html', {
+            'course': course,
+            'online': True,
+            'renewal': course_payment_purpose(request.user, course) == 'renewal',
+        })
+
     if request.method == 'POST':
         form = PaymentProofForm(request.POST, request.FILES)
         if form.is_valid():

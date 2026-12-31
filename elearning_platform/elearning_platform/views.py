@@ -7,15 +7,6 @@ from django.conf import settings
 
 from .human_check import is_human
 
-COURSE_PHOTOS = [
-    'images/site/learner-notes.jpg',
-    'images/site/learner-laptop.jpg',
-    'images/site/learner-headphones-office.jpg',
-    'images/site/library-study.jpg',
-    'images/site/learner-desk.jpg',
-    'images/site/students-laptops.jpg',
-]
-
 
 def _home_context():
     """Live data for the public home page (never breaks the page)."""
@@ -25,8 +16,7 @@ def _home_context():
         has_org_programs = Course.objects.filter(is_active=True, is_organization_program=True).exists()
     except Exception:
         courses, has_org_programs = [], False
-    for index, course in enumerate(courses):
-        course.photo = COURSE_PHOTOS[index % len(COURSE_PHOTOS)]
+    for course in courses:
         kinds = ['self-paced' if course.is_self_paced else 'teacher', 'free' if course.is_free else 'paid']
         course.kinds = ' '.join(kinds)
     titles = [c.title for c in courses][:5]

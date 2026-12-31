@@ -151,7 +151,7 @@
             <div class="col-md-6 col-lg-4" data-kind="{{ course.kinds }}" data-title="{{ course.title|lower }}">
                 <a href="{% url 'course_detail' course.slug %}" class="ls-course {% cycle '' 'ls-course--b' 'ls-course--c' %}">
                     <div class="ls-course__media">
-                        <img src="{% static course.photo %}" alt="" loading="lazy">
+                        <img src="{{ course.photo_url }}" alt="" loading="lazy">
                         {% if course.is_free %}<span class="ls-course__tag ls-course__tag--free">Free</span>
                         {% elif course.is_self_paced %}<span class="ls-course__tag"><i class="bi bi-play-circle me-1"></i>Self-paced</span>
                         {% else %}<span class="ls-course__tag"><i class="bi bi-person-video3 me-1"></i>With a teacher</span>{% endif %}
@@ -325,7 +325,7 @@
                 <div class="accordion ls-faq" id="faqList">
                     <div class="accordion-item">
                         <h3 class="accordion-header"><button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#faq1" aria-expanded="true" aria-controls="faq1">How do I start a course?</button></h3>
-                        <div id="faq1" class="accordion-collapse collapse show" data-bs-parent="#faqList"><div class="accordion-body">Create a free account, open the course you like and click <em>Enroll</em>. Free courses open straight away. For paid courses, you follow the payment instructions shown on the enrollment page, upload your proof of payment, and our team confirms it.</div></div>
+                        <div id="faq1" class="accordion-collapse collapse show" data-bs-parent="#faqList"><div class="accordion-body">Create a free account, open the course you like and click <em>Enroll</em>. Free courses open straight away. {% if online_payments %}For paid courses, you pay online with Mobile Money or card and get access as soon as the payment goes through.{% else %}For paid courses, you follow the payment instructions shown on the enrollment page, upload your proof of payment, and our team confirms it.{% endif %}</div></div>
                     </div>
                     <div class="accordion-item">
                         <h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq2" aria-expanded="false" aria-controls="faq2">What is the difference between teacher-led and self-paced courses?</button></h3>

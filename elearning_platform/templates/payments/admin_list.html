@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+{% block title %}Online payments · LearningSpot{% endblock %}
+{% block content %}
+<div class="ls-ph">
+    <div>
+        <h1>Online payments</h1>
+        <p>Payments made online{% if provider %} with {{ provider|title }}{% endif %} (Mobile Money and card). Students get access automatically once the payment is confirmed; nothing to approve here.</p>
+    </div>
+</div>
+
+{% if payment_test_mode %}
+<div class="ls-callout ls-callout--warn mb-4"><i class="bi bi-cone-striped"></i><span><strong>Test mode (Pesapal sandbox).</strong> Payments here are tests, not real money. Switch to live with your own Pesapal keys and <code>PESAPAL_ENV=live</code>.</span></div>
+{% endif %}
+{% if not configured %}
+<div class="ls-panel mb-4">
+    <h2 class="h5"><i class="bi bi-plug"></i> Not switched on</h2>
+    <p class="mb-2">Students still pay by uploading a screenshot. To switch on online payments:</p>
+    <ol class="mb-0">
+        <li>Open a Pesapal business account (pesapal.com/rw). Pesapal emails the live Consumer Key and Consumer Secret when it opens.</li>
+        <li>On Render, add <code>PESAPAL_CONSUMER_KEY</code>, <code>PESAPAL_CONSUMER_SECRET</code> and <code>PESAPAL_ENV=live</code> under <strong>Environment</strong>, then redeploy.</li>
+        <li>The site registers its payment notification address (<code>{{ request.scheme }}://{{ request.get_host }}{% url 'payments:pesapal_ipn' %}</code>) with Pesapal by itself.</li>
+    </ol>
+</div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-4"><div class="ls-panel h-100"><small class="ls-muted d-block">Received</small><strong class="fs-4">RWF {{ totals.received|default:0|floatformat:0 }}</strong></div></div>
+    <div class="col-sm-4"><div class="ls-panel h-100"><small class="ls-muted d-block">Successful payments</small><strong class="fs-4">{{ totals.count_ok }}</strong></div></div>
+    <div class="col-sm-4"><div class="ls-panel h-100"><small class="ls-muted d-block">Need a look</small><strong class="fs-4">{{ totals.review }}</strong><small class="ls-muted d-block">Unconfirmed, with a problem noted</small></div></div>
+</div>
+
+<section class="ls-panel">
+    <form method="get" class="d-flex flex-wrap gap-2 mb-3">
+        <input type="search" name="q" value="{{ search }}" class="form-control" style="max-width: 280px;" placeholder="Student, course or reference">
+        <select name="status" class="form-select" style="max-width: 180px;">
+            <option value="">All statuses</option>
+            {% for value, label in statuses %}<option value="{{ value }}" {% if value == status_filter %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <button class="btn btn-outline-secondary">Filter</button>
+    </form>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead><tr><th>Date</th><th>Student</th><th>Course</th><th>For</th><th class="text-end">Amount</th><th>Method</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+            {% for p in page %}
+            <tr>
+                <td class="text-nowrap small">{{ p.created_at|date:"d M Y H:i" }}</td>
+                <td>{{ p.user.get_full_name|default:p.user.username }}<br><small class="ls-muted">{{ p.user.email }}</small></td>
+                <td>{{ p.course.title }}</td>
+                <td class="small">{{ p.get_purpose_display }}</td>
+                <td class="text-end text-nowrap">{{ p.currency }} {{ p.amount|floatformat:0 }}</td>
+                <td class="small">{% if p.payment_type %}{{ p.method_label }}{% else %}—{% endif %}</td>
+                <td>
+                    {% if p.status == 'successful' %}<span class="badge text-bg-success">Paid</span>
+                    {% elif p.status == 'pending' %}<span class="badge text-bg-warning">Pending</span>
+                    {% elif p.status == 'cancelled' %}<span class="badge text-bg-secondary">Cancelled</span>
+                    {% else %}<span class="badge text-bg-danger">Failed</span>{% endif %}
+                    {% if p.failure_reason and p.status != 'successful' %}<br><small class="ls-muted">{{ p.failure_reason }}</small>{% endif %}
+                    <br><small class="ls-muted"><code>{{ p.tx_ref }}</code></small>
+                </td>
+                <td>
+                    {% if not p.fulfilled_at %}
+                    <form method="post" action="{% url 'payments:admin_recheck' p.id %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary text-nowrap" title="Ask the payment provider again">Re-check</button></form>
+                    {% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="8" class="text-center ls-muted py-4">No online payments yet.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if page.has_other_pages %}
+    <nav class="mt-3 d-flex gap-2">
+        {% if page.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?page={{ page.previous_page_number }}&q={{ search|urlencode }}&status={{ status_filter }}">Previous</a>{% endif %}
+        <span class="small ls-muted align-self-center">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+        {% if page.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?page={{ page.next_page_number }}&q={{ search|urlencode }}&status={{ status_filter }}">Next</a>{% endif %}
+    </nav>
+    {% endif %}
+</section>
+{% endblock %}

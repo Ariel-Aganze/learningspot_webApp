@@ -4,7 +4,7 @@ Uploaded files used to be served publicly by ``django.conf.urls.static``, so
 anyone with a URL could fetch payment screenshots and student work. Every
 media request now goes through ``protected_media``:
 
-* public website images (partner logos) are served to everyone;
+* public website images (partner logos, news and course images) are served to everyone;
 * otherwise anonymous users are redirected to login;
 * payment proofs: only the uploader and admins;
 * student work (submissions, quiz file/voice answers): the student, teachers
@@ -21,7 +21,7 @@ from django.views.static import serve
 
 from .storage import safe_name, uses_cloud_storage
 
-PUBLIC_DIRS = ("partners/", "news/")
+PUBLIC_DIRS = ("partners/", "news/", "courses/")
 PAYMENT_DIRS = ("payment_proofs/", "monthly_payments/")
 STUDENT_WORK_DIRS = (
     "assignment_submissions/",
@@ -82,15 +82,20 @@ def _lesson_file_allowed(user, path):
     return bool(lesson) and can_open_lesson(user, lesson)
 
 
-def _send(request, path, cache_control, frame_ok=False):
+def _send(request, path, cache_control, frame_ok=False, public=False):
     """Serve the file from disk, or redirect to a short-lived signed R2 link."""
     if uses_cloud_storage():
         name = safe_name(path)
         if name is None:
             raise Http404("File not found")
         response = HttpResponseRedirect(default_storage.signed_url(name))
-        # The signed link expires, so browsers must ask us again next time.
-        response["Cache-Control"] = "private, no-store"
+        expire = getattr(default_storage, "querystring_expire", 3600) or 3600
+        if public and expire > 600:
+            # Public images: browsers may reuse the redirect until shortly before the link expires.
+            response["Cache-Control"] = f"public, max-age={expire - 300}"
+        else:
+            # The signed link expires, so browsers must ask us again next time.
+            response["Cache-Control"] = "private, no-store"
         return response
     response = serve(request, path, document_root=settings.MEDIA_ROOT)
     response["Cache-Control"] = cache_control
@@ -108,7 +113,7 @@ def protected_media(request, path):
         # PDFs are shown inside the lesson page.
         return _send(request, path, "private, max-age=3600", frame_ok=True)
     if path.startswith(PUBLIC_DIRS) and ".." not in path:
-        return _send(request, path, "public, max-age=86400")
+        return _send(request, path, "public, max-age=86400", public=True)
     if not request.user.is_authenticated:
         return redirect_to_login(request.get_full_path())
     if not can_access_media(request.user, path):

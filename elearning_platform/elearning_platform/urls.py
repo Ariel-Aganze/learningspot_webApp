@@ -21,6 +21,7 @@ urlpatterns = [
     path('news/', include('news.urls')),
     path('certificates/', include('certificates.urls')),
     path('assistant/', include('assistant.urls')),
+    path('payments/', include('payments.urls')),
 ]
 
 # User uploads are served through an access-controlled view (login required;

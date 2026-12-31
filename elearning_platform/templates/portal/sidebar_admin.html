@@ -44,6 +44,8 @@
         <ul class="ls-side__nav">
             {% url 'subscriptions:verification_queue' as u_queue %}
             <li><a href="{{ u_queue }}" class="{% if request.path == u_queue %}active{% endif %}"><i class="bi bi-hourglass-split"></i> Payment queue{% if admin_pending_payments %}<span class="ls-side__count ls-side__count--warn">{{ admin_pending_payments }}</span>{% endif %}</a></li>
+            {% url 'payments:admin_list' as u_online %}
+            <li><a href="{{ u_online }}" class="{% if request.path == u_online %}active{% endif %}"><i class="bi bi-phone"></i> Online payments</a></li>
             {% url 'subscriptions:admin_dashboard' as u_subs %}
             <li><a href="{{ u_subs }}" class="{% if request.path == u_subs %}active{% endif %}"><i class="bi bi-credit-card"></i> Subscriptions</a></li>
             {% url 'subscriptions:subscription_management' as u_subm %}
