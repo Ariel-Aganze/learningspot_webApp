@@ -82,3 +82,30 @@ class NoLevelProgramPricingTests(TestCase):
         self.assertIn("One price for all students", html)
         self.assertIn("RWF 8000", html)
         self.assertNotIn("Course Levels:", html)
+
+
+class ReceiptPdfTests(TestCase):
+    """The receipt PDF (reportlab, QR code) still renders after library upgrades."""
+
+    def test_student_downloads_a_receipt_for_a_verified_payment(self):
+        from django.utils import timezone
+
+        from subscriptions.utils import create_monthly_payment
+
+        student = User.objects.create_user("payer", password="pw", user_type="student",
+                                           first_name="Pay", last_name="Er")
+        course = make_course(title="Coding", slug="coding", has_levels=False, charge_monthly_fee=True,
+                             flat_monthly_price=Decimal("8000"))
+        subscription = create_subscription_after_placement_test(student, course, "beginner")
+        payment = create_monthly_payment(subscription, timezone.now().date().replace(day=1))
+        payment.amount_paid = Decimal("8000")
+        payment.payment_reference = "REF123"
+        payment.save()
+        payment.verify_payment(None, "test")
+        self.client.force_login(student)
+        response = self.client.get(reverse("subscriptions:download_receipt", args=[payment.id]))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        content = b"".join(response.streaming_content) if response.streaming else response.content
+        self.assertTrue(content.startswith(b"%PDF"))
+        self.assertGreater(len(content), 1500)
